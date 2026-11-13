@@ -45,7 +45,8 @@ jobs:
           persist-credentials: false
       - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
-          version: "6.12.0"
+          # aqtinstall 3.3.0 (latest, used by the action) cannot fetch Qt 6.12 metadata yet; releases are built locally with 6.12.0.
+          version: "6.11.3"
           arch: win64_msvc2022_64
           cache: true
       # Visual Studio generator: finds MSVC without a developer shell.
