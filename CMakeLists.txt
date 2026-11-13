@@ -159,7 +159,9 @@ set(CPACK_PACKAGE_DIRECTORY "${NMR5_PACKAGE_PURE_DIR}")
 set(CPACK_GENERATOR "TGZ;ZIP")
 set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Mauricio Menon")
 set(CPACK_DEBIAN_PACKAGE_SECTION "utils")
-set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS OFF)
+set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+# QML modules are loaded at runtime, so dpkg-shlibdeps cannot see them.
+set(CPACK_DEBIAN_PACKAGE_DEPENDS "qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-templates, qml6-module-qtqml-workerscript, qml6-module-qtquick-window")
 
 include(CPack)
 
