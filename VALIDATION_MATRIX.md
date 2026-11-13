@@ -1,68 +1,87 @@
 # NMR5 RTU validation matrix
 
-This file records what was actually validated for the C++/Qt slice and what is
-still pending on each target platform.
+This file records what was actually validated for the C++/Qt app and what is
+still pending on each target platform. All commands run from the repository
+root.
 
 ## Artifact types
 
-- `build_<os>`: clean build, tests, packaging and final `build/` cleanup.
+- `build_<os>_<arch>`: root shortcut. Checks host OS/arch, cleans, then build,
+  tests and packaging.
+- `build_<os>`: same build, tests and packaging without the host check.
 - `build_run_<os>`: same as `build_<os>`, then starts the generated executable.
-- Final artifacts live under `dist/<os>/<arch>/`.
+- Final artifacts live under `dist/<os>/<arch>/`. `<version>` below is the
+  content of `scripts/VERSION`.
 
 ## Current status
 
-| Platform | Build | Tests | Runtime log | Package | Notes |
+| Platform | Build | Tests | Runtime smoke | Package | Notes |
 | --- | --- | --- | --- | --- | --- |
-| macOS arm64, Homebrew Qt | OK | OK | OK | OK | 2026-10-05: clean build via `build_macos.sh` with Qt 6.11.0 official installer; dmg checksum verified, packaged binary runtime log OK, visual capture OK. Earlier runs used Homebrew Qt. |
-| Debian amd64/arm64 | Pending | Pending | Pending | Pending | Needs distro validation with Qt packages from apt. |
+| macOS arm64 | OK | OK | OK | OK | 2026-10-05: clean build via `build_macos.sh` with Qt 6.11.0 official installer; dmg checksum verified, packaged binary runtime log OK, visual capture OK. Earlier runs used Homebrew Qt. Not re-run after the 2026-11-13 packaging changes. |
+| Windows 11 amd64 | OK | OK | OK | OK | 2026-11-13: `build_w11_amd64.ps1` on Windows 11 Pro 10.0.26300, Visual Studio 18.12.0 (MSVC 19.52.37029), Qt 6.12.0 msvc2022_64, Ninja, Release. ctest 2/2. Single-file exe started cold and cached, window `NMR5 RTU` alive after 6 s, GUI subsystem, no console. |
+| Windows 11 arm64 | Pending | Pending | Pending | Pending | Needs an arm64 host with Qt `msvc2022_arm64`. Only the launcher `nmr5_sfx_launcher-arm64.exe` was cross-built. |
+| Debian 13 amd64 | OK | OK | OK | OK | 2026-11-13: `build_debian_amd64.sh` in WSL Debian 13 on a fresh clone, g++ 14.2.0, Qt 6.8.2 from apt, Release. ctest 2/2. Single-file executable alive for 8 s with `QT_QPA_PLATFORM=offscreen`. Zip paths relative, `.deb` Depends checked with `dpkg-deb -I`. The `.deb` was not installed. No run on a real display. |
+| Debian arm64 | Pending | Pending | Pending | Pending | Needs an arm64 host. |
 | Artix amd64/arm64 | Pending | Pending | Pending | Pending | Needs distro validation with Qt packages from pacman. |
-| Windows 11 amd64/arm64 | Pending | Pending | Pending | Pending | Needs validation with MSVC, Qt and `windeployqt`. |
 
-## macOS command set
+## Windows 11 command set
 
-```bash
-cd cpp
-./build_macos.sh
-./check_runtime_log_macos.sh dist/macos/arm64/nmr5_rtu /tmp/nmr5-runtime-check.log
-./check_visual_smoke_macos.sh dist/macos/arm64/nmr5_rtu /tmp/nmr5-visual-smoke.png /tmp/nmr5-visual-smoke.log
+Plain PowerShell window; the script finds Visual Studio and Qt:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build_w11_amd64.ps1
 ```
 
-Validated outputs:
+Expected outputs in `dist\w11\<arch>\`:
 
-- `dist/macos/<arch>/nmr5_rtu`
-- `dist/macos/<arch>/NMR5 RTU.app`
-- `dist/macos/<arch>/nmr5-rtu-0.2.1-macos-with-qt.zip`
-- `dist/macos/<arch>/nmr5-rtu-0.2.1-macos-with-qt.dmg` when supported by `hdiutil`
+- `nmr5-rtu-<version>-w11-<arch>.exe` (single file)
+- `nmr5-rtu-<version>-w11-<arch>.zip`
+- `nmr5_rtu\` (app folder, same content as the zip)
+
+Smoke: start the single-file exe twice (first run extracts to
+`%LOCALAPPDATA%\NMR5_RTU_cache`), confirm one `nmr5_rtu.exe` process with the
+`NMR5 RTU` window after about 6 s and no console window.
 
 ## Debian command set
 
 ```bash
-cd cpp
-./build_debian.sh
+./build_debian_amd64.sh
+QT_QPA_PLATFORM=offscreen timeout 8 dist/debian/amd64/nmr5-rtu-<version>-debian-amd64
+unzip -l dist/debian/amd64/nmr5-rtu-<version>-debian-amd64.zip
+dpkg-deb -I dist/debian/amd64/nmr5-rtu-<version>-debian-amd64.deb
 ```
 
-Expected outputs: executable, `.zip` and `.deb` in `dist/debian/<arch>/`.
+Expected outputs in `dist/debian/<arch>/`:
+
+- `nmr5-rtu-<version>-debian-<arch>` (single-file executable)
+- `nmr5-rtu-<version>-debian-<arch>.zip` (entries start at `bin/` and `share/`)
+- `nmr5-rtu-<version>-debian-<arch>.deb`
+
+`timeout` exit code 124 means the app was still running, which is the pass
+condition.
+
+## macOS command set
+
+```bash
+./build_macos_arm64.sh
+./check_runtime_log_macos.sh dist/macos/arm64/nmr5_rtu /tmp/nmr5-runtime-check.log
+./check_visual_smoke_macos.sh dist/macos/arm64/nmr5_rtu /tmp/nmr5-visual-smoke.png /tmp/nmr5-visual-smoke.log
+```
+
+Expected outputs:
+
+- `dist/macos/<arch>/nmr5_rtu`
+- `dist/macos/<arch>/NMR5 RTU.app`
+- `dist/macos/<arch>/nmr5-rtu-<version>-macos-with-qt.zip`
+- `dist/macos/<arch>/nmr5-rtu-<version>-macos-with-qt.dmg` when supported by `hdiutil`
 
 ## Artix command set
 
 ```bash
-cd cpp
-./build_arch.sh
+./build_arch_amd64.sh
 ```
 
-Expected outputs: executable, `.zip` and installable `.tar.zst` in `dist/arch/<arch>/`.
-
-## Windows 11 command set
-
-Run from a Visual Studio developer shell with Qt on PATH:
-
-```powershell
-cd cpp
-powershell -NoProfile -ExecutionPolicy Bypass -File .\build_w11.ps1
-```
-
-Expected outputs: `.exe` and `.zip` in `dist/w11/<arch>/`. Installer is not
-generated in this slice.
+Expected outputs: `nmr5_rtu`, `.zip` and installable `.tar.zst` in `dist/arch/<arch>/`.
 
 ## Release gate
 

@@ -17,8 +17,8 @@ memoria visual ou screenshots soltos.
 Snapshot atual:
 
 - `2026-05-08_001348_mac_ok.tar.gz`
-- Commit base: `155b615`
+- Commit base: `860068c` neste repositorio (era `155b615` no repositorio de origem `Hitachi_NMR5_bibyte_java2qt6_port`, antes da separacao em 2026-11-13)
 - Plataforma validada: macOS
-- App: `cpp/build/nmr5_rtu`
+- App: `build/nmr5_rtu`
 - Comentario: layout aprovado visualmente no macOS apos ajuste de proporcao,
   alinhamento e largura da area de calculadoras.
