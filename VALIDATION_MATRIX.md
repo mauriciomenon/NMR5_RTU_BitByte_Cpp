@@ -31,8 +31,8 @@ Validated outputs:
 
 - `dist/macos/<arch>/nmr5_rtu`
 - `dist/macos/<arch>/NMR5 RTU.app`
-- `dist/macos/<arch>/nmr5-rtu-0.2.0-macos-with-qt.zip`
-- `dist/macos/<arch>/nmr5-rtu-0.2.0-macos-with-qt.dmg` when supported by `hdiutil`
+- `dist/macos/<arch>/nmr5-rtu-0.2.1-macos-with-qt.zip`
+- `dist/macos/<arch>/nmr5-rtu-0.2.1-macos-with-qt.dmg` when supported by `hdiutil`
 
 ## Debian command set
 

@@ -4,7 +4,7 @@ if(APPLE)
     set(CMAKE_OSX_DEPLOYMENT_TARGET "26.0" CACHE STRING "macOS deployment target used by CMake" FORCE)
 endif()
 
-project(NMR5RTU VERSION 0.2.0 LANGUAGES CXX)
+project(NMR5RTU VERSION 0.2.1 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CTest)
