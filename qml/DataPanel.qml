@@ -57,15 +57,19 @@ ColumnLayout {
         return columnWidths[columnIndex]
     }
 
+    // Sort key with a total order: numbers (rank 0) < text (rank 1) < empty (rank 2).
+    // The V4 engine ignores the localeCompare options argument, so {numeric: true} is not usable.
     function comparableValue(row, columnIndex) {
         var key = keys[columnIndex] || ""
-        if (!row || key.length === 0 || row[key] === undefined) {
-            return ""
+        var text = row && key.length > 0 && row[key] !== undefined ? String(row[key]).trim() : ""
+        if (text.length === 0) {
+            return { rank: 2, value: "" }
         }
 
-        var text = String(row[key])
         var numeric = Number(text.replace(",", "."))
-        return Number.isNaN(numeric) ? text.toLocaleLowerCase() : numeric
+        return Number.isFinite(numeric)
+            ? { rank: 0, value: numeric }
+            : { rank: 1, value: text.toLocaleLowerCase() }
     }
 
     function sortedRows() {
@@ -74,19 +78,32 @@ ColumnLayout {
             return nextRows
         }
 
+        var direction = sortAscending ? 1 : -1
         nextRows.sort(function(left, right) {
-            var leftValue = comparableValue(left, sortColumn)
-            var rightValue = comparableValue(right, sortColumn)
-            if (leftValue < rightValue) {
-                return sortAscending ? -1 : 1
+            var leftKey = comparableValue(left, sortColumn)
+            var rightKey = comparableValue(right, sortColumn)
+            if (leftKey.rank === 2 || rightKey.rank === 2) {
+                // Empty cells stay last in both directions.
+                return leftKey.rank - rightKey.rank
             }
-            if (leftValue > rightValue) {
-                return sortAscending ? 1 : -1
+            if (leftKey.rank !== rightKey.rank) {
+                return direction * (leftKey.rank - rightKey.rank)
             }
-            return 0
+            if (leftKey.rank === 0) {
+                return direction * (leftKey.value - rightKey.value)
+            }
+            return direction * leftKey.value.localeCompare(rightKey.value)
         })
         return nextRows
     }
+
+    function clearSelection() {
+        selectedRow = -1
+        selectedColumn = -1
+        selectedText = ""
+    }
+
+    onRowsChanged: clearSelection()
 
     function toggleSort(columnIndex) {
         if (sortColumn === columnIndex) {
@@ -95,9 +112,7 @@ ColumnLayout {
             sortColumn = columnIndex
             sortAscending = true
         }
-        selectedRow = -1
-        selectedColumn = -1
-        selectedText = ""
+        clearSelection()
     }
 
     function copySelection() {
@@ -179,6 +194,8 @@ ColumnLayout {
 
                 Shortcut {
                     sequences: [StandardKey.Copy]
+                    // Two panels share this sequence; only the focused one may own it.
+                    enabled: listView.activeFocus
                     onActivated: panel.copySelection()
                 }
 

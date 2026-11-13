@@ -18,12 +18,13 @@ QStringList dataFileCandidates(const QString& fileName)
 {
     const QDir appDir(QCoreApplication::applicationDirPath());
     const QDir currentDir(QDir::currentPath());
+    // External files override the embedded copy, which stays as the fallback.
     return {
-        QStringLiteral(":/data/%1").arg(fileName),
         appDir.filePath(QStringLiteral("data/%1").arg(fileName)),
         appDir.filePath(QStringLiteral("../data/%1").arg(fileName)),
         appDir.filePath(QStringLiteral("../share/nmr5-rtu/data/%1").arg(fileName)),
         currentDir.filePath(QStringLiteral("data/%1").arg(fileName)),
+        QStringLiteral(":/data/%1").arg(fileName),
     };
 }
 

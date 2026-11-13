@@ -27,7 +27,7 @@ ApplicationWindow {
     property string rangeSup: "10"
     property string analogMode: backend.analogModeMeasured
     property string analogValue: "5"
-    property var analogResult: ({})
+    property var analogResult: ({ ok: false, message: "" })
     property string searchDraft: ""
     property var analogModeOptions: backend.analogModeOptions()
     readonly property var themeOrder: ["gruvbox", "dark", "light", "gray", "blue", "dracula"]
@@ -411,7 +411,7 @@ ApplicationWindow {
                                     + " mA | " + Number(analogResult.rangePercent).toFixed(1)
                                     + "% range | " + Number(analogResult.rawPercent).toFixed(1)
                                     + "% raw"
-                                : analogResult.message
+                                : (analogResult.message || "")
                             color: analogResult.outOfScale ? Theme.colors.warning : Theme.colors.summaryText
                             background: Rectangle { color: Theme.colors.labelBg }
                         }

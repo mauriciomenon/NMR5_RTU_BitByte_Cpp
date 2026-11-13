@@ -46,6 +46,15 @@ private slots:
     void tableDataLoadsCsvRows();
     void tableDataFallbackComplete();
     void tableProviderClearsSearch();
+    void backendRejectsNegativeHex();
+    void backendInt16Range();
+    void backendRejectsNonFinite();
+    void analogRawRoundTrip();
+    void analogFullScaleNotOutOfScale();
+    void pointInputEdgeCases();
+    void pointReverseBoundaries();
+    void pointGapValues();
+    void pointRoundTrip();
 };
 
 void CalculatorTests::analogMeasuredInput()
@@ -220,8 +229,7 @@ void CalculatorTests::backendRawInputAcceptsNegativeValues()
         QStringLiteral("10"),
         QString::number(AnalogCalculator::RawMax + 1),
         QStringLiteral("raw_int16"));
-    QVERIFY(aboveRange.value(QStringLiteral("ok")).toBool());
-    QVERIFY(aboveRange.value(QStringLiteral("outOfScale")).toBool());
+    QVERIFY(!aboveRange.value(QStringLiteral("ok")).toBool());
 
     const AnalogResult negativeMeasured = AnalogCalculator::calculate(
         4.0, 20.0, 0.0, 10.0, -5.0, AnalogInputMode::Measured);
@@ -441,9 +449,10 @@ void CalculatorTests::backendHugeRawInputIsFlagged()
         QStringLiteral("10"),
         QStringLiteral("3000000000"),
         QStringLiteral("raw_int16"));
-    QVERIFY(hugeInt.value(QStringLiteral("ok")).toBool());
-    QVERIFY(hugeInt.value(QStringLiteral("outOfScale")).toBool());
-    QCOMPARE(hugeInt.value(QStringLiteral("rawHex")).toString(), QStringLiteral("0xffff"));
+    QVERIFY(!hugeInt.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(
+        hugeInt.value(QStringLiteral("message")).toString(),
+        QStringLiteral("Valor raw deve ser inteiro entre -32768 e 32767"));
 
     const QVariantMap hugeHex = backend.calculateAnalog(
         QStringLiteral("4"),
@@ -490,6 +499,241 @@ void CalculatorTests::tableProviderClearsSearch()
     provider.clearSearch();
     QVERIFY(provider.searchText().isEmpty());
     QCOMPARE(provider.filteredRtuRows().size(), provider.rtuRows().size());
+}
+
+namespace {
+
+QVariantMap analogDefault(const QString& value, const QString& mode)
+{
+    return AppBackend().calculateAnalog(
+        QStringLiteral("4"), QStringLiteral("20"), QStringLiteral("0"), QStringLiteral("10"), value, mode);
+}
+
+} // namespace
+
+void CalculatorTests::backendRejectsNegativeHex()
+{
+    const QString rangeMessage = QStringLiteral("HEX16 deve estar entre 0x0000 e 0xffff.");
+    for (const char* text : {"-1", "-0x1", "0x-1", "-ffffffff", "-8000"}) {
+        const QVariantMap result = analogDefault(QString::fromLatin1(text), QStringLiteral("raw_hex16"));
+        QVERIFY2(!result.value(QStringLiteral("ok")).toBool(), text);
+        QCOMPARE(result.value(QStringLiteral("message")).toString(), rangeMessage);
+    }
+
+    const QVariantMap zero = analogDefault(QStringLiteral("0x0000"), QStringLiteral("raw_hex16"));
+    QVERIFY(zero.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(zero.value(QStringLiteral("rawInt")).toInt(), 0);
+
+    const QVariantMap lowest = analogDefault(QStringLiteral("8000"), QStringLiteral("raw_hex16"));
+    QVERIFY(lowest.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(lowest.value(QStringLiteral("rawInt")).toInt(), -32768);
+
+    const QVariantMap highest = analogDefault(QStringLiteral(" 0xFFFF "), QStringLiteral("raw_hex16"));
+    QVERIFY(highest.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(highest.value(QStringLiteral("rawInt")).toInt(), -1);
+    QCOMPARE(highest.value(QStringLiteral("rawHex")).toString(), QStringLiteral("0xffff"));
+}
+
+void CalculatorTests::backendInt16Range()
+{
+    const QString rangeMessage = QStringLiteral("Valor raw deve ser inteiro entre -32768 e 32767");
+    for (const char* text : {"32768", "-32769", "65535", "-3000000000"}) {
+        const QVariantMap result = analogDefault(QString::fromLatin1(text), QStringLiteral("raw_int16"));
+        QVERIFY2(!result.value(QStringLiteral("ok")).toBool(), text);
+        QCOMPARE(result.value(QStringLiteral("message")).toString(), rangeMessage);
+    }
+
+    const QVariantMap lowest = analogDefault(QStringLiteral("-32768"), QStringLiteral("raw_int16"));
+    QVERIFY(lowest.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(lowest.value(QStringLiteral("rawInt")).toInt(), -32768);
+    QCOMPARE(lowest.value(QStringLiteral("rawHex")).toString(), QStringLiteral("0x8000"));
+
+    const QVariantMap highest = analogDefault(QStringLiteral("32767"), QStringLiteral("raw_int16"));
+    QVERIFY(highest.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(highest.value(QStringLiteral("rawInt")).toInt(), 32767);
+    QVERIFY(!highest.value(QStringLiteral("outOfScale")).toBool());
+
+    // The calculator itself must not cast an out-of-range or fractional raw.
+    QVERIFY(!AnalogCalculator::calculate(4.0, 20.0, 0.0, 10.0, 32768.0, AnalogInputMode::RawInt16).ok);
+    QVERIFY(!AnalogCalculator::calculate(4.0, 20.0, 0.0, 10.0, 1.5, AnalogInputMode::RawHex16).ok);
+    QVERIFY(!AnalogCalculator::calculate(
+        4.0, 20.0, 0.0, 10.0, std::numeric_limits<double>::quiet_NaN(), AnalogInputMode::RawInt16).ok);
+}
+
+void CalculatorTests::backendRejectsNonFinite()
+{
+    const AppBackend backend;
+    const QStringList messages{
+        QStringLiteral("Limite inferior invalido"),
+        QStringLiteral("Limite superior invalido"),
+        QStringLiteral("Range inferior invalido"),
+        QStringLiteral("Range superior invalido"),
+        QStringLiteral("Valor medido invalido"),
+    };
+    for (const char* text : {"inf", "-inf", "+inf", "nan", "INF", "NaN"}) {
+        for (qsizetype field = 0; field < messages.size(); ++field) {
+            QStringList args{
+                QStringLiteral("4"), QStringLiteral("20"), QStringLiteral("0"), QStringLiteral("10"), QStringLiteral("5")};
+            args[field] = QString::fromLatin1(text);
+            const QVariantMap result = backend.calculateAnalog(
+                args.at(0), args.at(1), args.at(2), args.at(3), args.at(4), QStringLiteral("measured"));
+            QVERIFY2(!result.value(QStringLiteral("ok")).toBool(), text);
+            QCOMPARE(result.value(QStringLiteral("message")).toString(), messages.at(field));
+        }
+    }
+
+    const QVariantMap current = analogDefault(QStringLiteral("inf"), QStringLiteral("current_ma"));
+    QVERIFY(!current.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(current.value(QStringLiteral("message")).toString(), QStringLiteral("Valor mA invalido"));
+}
+
+void CalculatorTests::analogRawRoundTrip()
+{
+    struct Limits {
+        double limInf;
+        double limSup;
+    };
+    for (const Limits& limits : {Limits{4.0, 20.0}, Limits{1.0, 5.0}, Limits{0.0, 7.3}}) {
+        for (int raw = AnalogCalculator::RawMin; raw <= AnalogCalculator::RawMax; ++raw) {
+            for (const AnalogInputMode mode : {AnalogInputMode::RawInt16, AnalogInputMode::RawHex16}) {
+                const AnalogResult result = AnalogCalculator::calculate(
+                    limits.limInf, limits.limSup, 0.0, 10.0, raw, mode);
+                if (!result.ok || result.rawInt != raw) {
+                    QFAIL(qPrintable(QStringLiteral("limSup %1 raw %2 -> ok %3 rawInt %4")
+                        .arg(limits.limSup).arg(raw).arg(result.ok).arg(result.rawInt)));
+                }
+                // The other outputs keep the original formulas.
+                const double current = (raw * limits.limSup) / AnalogCalculator::RawMax;
+                if (result.current != current
+                    || result.rawPercent != (static_cast<double>(raw) / AnalogCalculator::RawMax) * 100.0) {
+                    QFAIL(qPrintable(QStringLiteral("limSup %1 raw %2 changed current or rawPercent")
+                        .arg(limits.limSup).arg(raw)));
+                }
+            }
+        }
+    }
+}
+
+void CalculatorTests::analogFullScaleNotOutOfScale()
+{
+    // (3.3 - -0.3) * 20 / 3.6 evaluates to 20.000000000000004 in doubles.
+    const AnalogResult rounded = AnalogCalculator::calculate(0.0, 20.0, -0.3, 3.3, 3.3, AnalogInputMode::Measured);
+    QVERIFY(rounded.ok);
+    QCOMPARE(rounded.rawInt, AnalogCalculator::RawMax);
+    QVERIFY(!rounded.outOfScale);
+
+    for (const double limInf : {0.0, 1.0, 4.0}) {
+        for (const double limSup : {5.0, 10.0, 20.0}) {
+            for (const double rangeInf : {0.0, 0.1, -0.3, 1.1, -50.0}) {
+                for (const double rangeSup : {0.3, 0.7, 1.3, 3.3, 10.1, 99.9, 150.0}) {
+                    for (const double measured : {rangeInf, rangeSup}) {
+                        const AnalogResult result = AnalogCalculator::calculate(
+                            limInf, limSup, rangeInf, rangeSup, measured, AnalogInputMode::Measured);
+                        if (!result.ok || result.outOfScale) {
+                            QFAIL(qPrintable(QStringLiteral("lim %1..%2 range %3..%4 measured %5 flagged")
+                                .arg(limInf).arg(limSup).arg(rangeInf).arg(rangeSup).arg(measured)));
+                        }
+                    }
+                }
+            }
+            for (const double current : {limInf, limSup}) {
+                QVERIFY(!AnalogCalculator::calculate(
+                    limInf, limSup, 0.0, 10.0, current, AnalogInputMode::CurrentMa).outOfScale);
+            }
+        }
+    }
+
+    // The tolerance must not hide real excursions.
+    QVERIFY(AnalogCalculator::calculate(4.0, 20.0, 0.0, 10.0, 20.001, AnalogInputMode::CurrentMa).outOfScale);
+    QVERIFY(AnalogCalculator::calculate(4.0, 20.0, 0.0, 10.0, 3.999, AnalogInputMode::CurrentMa).outOfScale);
+    QVERIFY(AnalogCalculator::calculate(4.0, 20.0, 0.0, 10.0, 10.001, AnalogInputMode::Measured).outOfScale);
+}
+
+void CalculatorTests::pointInputEdgeCases()
+{
+    const QString invalid = QStringLiteral("Entrada invalida");
+    for (const char* text : {"-1", "", "   ", "99999999999", "10.0", "1e3", "0x10", "12 34"}) {
+        const PointResult forward = PointCalculator::bitbyteFromPtno(QString::fromLatin1(text));
+        QVERIFY2(!forward.ok, text);
+        QCOMPARE(forward.message, invalid);
+        QCOMPARE(forward.value, -1);
+        const PointResult reverse = PointCalculator::ptnoFromBitbyte(QString::fromLatin1(text));
+        QVERIFY2(!reverse.ok, text);
+        QCOMPARE(reverse.message, invalid);
+        QCOMPARE(reverse.value, -1);
+    }
+
+    const PointResult padded = PointCalculator::bitbyteFromPtno(QStringLiteral(" 100 "));
+    QVERIFY(padded.ok);
+    QCOMPARE(padded.value, 100);
+    QCOMPARE(padded.message, QStringLiteral("SOSTAT"));
+    const PointResult paddedReverse = PointCalculator::ptnoFromBitbyte(QStringLiteral(" 100 "));
+    QVERIFY(paddedReverse.ok);
+    QCOMPARE(paddedReverse.value, 10050);
+
+    const PointResult plus = PointCalculator::bitbyteFromPtno(QStringLiteral("+5"));
+    QVERIFY(plus.ok);
+    QCOMPARE(plus.value, 5);
+    const PointResult plusReverse = PointCalculator::ptnoFromBitbyte(QStringLiteral("+5"));
+    QVERIFY(!plusReverse.ok);
+    QCOMPARE(plusReverse.message, QStringLiteral("Entrada fora dos intervalos validos"));
+}
+
+void CalculatorTests::pointReverseBoundaries()
+{
+    struct Case {
+        int bitbyte;
+        int ptno;
+    };
+    for (const Case& item : {
+            Case{2048, 15000}, Case{4094, 16023}, Case{4608, 25000}, Case{4727, 25063},
+            Case{5632, 36000}, Case{5808, 36088}, Case{5815, 36095}, Case{7000, 0}}) {
+        const PointResult result = PointCalculator::ptnoFromBitbyte(QString::number(item.bitbyte));
+        QVERIFY2(result.ok, qPrintable(QString::number(item.bitbyte)));
+        QCOMPARE(result.value, item.ptno);
+    }
+
+    const PointResult odd = PointCalculator::ptnoFromBitbyte(QStringLiteral("4095"));
+    QVERIFY(!odd.ok);
+    QCOMPARE(odd.message, QStringLiteral("Entrada fora dos intervalos validos"));
+}
+
+void CalculatorTests::pointGapValues()
+{
+    const QString outOfRange = QStringLiteral("Entrada fora dos intervalos validos");
+    for (const int ptno : {2048, 9999, 11024, 14999, 16024, 24999, 25064, 35999, 36064, 36087, 36096, 65535}) {
+        const PointResult result = PointCalculator::bitbyteFromPtno(QString::number(ptno));
+        QVERIFY2(!result.ok, qPrintable(QString::number(ptno)));
+        QCOMPARE(result.message, outOfRange);
+    }
+    for (const int bitbyte : {
+            2047, 4096, 4607, 4616, 4623, 4728, 5631, 5640, 5752, 5807, 5816, 6999, 8193, 65535}) {
+        const PointResult result = PointCalculator::ptnoFromBitbyte(QString::number(bitbyte));
+        QVERIFY2(!result.ok, qPrintable(QString::number(bitbyte)));
+        QCOMPARE(result.message, outOfRange);
+    }
+}
+
+void CalculatorTests::pointRoundTrip()
+{
+    struct Range {
+        int first;
+        int last;
+    };
+    for (const Range& range : {
+            Range{10000, 11023}, Range{15000, 16023}, Range{25000, 25063},
+            Range{36000, 36063}, Range{36088, 36095}}) {
+        int previous = -1;
+        for (int ptno = range.first; ptno <= range.last; ++ptno) {
+            const PointResult forward = PointCalculator::bitbyteFromPtno(QString::number(ptno));
+            QVERIFY2(forward.ok, qPrintable(QString::number(ptno)));
+            QVERIFY2(forward.value > previous, qPrintable(QString::number(ptno)));
+            previous = forward.value;
+            const PointResult reverse = PointCalculator::ptnoFromBitbyte(QString::number(forward.value));
+            QVERIFY2(reverse.ok, qPrintable(QString::number(ptno)));
+            QCOMPARE(reverse.value, ptno);
+        }
+    }
 }
 
 QTEST_APPLESS_MAIN(CalculatorTests)

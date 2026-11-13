@@ -25,6 +25,7 @@ enum class AnalogInputMode {
 class AnalogCalculator final {
 public:
     static constexpr int RawMax = 32767;
+    static constexpr int RawMin = -32768;
 
     [[nodiscard]] static AnalogResult calculate(
         double limInf,

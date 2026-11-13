@@ -34,6 +34,13 @@ AnalogResult AnalogCalculator::calculate(
         return errorResult(QStringLiteral("Limites de corrente invalidos"));
     }
 
+    const bool rawInput = inputMode == AnalogInputMode::RawInt16
+        || inputMode == AnalogInputMode::RawHex16;
+    // Negated form also rejects NaN before the cast to int below.
+    if (rawInput && !(inputValue >= RawMin && inputValue <= RawMax && std::trunc(inputValue) == inputValue)) {
+        return errorResult(QStringLiteral("Valor raw deve ser inteiro entre -32768 e 32767"));
+    }
+
     double measuredValue = 0.0;
     double currentMa = 0.0;
     if (inputMode == AnalogInputMode::Measured) {
@@ -54,12 +61,17 @@ AnalogResult AnalogCalculator::calculate(
     if (!std::isfinite(scaledRaw)) {
         return errorResult(QStringLiteral("Valor raw fora do intervalo representavel"));
     }
-    const int rawInt = static_cast<int>(qBound(
-        static_cast<double>(std::numeric_limits<int>::min()),
-        scaledRaw,
-        static_cast<double>(std::numeric_limits<int>::max())));
-    const double currentLow = qMin(limInfValue, limSupValue);
-    const double currentHigh = qMax(limInfValue, limSupValue);
+    // A typed raw is the result raw: recomputing it through doubles can lose one count.
+    const int rawInt = rawInput
+        ? static_cast<int>(inputValue)
+        : static_cast<int>(qBound(
+            static_cast<double>(std::numeric_limits<int>::min()),
+            scaledRaw,
+            static_cast<double>(std::numeric_limits<int>::max())));
+    // Exact full-scale inputs can land one rounding step outside the limits.
+    const double tolerance = std::abs(currentSpan) * 1e-9;
+    const double currentLow = qMin(limInfValue, limSupValue) - tolerance;
+    const double currentHigh = qMax(limInfValue, limSupValue) + tolerance;
 
     return {
         .ok = true,

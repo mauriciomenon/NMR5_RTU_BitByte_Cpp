@@ -3,6 +3,8 @@
 #include "AnalogCalculator.h"
 #include "PointCalculator.h"
 
+#include <cmath>
+
 namespace {
 
 struct ParsedAnalogInput {
@@ -29,7 +31,12 @@ double parseDecimal(const QString& value, bool* ok)
     if (text.contains(QLatin1Char(',')) && !text.contains(QLatin1Char('.'))) {
         text.replace(QLatin1Char(','), QLatin1Char('.'));
     }
-    return text.toDouble(ok);
+    const double parsed = text.toDouble(ok);
+    // QString::toDouble accepts "inf" and "nan".
+    if (*ok && !std::isfinite(parsed)) {
+        *ok = false;
+    }
+    return parsed;
 }
 
 int parseHex16ToInt(const QString& value, bool* ok, QString* error)
@@ -42,7 +49,7 @@ int parseHex16ToInt(const QString& value, bool* ok, QString* error)
     if (!*ok) {
         return 0;
     }
-    if (rawValue > 0xFFFF) {
+    if (rawValue < 0 || rawValue > 0xFFFF) {
         *ok = false;
         *error = QStringLiteral("HEX16 deve estar entre 0x0000 e 0xffff.");
         return 0;
