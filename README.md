@@ -54,7 +54,7 @@ instalado na maquina de build.
 | MSVC | toolset 14.52.37025, `cl` 19.52.37029 | Compilar app, testes e launcher | sistema (o padrao do `vcvarsall.bat`) | Visual Studio Installer. |
 | Windows SDK | 10.0.28000.0 | Cabecalhos e `rc.exe` | sistema | Visual Studio Installer. |
 | Runtime VC++ no pacote | o do toolset MSVC do build (14.52.37025) | DLLs ao lado do `nmr5_rtu.exe` | `scripts/package_w11.ps1` (copia de `VCToolsRedistDir`) | Acompanha o Visual Studio. |
-| Qt (Windows) | 6.12.0 `msvc2022_64` / `msvc2022_arm64` | Bibliotecas Qt, `windeployqt` | `scripts/lib/w11_env.ps1:5` (`$Nmr5QtVersion`), ou `$env:QT_ROOT` | Instalar o novo kit pelo Qt Online Installer e trocar a versao no arquivo; no CI (`.github/workflows/ci.yml`) so se o aqtinstall ja suportar a versao. |
+| Qt (Windows) | 6.12.0 `msvc2022_64` / `msvc2022_arm64` | Bibliotecas Qt, `windeployqt` | `scripts/lib/w11_env.ps1:5` (`$Nmr5QtVersion`), ou `$env:QT_ROOT` | Instalar o novo kit pelo Qt Online Installer e trocar a versao no arquivo (o CI nao tem job Windows; ver linha "CI GitHub (Windows)"). |
 | CMake (Windows) | 3.30.5 (`C:\Qt\Tools\CMake_64`) | Configurar, build, instalar | sistema; minimo 3.21 em `CMakeLists.txt:1` | Qt Maintenance Tool ou `winget upgrade Kitware.CMake`. |
 | Ninja (Windows) | 1.12.1 (`C:\Qt\Tools\Ninja`) | Gerador de build | sistema | Qt Maintenance Tool ou `winget upgrade Ninja-build.Ninja`. |
 | PowerShell | Windows PowerShell 5.1 ou PowerShell 7 | Scripts `.ps1` | sistema | Windows Update / `winget upgrade Microsoft.PowerShell`. |
@@ -67,7 +67,7 @@ instalado na maquina de build.
 | C++ | C++20 | Padrao da linguagem | `CMakeLists.txt` (`CMAKE_CXX_STANDARD`) | Editar o arquivo. |
 | CI GitHub: imagens | `ubuntu-24.04` com container `debian:trixie`; `windows-2025` | Build Release + ctest | `.github/workflows/ci.yml` | Editar o arquivo. |
 | CI GitHub: `actions/checkout` | v7.0.1 `3d3c42e5aac5ba805825da76410c181273ba90b1` | Clonar o repositorio | `.github/workflows/ci.yml` | Trocar SHA e comentario da tag. |
-| CI GitHub: `jurplel/install-qt-action` | v4.5.0 `b344308e4483fc892e0d27b3cd1b173ebdd95f06` | Instalar Qt 6.11.3 no runner Windows (o aqtinstall 3.3.0 ainda nao baixa o 6.12; a release e compilada localmente com 6.12.0) | `.github/workflows/ci.yml` | Trocar SHA e comentario da tag; voltar para a versao local quando o aqtinstall suportar. |
+| CI GitHub (Windows) | sem job | `install-qt-action` v4.5.0 + aqtinstall 3.3.0 falham no layout atual do repositorio online do Qt (testado 6.12.0 e 6.11.3 em 2026-11-13) | `.github/workflows/ci.yml` (comentario no fim) | Recriar o job Windows quando sair aqtinstall que funcione; ate la validar com `build_w11_amd64.ps1`. |
 | CI GitLab: imagem | `debian:trixie` | Build Release + ctest | `.gitlab-ci.yml` | Editar o arquivo. |
 | VC++ Redistributable | 14.52.37029.0 | Instalador reserva em `runtimes/` | `runtimes/README.md` | Baixar de novo e atualizar a tabela. |
 

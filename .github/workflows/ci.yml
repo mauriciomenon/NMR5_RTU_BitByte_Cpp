@@ -36,23 +36,6 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure
 
-  windows:
-    name: Windows (MSVC, Qt 6.12.0)
-    runs-on: windows-2025
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
-        with:
-          # aqtinstall 3.3.0 (latest, used by the action) cannot fetch Qt 6.12 metadata yet; releases are built locally with 6.12.0.
-          version: "6.11.3"
-          arch: win64_msvc2022_64
-          cache: true
-      # Visual Studio generator: finds MSVC without a developer shell.
-      - name: Configure
-        run: cmake -S . -B build
-      - name: Build
-        run: cmake --build build --config Release
-      - name: Test
-        run: ctest --test-dir build -C Release --output-on-failure
+# No Windows job: install-qt-action v4.5.0 uses aqtinstall 3.3.0 (latest on 2026-11-13), which fails
+# with "Failed to locate XML data" on the current Qt online repo layout (tried 6.12.0 and 6.11.3).
+# Windows is validated locally with build_w11_amd64.ps1. Re-add the job when a new aqtinstall fixes it.
