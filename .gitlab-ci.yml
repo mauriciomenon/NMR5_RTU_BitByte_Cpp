@@ -1,0 +1,14 @@
+stages:
+  - test
+
+build-test:
+  stage: test
+  image: debian:trixie
+  before_script:
+    - apt-get update
+    - apt-get install -y build-essential cmake ninja-build shellcheck qt6-base-dev qt6-declarative-dev
+  script:
+    - shellcheck -x ./*.sh scripts/*.sh scripts/lib/*.sh
+    - cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+    - cmake --build build
+    - ctest --test-dir build --output-on-failure
