@@ -32,7 +32,7 @@ int main(int argc, char* argv[])
     QGuiApplication::setOrganizationName(QStringLiteral("NMR5"));
     QGuiApplication::setApplicationName(QStringLiteral("NMR5 RTU"));
     QGuiApplication::setApplicationDisplayName(QStringLiteral("NMR5 RTU"));
-    QGuiApplication::setApplicationVersion(QStringLiteral("0.2.1"));
+    QGuiApplication::setApplicationVersion(QStringLiteral(NMR5_VERSION));
     QQuickStyle::setStyle(QStringLiteral("Fusion"));
 
     AppBackend backend;

@@ -3,15 +3,9 @@ param()
 $ErrorActionPreference = "Stop"
 
 $RootDir = Split-Path -Parent $PSScriptRoot
-& (Join-Path $RootDir "scripts\build_w11.ps1")
+. (Join-Path $PSScriptRoot "lib\w11_env.ps1")
 
-$Arch = $env:PROCESSOR_ARCHITECTURE
-if ($Arch -eq "AMD64") {
-    $Arch = "amd64"
-} elseif ($Arch -eq "ARM64") {
-    $Arch = "arm64"
-} else {
-    $Arch = $Arch.ToLowerInvariant()
-}
+& (Join-Path $PSScriptRoot "build_w11.ps1")
 
-& (Join-Path $RootDir "dist\w11\$Arch\nmr5_rtu.exe")
+# The installed exe sits next to its Qt DLLs; a loose copy elsewhere would not start.
+& (Join-Path $RootDir "dist\w11\$(Get-HostArch)\nmr5_rtu\bin\nmr5_rtu.exe")

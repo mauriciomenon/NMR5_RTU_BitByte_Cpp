@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 root_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-# shellcheck source=cpp/scripts/lib/build_common.sh
+# shellcheck source=scripts/lib/build_common.sh
 source "$root_dir/scripts/lib/build_common.sh"
 
 version="$(project_version)"
@@ -24,8 +24,10 @@ configure_build_and_test "$cmake_cmd"
 
 cp "$stage_build_dir/nmr5_rtu" "$stage_dist_dir/nmr5_rtu"
 chmod +x "$stage_dist_dir/nmr5_rtu"
-"$cmake_cmd" -E tar cf "$stage_dist_dir/nmr5-rtu-$version-arch-$arch.zip" --format=zip -- "$install_dir"
+zip_app_dir "$install_dir" "$stage_dist_dir/nmr5-rtu-$version-arch-$arch.zip"
 tar --zstd -cf "$stage_dist_dir/nmr5-rtu-$version-arch-$arch.tar.zst" -C "$install_dir" .
+# Keep only final products in dist.
+rm -rf "$install_dir"
 
 publish_dist
 rm -rf "$build_dir" "$stage_build_dir"

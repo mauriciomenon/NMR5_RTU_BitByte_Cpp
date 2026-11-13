@@ -29,8 +29,11 @@ mkdir -p "$stage_dir"
 cmake --install "$build_dir" --prefix "$install_dir"
 cp "$exe_path" "$stage_dir/nmr5_rtu"
 chmod +x "$stage_dir/nmr5_rtu"
-cmake -E tar cf "$stage_dir/nmr5-rtu-$version-debian.zip" --format=zip -- "$install_dir"
+# Zip paths relative to the app dir, not the stage path.
+(cd "$install_dir" && cmake -E tar cf "$stage_dir/nmr5-rtu-$version-debian.zip" --format=zip -- *)
 cpack --config "$build_dir/CPackConfig.cmake" -G DEB -B "$stage_dir"
+# Keep only final products in dist.
+rm -rf "$install_dir" "$stage_dir/_CPack_Packages"
 
 rm -rf "$old_out_dir"
 if [[ -e "$out_dir" ]]; then

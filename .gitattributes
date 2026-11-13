@@ -1,0 +1,4 @@
+# Shell scripts must stay LF so they run from WSL and Linux checkouts made on Windows.
+*.sh text eol=lf
+*.exe binary
+*.ico binary

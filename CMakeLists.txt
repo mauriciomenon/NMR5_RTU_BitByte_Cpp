@@ -4,7 +4,12 @@ if(APPLE)
     set(CMAKE_OSX_DEPLOYMENT_TARGET "26.0" CACHE STRING "macOS deployment target used by CMake" FORCE)
 endif()
 
-project(NMR5RTU VERSION 0.2.1 LANGUAGES CXX)
+# scripts/VERSION is the single source of truth for the version.
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/scripts/VERSION" NMR5_VERSION)
+string(STRIP "${NMR5_VERSION}" NMR5_VERSION)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/scripts/VERSION")
+
+project(NMR5RTU VERSION ${NMR5_VERSION} LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CTest)
@@ -113,9 +118,20 @@ if(APPLE)
     set_property(TARGET nmr5_rtu PROPERTY MACOSX_DEPLOYMENT_TARGET "26.0")
 endif()
 
-set_target_properties(nmr5_rtu PROPERTIES OUTPUT_NAME nmr5_rtu)
+# WIN32_EXECUTABLE: GUI subsystem on Windows, so no console window opens with the app.
+set_target_properties(nmr5_rtu PROPERTIES OUTPUT_NAME nmr5_rtu WIN32_EXECUTABLE TRUE)
+target_compile_definitions(nmr5_rtu PRIVATE NMR5_VERSION="${PROJECT_VERSION}")
+if(WIN32)
+    # Same icon resource as the single-file launcher; Qt uses IDI_ICON1 as the window icon.
+    target_sources(nmr5_rtu PRIVATE tools/sfx/app.rc)
+endif()
 
 if(BUILD_TESTING)
+    # Fails when README, main.cpp, CMake or docs disagree with scripts/VERSION.
+    add_test(NAME nmr5_version_check
+        COMMAND ${CMAKE_COMMAND} "-DROOT=${CMAKE_CURRENT_SOURCE_DIR}" "-DCONFIGURED=${PROJECT_VERSION}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/check_version.cmake")
+
     find_package(Qt6 REQUIRED COMPONENTS Test)
 
     add_executable(nmr5_calculator_tests
@@ -135,6 +151,11 @@ if(BUILD_TESTING)
     )
 
     add_test(NAME nmr5_calculator_tests COMMAND nmr5_calculator_tests)
+    if(WIN32)
+        # Load the Qt DLLs we linked against, not whichever Qt is first on PATH.
+        set_tests_properties(nmr5_calculator_tests PROPERTIES
+            ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>")
+    endif()
 endif()
 
 install(TARGETS nmr5_rtu
@@ -160,6 +181,7 @@ set(CPACK_GENERATOR "TGZ;ZIP")
 set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Mauricio Menon")
 set(CPACK_DEBIAN_PACKAGE_SECTION "utils")
 set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+set(CPACK_DEBIAN_FILE_NAME "nmr5-rtu-${PROJECT_VERSION}-debian-${NMR5_DIST_ARCH}.deb")
 # QML modules are loaded at runtime, so dpkg-shlibdeps cannot see them.
 set(CPACK_DEBIAN_PACKAGE_DEPENDS "qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-templates, qml6-module-qtqml-workerscript, qml6-module-qtquick-window")
 
@@ -195,6 +217,7 @@ elseif(WIN32)
             -BuildDir "${CMAKE_BINARY_DIR}"
             -InstallDir "${NMR5_PLATFORM_DIST_DIR}/nmr5_rtu"
             -Version "${PROJECT_VERSION}"
+            -Arch "${NMR5_DIST_ARCH}"
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
         DEPENDS nmr5_rtu
         COMMENT "Generating Windows package with bundled Qt runtime"

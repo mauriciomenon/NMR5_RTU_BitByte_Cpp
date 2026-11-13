@@ -3,17 +3,12 @@ param()
 $ErrorActionPreference = "Stop"
 
 $RootDir = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot "lib\w11_env.ps1")
+
 $Version = (Get-Content -Raw (Join-Path $RootDir "scripts\VERSION")).Trim()
 $BuildDir = Join-Path $RootDir "build"
 $StageBuildDir = Join-Path $RootDir "build.stage.$PID"
-$Arch = $env:PROCESSOR_ARCHITECTURE
-if ($Arch -eq "AMD64") {
-    $Arch = "amd64"
-} elseif ($Arch -eq "ARM64") {
-    $Arch = "arm64"
-} else {
-    $Arch = $Arch.ToLowerInvariant()
-}
+$Arch = Get-HostArch
 $DistDir = Join-Path $RootDir "dist\w11\$Arch"
 $StageParent = Join-Path $RootDir "dist\.stage"
 $StageDistDir = Join-Path $StageParent "w11-$Arch-$PID"
@@ -50,34 +45,24 @@ function Publish-Dist {
 }
 
 try {
+    Import-VcEnvironment -TargetArch $Arch
+    Add-QtToPath -TargetArch $Arch
+
     Invoke-StageCleanup
     New-Item -ItemType Directory -Force -Path $StageBuildDir, $StageDistDir | Out-Null
 
     $CMake = if ($env:CPP_CMAKE_CMD) { $env:CPP_CMAKE_CMD } else { "cmake" }
-    & $CMake -S $RootDir -B $StageBuildDir -G $(if ($env:NMR5_CMAKE_GENERATOR) { $env:NMR5_CMAKE_GENERATOR } else { "Ninja" })
-    & $CMake --build $StageBuildDir
-    & ctest --test-dir $StageBuildDir --output-on-failure
-    & $CMake --install $StageBuildDir --prefix $InstallDir
+    # Native tools do not throw on failure; check every exit code.
+    & $CMake -S $RootDir -B $StageBuildDir -G $(if ($env:NMR5_CMAKE_GENERATOR) { $env:NMR5_CMAKE_GENERATOR } else { "Ninja" }) -DCMAKE_BUILD_TYPE=Release
+    if ($LASTEXITCODE) { throw "cmake configure failed ($LASTEXITCODE)" }
+    & $CMake --build $StageBuildDir --config Release
+    if ($LASTEXITCODE) { throw "cmake build failed ($LASTEXITCODE)" }
+    & ctest --test-dir $StageBuildDir --output-on-failure -C Release
+    if ($LASTEXITCODE) { throw "ctest failed ($LASTEXITCODE)" }
 
-    $ExePath = Join-Path $InstallDir "bin\nmr5_rtu.exe"
-    if (-not (Test-Path $ExePath)) {
-        throw "Executable not found: $ExePath"
-    }
+    # App folder (Qt + VC++ runtime), zip and single-file exe.
+    & (Join-Path $PSScriptRoot "package_w11.ps1") -BuildDir $StageBuildDir -InstallDir $InstallDir -Version $Version -Arch $Arch
 
-    $WinDeployQt = $env:WINDEPLOYQT
-    if (-not $WinDeployQt) {
-        $Command = Get-Command windeployqt.exe -ErrorAction SilentlyContinue
-        if ($Command) {
-            $WinDeployQt = $Command.Source
-        }
-    }
-    if ($WinDeployQt -and (Test-Path $WinDeployQt)) {
-        $QmlDir = Join-Path $RootDir "qml"
-        & $WinDeployQt --qmldir $QmlDir $ExePath
-    }
-
-    Copy-Item -Force $ExePath (Join-Path $StageDistDir "nmr5_rtu.exe")
-    Compress-Archive -Path (Join-Path $InstallDir "*") -DestinationPath (Join-Path $StageDistDir "nmr5-rtu-$Version-w11-$Arch.zip")
     Publish-Dist
     if (Test-Path $BuildDir) {
         Remove-Item -Recurse -Force $BuildDir
@@ -85,7 +70,8 @@ try {
     if (Test-Path $StageBuildDir) {
         Remove-Item -Recurse -Force $StageBuildDir
     }
-    Write-Output "Build finished. Products in: $DistDir"
+    Write-Output "Build finished."
+    Write-ProductList -DistDir $DistDir
 } catch {
     Invoke-StageCleanup
     throw

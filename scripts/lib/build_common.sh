@@ -3,6 +3,7 @@
 
 : "${root_dir:?root_dir must be set before sourcing build_common.sh}"
 
+# shellcheck disable=SC2120
 normalize_arch() {
     local raw_arch="${1:-$(uname -m)}"
     case "$raw_arch" in
@@ -17,6 +18,7 @@ project_version() {
     tr -d '[:space:]' <"$version_file"
 }
 
+# shellcheck disable=SC2120
 select_cmake() {
     local mode="${1:-default}"
     if [[ -n "${CPP_CMAKE_CMD:-}" ]]; then
@@ -64,7 +66,14 @@ publish_dist() {
 
 configure_build_and_test() {
     local cmake_cmd="$1"
-    "$cmake_cmd" -S "$root_dir" -B "$stage_build_dir" -G "${NMR5_CMAKE_GENERATOR:-Ninja}"
+    "$cmake_cmd" -S "$root_dir" -B "$stage_build_dir" -G "${NMR5_CMAKE_GENERATOR:-Ninja}" -DCMAKE_BUILD_TYPE=Release
     "$cmake_cmd" --build "$stage_build_dir"
     ctest --test-dir "$stage_build_dir" --output-on-failure
+}
+
+# Zip the contents of an app dir with paths relative to it (no stage path inside the zip).
+zip_app_dir() {
+    local app_dir="$1"
+    local zip_path="$2"
+    (cd "$app_dir" && cmake -E tar cf "$zip_path" --format=zip -- *)
 }

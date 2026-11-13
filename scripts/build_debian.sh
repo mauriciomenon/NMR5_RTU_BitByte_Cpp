@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 root_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-# shellcheck source=cpp/scripts/lib/build_common.sh
+# shellcheck source=scripts/lib/build_common.sh
 source "$root_dir/scripts/lib/build_common.sh"
 
 version="$(project_version)"
@@ -22,10 +22,14 @@ cmake_cmd="$(select_cmake)"
 configure_build_and_test "$cmake_cmd"
 "$cmake_cmd" --install "$stage_build_dir" --prefix "$install_dir"
 
-cp "$stage_build_dir/nmr5_rtu" "$stage_dist_dir/nmr5_rtu"
-chmod +x "$stage_dist_dir/nmr5_rtu"
-"$cmake_cmd" -E tar cf "$stage_dist_dir/nmr5-rtu-$version-debian-$arch.zip" --format=zip -- "$install_dir"
+single_file="$stage_dist_dir/nmr5-rtu-$version-debian-$arch"
+# Single-file executable: QML and CSV tables are compiled in; it only needs the Qt apt packages.
+cp "$stage_build_dir/nmr5_rtu" "$single_file"
+chmod +x "$single_file"
+zip_app_dir "$install_dir" "$stage_dist_dir/nmr5-rtu-$version-debian-$arch.zip"
 cpack --config "$stage_build_dir/CPackConfig.cmake" -G DEB -B "$stage_dist_dir"
+# Keep only final products in dist.
+rm -rf "$install_dir" "$stage_dist_dir/_CPack_Packages"
 
 publish_dist
 rm -rf "$build_dir" "$stage_build_dir"
