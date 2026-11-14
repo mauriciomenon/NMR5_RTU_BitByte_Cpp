@@ -2,6 +2,23 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `scripts/VERSION` (fonte unica).
 
+## Nao lancado
+
+### Adicionado
+- Debian: produto normal com o Qt dentro (`.run` de arquivo unico e `.zip`), conferido no build
+  (`ldd` e execucao offscreen sem Qt do sistema).
+- `tools/versions.env`: manifesto unico de versoes, URLs e SHA-256 das ferramentas, conferido contra
+  o README e o CI pelo teste `nmr5_version_check`.
+- Bootstrap nos atalhos de build (Windows e Debian): confere cada ferramenta, imprime caminho e
+  versao e, se faltar algo, sai com codigo 3 e o comando exato. CMake e Ninja do Windows sao
+  baixados para `.tools/` com SHA-256 conferido.
+
+### Alterado
+- Debian: o binario que usa o Qt do sistema passa a se chamar `nmr5-rtu-<versao>-debian-<arch>-thin`;
+  o `.zip` agora e a pasta do produto normal.
+- CI: roda o atalho `build_debian_amd64.sh` inteiro em container fixado por digest e executa o `.run`
+  em um Debian 13 sem Qt; runner `ubuntu-26.04`.
+
 ## 0.2.2 - 2026-11-13
 
 ### Corrigido

@@ -46,16 +46,24 @@ Smoke: start the single-file exe twice (first run extracts to
 
 ```bash
 ./build_debian_amd64.sh
-QT_QPA_PLATFORM=offscreen timeout 8 dist/debian/amd64/nmr5-rtu-<version>-debian-amd64
+QT_QPA_PLATFORM=offscreen timeout 8 dist/debian/amd64/nmr5-rtu-<version>-debian-amd64.run
 unzip -l dist/debian/amd64/nmr5-rtu-<version>-debian-amd64.zip
 dpkg-deb -I dist/debian/amd64/nmr5-rtu-<version>-debian-amd64.deb
 ```
 
 Expected outputs in `dist/debian/<arch>/`:
 
-- `nmr5-rtu-<version>-debian-<arch>` (single-file executable)
-- `nmr5-rtu-<version>-debian-<arch>.zip` (entries start at `bin/` and `share/`)
-- `nmr5-rtu-<version>-debian-<arch>.deb`
+- `nmr5-rtu-<version>-debian-<arch>.run` (normal product: single file, Qt bundled)
+- `nmr5-rtu-<version>-debian-<arch>.zip` (same app folder: `nmr5_rtu` launcher,
+  `bin/`, `lib/`, `plugins/`, `qml/`, `share/`)
+- `nmr5-rtu-<version>-debian-<arch>-thin` (bare binary, needs the Qt apt packages)
+- `nmr5-rtu-<version>-debian-<arch>.deb` (package-manager variant, system Qt in `Depends`)
+
+The build itself fails unless the bundle passes two checks in
+`scripts/bundle_debian.sh`: `ldd` resolves every library inside the bundle (or
+to a listed host base library), and the app started offscreen in a clean
+environment maps no Qt/ICU file from the system. The GitHub CI job
+`debian-clean` runs the `.run` in a Debian 13 container with no Qt packages.
 
 `timeout` exit code 124 means the app was still running, which is the pass
 condition.

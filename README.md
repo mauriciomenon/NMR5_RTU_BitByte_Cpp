@@ -19,14 +19,18 @@ Remotos: `origin` busca do GitHub e publica nos dois.
 ## Downloads prontos
 
 Baixe o arquivo do seu sistema na pagina de releases. `<versao>` e a versao
-atual acima e `<arch>` e `amd64` (PC comum) ou `arm64`.
+atual acima e `<arch>` e `amd64` (PC comum) ou `arm64`. O produto NORMAL leva
+dentro o runtime de que precisa (Qt incluso): e so abrir. O produto `-thin` e
+o `.deb` usam o Qt do sistema.
 
 | Sistema | O que abrir | Runtime necessario |
 | --- | --- | --- |
 | Windows 11 | `nmr5-rtu-<versao>-w11-<arch>.exe`: arquivo unico, duplo clique. | Nenhum. Qt e runtime VC++ vao dentro. |
 | Windows 11 (alternativa) | `nmr5-rtu-<versao>-w11-<arch>.zip`: extrair tudo e abrir `bin\nmr5_rtu.exe`. | Nenhum. |
-| Debian 13 | `nmr5-rtu-<versao>-debian-<arch>.deb`: `sudo apt install ./nmr5-rtu-<versao>-debian-<arch>.deb` e depois `nmr5_rtu`. | O apt instala o Qt 6 sozinho. |
-| Debian 13 (sem instalar) | `nmr5-rtu-<versao>-debian-<arch>`: executavel unico, `chmod +x` e executar. Ou o `.zip` com `bin/nmr5_rtu`. | Pacotes Qt 6 do apt, ver [Runtimes](#runtimes). |
+| Debian 13 (normal) | `nmr5-rtu-<versao>-debian-<arch>.run`: arquivo unico, `chmod +x` e executar. | Nenhum. Qt 6 vai dentro. |
+| Debian 13 (normal, pasta) | `nmr5-rtu-<versao>-debian-<arch>.zip`: extrair tudo e executar `./nmr5_rtu` na raiz da pasta. | Nenhum. Qt 6 vai dentro. |
+| Debian 13 (gerenciador de pacotes) | `nmr5-rtu-<versao>-debian-<arch>.deb`: `sudo apt install ./nmr5-rtu-<versao>-debian-<arch>.deb` e depois `nmr5_rtu`. | O apt instala o Qt 6 do sistema sozinho. |
+| Debian 13 (thin) | `nmr5-rtu-<versao>-debian-<arch>-thin`: so o binario, `chmod +x` e executar. | Pacotes Qt 6 do apt, ver [Runtimes](#runtimes). |
 | Arch/Artix | `nmr5-rtu-<versao>-arch-<arch>.tar.zst` ou `.zip`. | `qt6-base` e `qt6-declarative` do pacman. |
 | macOS | `nmr5-rtu-<versao>-macos-with-qt.dmg` ou `.zip` com `NMR5 RTU.app`. | Nenhum. Qt vai dentro do app. |
 
@@ -35,50 +39,74 @@ Notas:
 - O exe unico do Windows extrai o app uma vez para
   `%LOCALAPPDATA%\NMR5_RTU_cache` e abre direto nas proximas vezes. Nao abre
   janela de console. Detalhes em [tools/sfx/README.md](tools/sfx/README.md).
+- O `.run` do Debian extrai o app uma vez para `~/.cache/nmr5_rtu` e abre
+  direto nas proximas vezes. Ele leva o Qt 6.8.2, o ICU e as demais bibliotecas
+  que o Qt carrega. Ficam por conta do sistema so os componentes de base que
+  todo desktop Linux ja tem: glibc, libstdc++, OpenGL/EGL, X11/Wayland e
+  fontconfig/freetype (lista em [Runtimes](#runtimes)). Foi gerado no Debian
+  13 e precisa de um sistema com glibc igual ou mais nova (Debian 13, Ubuntu
+  25.04 ou mais novos).
 - Se o Windows reclamar de `VCRUNTIME140.dll` ao usar o zip, instale o
   instalador da pasta `runtimes/`.
-- Os pacotes sao gerados no proprio sistema alvo; uma release pode nao ter
+- Os pacotes sao gerados no proprio sistema alvo. Uma release pode nao ter
   todos os sistemas. Veja [VALIDATION_MATRIX.md](VALIDATION_MATRIX.md).
 
 ## Ferramentas e versoes
 
-Versoes usadas na ultima validacao (2026-11-13). "Onde esta fixado" e o lugar
-a editar para trocar a versao; "sistema" significa que vale o que estiver
-instalado na maquina de build.
+Toda versao de ferramenta, URL de download e SHA-256 que o build usa fica em
+um unico arquivo: [tools/versions.env](tools/versions.env) (formato
+`CHAVE=VALOR`, lido pelos scripts bash e PowerShell). Para trocar uma versao,
+edite esse arquivo e a linha correspondente da tabela abaixo. O teste
+`nmr5_version_check` falha se a tabela, os arquivos de CI e o manifesto
+divergirem. "sistema" significa que vale o que estiver instalado na maquina de
+build. Ultima validacao: 2026-11-13.
 
 | Ferramenta | Versao | Usado para | Onde esta fixado | Como atualizar |
 | --- | --- | --- | --- | --- |
-| Versao do app | 0.2.2 | CMake `PROJECT_VERSION`, tela Sobre, nomes dos pacotes | `scripts/VERSION` | Editar o arquivo e a linha "Versao atual" deste README; o teste `nmr5_version_check` falha se divergirem. |
+| Versao do app | 0.2.2 | CMake `PROJECT_VERSION`, tela Sobre, nomes dos pacotes | `scripts/VERSION` | Editar o arquivo e a linha "Versao atual" deste README. O teste `nmr5_version_check` falha se divergirem. |
 | Windows | 11 Pro 10.0.26300 amd64 | Build e pacote Windows | sistema | Windows Update. |
-| Visual Studio | 18.12.0 Community (2026), carga C++ | Compilador e linker MSVC | sistema, achado por `vswhere` em `scripts/lib/w11_env.ps1` | Visual Studio Installer. |
-| MSVC | toolset 14.52.37025, `cl` 19.52.37029 | Compilar app, testes e launcher | sistema (o padrao do `vcvarsall.bat`) | Visual Studio Installer. |
-| Windows SDK | 10.0.28000.0 | Cabecalhos e `rc.exe` | sistema | Visual Studio Installer. |
+| Visual Studio | 2026, versao principal 18 (validado com 18.12.0 Community), carga C++ | Compilador e linker MSVC | `tools/versions.env` chave `W11_VS_MAJOR`, conferido com `vswhere` | Visual Studio Installer. O atalho imprime a linha `winget` se faltar. |
+| MSVC | toolset minimo 14.52 (validado com 14.52.37025, `cl` 19.52.37029) | Compilar app, testes e launcher | `tools/versions.env` chave `W11_MSVC_TOOLSET_MIN` | Visual Studio Installer. |
+| Windows SDK | 10.0.28000.0 | Cabecalhos e `rc.exe` | sistema (impresso no log do build) | Visual Studio Installer. |
 | Runtime VC++ no pacote | o do toolset MSVC do build (14.52.37025) | DLLs ao lado do `nmr5_rtu.exe` | `scripts/package_w11.ps1` (copia de `VCToolsRedistDir`) | Acompanha o Visual Studio. |
-| Qt (Windows) | 6.12.0 `msvc2022_64` / `msvc2022_arm64` | Bibliotecas Qt, `windeployqt` | `scripts/lib/w11_env.ps1:5` (`$Nmr5QtVersion`), ou `$env:QT_ROOT` | Instalar o novo kit pelo Qt Online Installer e trocar a versao no arquivo (o CI nao tem job Windows; ver linha "CI GitHub (Windows)"). |
-| CMake (Windows) | 3.30.5 (`C:\Qt\Tools\CMake_64`) | Configurar, build, instalar | sistema; minimo 3.21 em `CMakeLists.txt:1` | Qt Maintenance Tool ou `winget upgrade Kitware.CMake`. |
-| Ninja (Windows) | 1.12.1 (`C:\Qt\Tools\Ninja`) | Gerador de build | sistema | Qt Maintenance Tool ou `winget upgrade Ninja-build.Ninja`. |
+| Qt (Windows) | 6.12.0 `msvc2022_64` / `msvc2022_arm64` | Bibliotecas Qt, `windeployqt` | `tools/versions.env` chave `W11_QT_VERSION`, pasta em `$env:QT_ROOT` | Instalar o novo kit pelo Qt Online Installer (exige conta Qt, nao da para baixar sozinho) e trocar a versao no manifesto. |
+| CMake (Windows) | 3.30.5 | Configurar, build, instalar, `ctest` | `tools/versions.env` chave `W11_CMAKE_VERSION` mais URL e SHA-256 por arquitetura | Trocar versao, URL e SHA-256 (arquivo `cmake-<versao>-SHA-256.txt` da Kitware). |
+| Ninja (Windows) | 1.12.1 | Gerador de build | `tools/versions.env` chave `W11_NINJA_VERSION` mais URL e SHA-256 por arquitetura | Trocar versao, URL e SHA-256 (calculado do zip oficial, o projeto nao publica checksum). |
 | PowerShell | Windows PowerShell 5.1 ou PowerShell 7 | Scripts `.ps1` | sistema | Windows Update / `winget upgrade Microsoft.PowerShell`. |
 | WSL | Debian 13 (trixie) amd64 | Build e pacote Debian a partir do Windows | sistema | `wsl --update`, `sudo apt full-upgrade`. |
-| g++ (Debian) | 14.2.0 | Compilar no Debian | apt | `sudo apt upgrade`. |
-| Qt (Debian) | 6.8.2 (`qt6-base-dev`, `qt6-declarative-dev`) | Bibliotecas Qt e modulos QML | apt; lista de runtime em `CMakeLists.txt` (`CPACK_DEBIAN_PACKAGE_DEPENDS`) | `sudo apt upgrade`. |
-| CMake / Ninja (Debian) | 3.31.6 / 1.12.1 | Build e CPack (`.deb`) | apt | `sudo apt upgrade`. |
+| g++ (Debian) | 14.2.0 | Compilar no Debian | `tools/versions.env` chave `DEBIAN_GXX_VERSION`, pacote apt | Mudar de versao do Debian e atualizar o manifesto. |
+| Qt (Debian) | 6.8.2 (`qt6-base-dev`, `qt6-declarative-dev`, `qt6-wayland`, `qml6-module-*`) | Bibliotecas, plugins e modulos QML, copiados para dentro do produto normal | `tools/versions.env` chave `DEBIAN_QT_VERSION` e lista `DEBIAN_BUILD_PACKAGES` | Mudar de versao do Debian e atualizar o manifesto. |
+| CMake (Debian) | 3.31.6 | Build e CPack (`.deb`) | `tools/versions.env` chave `DEBIAN_CMAKE_VERSION`, pacote apt | Idem. |
+| Ninja (Debian) | 1.12.1 | Gerador de build | `tools/versions.env` chave `DEBIAN_NINJA_VERSION`, pacote apt | Idem. |
 | dpkg-dev | o do Debian 13 | `dpkg-shlibdeps` para o `Depends` do `.deb` | apt | `sudo apt upgrade`. |
-| Qt (macOS) | 6.11.0 (instalador oficial) ou Homebrew | Bibliotecas Qt, `macdeployqt` | sistema; alvo minimo macOS 26.0 em `CMakeLists.txt:4` | Qt Online Installer ou `brew upgrade qt`. |
+| Qt (macOS) | 6.11.0 (instalador oficial) ou Homebrew | Bibliotecas Qt, `macdeployqt` | sistema, alvo minimo macOS 26.0 em `CMakeLists.txt:4` | Qt Online Installer ou `brew upgrade qt`. |
 | C++ | C++20 | Padrao da linguagem | `CMakeLists.txt` (`CMAKE_CXX_STANDARD`) | Editar o arquivo. |
-| CI GitHub: imagens | `ubuntu-24.04` com container `debian:trixie`; `windows-2025` | Build Release + ctest | `.github/workflows/ci.yml` | Editar o arquivo. |
+| CI GitHub: runner | ubuntu-26.04 | Hospeda o container dos dois jobs | `tools/versions.env` chave `CI_RUNNER_IMAGE` e `.github/workflows/ci.yml` | Editar os dois. |
+| CI GitHub e GitLab: container | debian:trixie@sha256:9c6e381421d0f48d1b8133e573f33c185ee16cbf505eda9c4a8a4791b25ea8a6 | Atalho `build_debian_amd64.sh` completo e execucao do `.run` em Debian sem Qt | `tools/versions.env` chave `CI_CONTAINER_IMAGE`, `.github/workflows/ci.yml` e `.gitlab-ci.yml` | Trocar o digest nos tres arquivos. |
 | CI GitHub: `actions/checkout` | v7.0.1 `3d3c42e5aac5ba805825da76410c181273ba90b1` | Clonar o repositorio | `.github/workflows/ci.yml` | Trocar SHA e comentario da tag. |
-| CI GitHub (Windows) | sem job | `install-qt-action` v4.5.0 + aqtinstall 3.3.0 falham no layout atual do repositorio online do Qt (testado 6.12.0 e 6.11.3 em 2026-11-13) | `.github/workflows/ci.yml` (comentario no fim) | Recriar o job Windows quando sair aqtinstall que funcione; ate la validar com `build_w11_amd64.ps1`. |
-| CI GitLab: imagem | `debian:trixie` | Build Release + ctest | `.gitlab-ci.yml` | Editar o arquivo. |
+| CI GitHub: `actions/upload-artifact` | v7.0.2 `cf430e030ddbb5b0abf93d22962f4752f3646cd9` | Passar o `.run` para o job sem Qt | `.github/workflows/ci.yml` | Trocar SHA e comentario da tag. |
+| CI GitHub: `actions/download-artifact` | v8.0.2 `9000827ccba6bdab643e8b6fd33ac0654aef8333` | Receber o `.run` no job sem Qt | `.github/workflows/ci.yml` | Trocar SHA e comentario da tag. |
+| CI GitHub (Windows) | sem job | `install-qt-action` v4.5.0 + aqtinstall 3.3.0 falham no layout atual do repositorio online do Qt (testado 6.12.0 e 6.11.3 em 2026-11-13) | `.github/workflows/ci.yml` (comentario no fim) | Recriar o job Windows quando sair aqtinstall que funcione. Ate la validar com `build_w11_amd64.ps1`. |
 | VC++ Redistributable | 14.52.37029.0 | Instalador reserva em `runtimes/` | `runtimes/README.md` | Baixar de novo e atualizar a tabela. |
 
 Este repositorio nao usa JDK, Gradle, Python, uv, PyInstaller nem Nuitka.
 
 ## Build rapido
 
-Um atalho na raiz por sistema e arquitetura. Cada atalho confere se a maquina
-e do sistema e arquitetura do nome (senao sai com codigo 2; nao ha build
-cruzado), limpa `build/`, `build.stage.*/` e `dist/<os>/<arch>/`, compila em
-Release, roda os testes, gera todos os pacotes e lista os produtos com tamanho.
+Um atalho na raiz por sistema e arquitetura leva um clone novo ate todos os
+pacotes, sem passo manual. Cada atalho:
+
+1. Confere se a maquina e do sistema e arquitetura do nome (senao sai com
+   codigo 2, nao ha build cruzado).
+2. Faz o bootstrap das ferramentas (Windows e Debian): resolve cada
+   ferramenta do manifesto, confere a versao e imprime caminho e versao de
+   tudo que vai usar (o log do build e o registro de procedencia). Se algo
+   falta e nao pode ser baixado sozinho, sai com codigo 3 e imprime o comando
+   exato para copiar e colar. Nada e alterado fora do processo do script
+   (PATH, registro e variaveis globais ficam como estao).
+3. Limpa `build/`, `build.stage.*/` e `dist/<os>/<arch>/`, compila em Release,
+   roda os testes, gera todos os pacotes e lista os produtos com tamanho.
+
 Qualquer falha encerra com codigo diferente de zero.
 
 | Atalho | Onde rodar | Produtos em |
@@ -97,10 +125,20 @@ Windows, em um PowerShell comum (nao precisa de Developer PowerShell):
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build_w11_amd64.ps1
 ```
 
-O atalho acha o Visual Studio com `vswhere` e carrega o `vcvarsall.bat`. O Qt
-vem de `$env:QT_ROOT` (pasta do kit, por exemplo `C:\Qt\6.12.0\msvc2022_64`) ou
-do padrao fixado em `scripts/lib/w11_env.ps1`. CMake e Ninja vem do `PATH` ou
-de `C:\Qt\Tools`.
+Bootstrap no Windows:
+
+- Visual Studio: achado com `vswhere` (versao principal e toolset minimo do
+  manifesto), ambiente carregado com `vcvarsall.bat`. Se faltar, o atalho
+  imprime a linha `winget install` do Visual Studio com a carga C++.
+- Qt: a pasta do kit vem de `$env:QT_ROOT` ou do padrao
+  `C:\Qt\<versao>\msvc2022_64`. O `Qt6Core.dll` tem de ser exatamente da versao
+  do manifesto. O Qt nao pode ser baixado sem conta Qt, entao, se faltar, o
+  atalho imprime os dois comandos do Qt Online Installer.
+- CMake e Ninja: usados de `.tools\<nome>-<versao>\` dentro do repositorio
+  (pasta ignorada pelo git). Na primeira vez sao baixados dos releases
+  oficiais, conferidos pelo SHA-256 do manifesto e extraidos ali. Sem rede, o
+  atalho aceita a copia de `C:\Qt\Tools` ou do `PATH` somente se a versao for
+  exatamente a do manifesto. Um SHA-256 diferente interrompe o build.
 
 Debian (ou `wsl -d Debian` no Windows):
 
@@ -108,17 +146,39 @@ Debian (ou `wsl -d Debian` no Windows):
 ./build_debian_amd64.sh
 ```
 
+Bootstrap no Debian: todas as ferramentas vem do apt. O atalho confere os
+pacotes de `DEBIAN_BUILD_PACKAGES` e as versoes do manifesto, usa somente
+`/usr/bin` (o `PATH` do usuario nao interfere) e, se faltar algo, imprime a
+linha `sudo apt install` completa e sai com codigo 3.
+
 Produtos:
 
 - Windows: `nmr5-rtu-<versao>-w11-<arch>.exe` (arquivo unico),
   `nmr5-rtu-<versao>-w11-<arch>.zip` e a pasta `nmr5_rtu\` (o conteudo do zip,
   usada por `build_run_w11.ps1`).
-- Debian: `nmr5-rtu-<versao>-debian-<arch>` (executavel unico),
-  `nmr5-rtu-<versao>-debian-<arch>.zip` e `nmr5-rtu-<versao>-debian-<arch>.deb`.
+- Debian:
+  - `nmr5-rtu-<versao>-debian-<arch>.run`: produto normal, arquivo unico com o
+    Qt dentro.
+  - `nmr5-rtu-<versao>-debian-<arch>.zip`: a mesma pasta do `.run`, com o
+    launcher `nmr5_rtu` na raiz, `bin/`, `lib/`, `plugins/`, `qml/` e `share/`.
+  - `nmr5-rtu-<versao>-debian-<arch>-thin`: so o binario, usa o Qt do sistema.
+  - `nmr5-rtu-<versao>-debian-<arch>.deb`: variante do gerenciador de pacotes,
+    com o Qt do sistema em `Depends`.
 - Arch/Artix: `nmr5_rtu`, `.zip` e `.tar.zst` (tarball com a arvore de
   arquivos, nao um pacote nativo `pacman`).
 - macOS: `nmr5_rtu`, `NMR5 RTU.app`, `.zip` e `.dmg` (quando `hdiutil` esta
   disponivel).
+
+O produto normal do Debian e montado por `scripts/bundle_debian.sh`: binario,
+bibliotecas que o `ldd` aponta (Qt, ICU e dependencias), plugins Qt
+(plataformas xcb, wayland e offscreen, integracoes GL do xcb, metodos de
+entrada, formatos de imagem basicos), os modulos QML que o
+`qmlimportscanner` do Qt encontra nos arquivos `qml/` (estilos Basic e Fusion)
+e um `bin/qt.conf`. Nao ha `patchelf`: o launcher `nmr5_rtu` da raiz ajusta o
+`LD_LIBRARY_PATH` so para o app. O script termina com duas conferencias: o
+`ldd` so pode resolver bibliotecas de dentro da pasta (ou da lista de base do
+sistema) e o app e iniciado em modo offscreen com ambiente limpo para conferir
+em `/proc/<pid>/maps` que nenhum Qt do sistema foi carregado.
 
 Os scripts antigos continuam funcionando: `build_<os>.sh` / `build_w11.ps1`
 (mesmo build, sem conferir arquitetura e sem limpar `dist` antes) e
@@ -128,15 +188,26 @@ concluidos.
 
 ## Runtimes
 
-A pasta [runtimes/](runtimes/README.md) guarda o que um usuario pode precisar
-instalar a mao:
+O produto normal de cada sistema ja leva o runtime. A pasta
+[runtimes/](runtimes/README.md) guarda o que um usuario pode precisar instalar
+a mao nos outros casos:
 
 - `runtimes/windows-amd64/vc_redist.x64.exe` e
   `runtimes/windows-arm64/vc_redist.arm64.exe`: Microsoft Visual C++
   Redistributable. So e necessario se o app nao abrir por falta de
-  `VCRUNTIME140.dll`/`MSVCP140.dll`; o exe unico e o zip ja levam essas DLLs.
-- Debian: nao ha arquivo, os runtimes sao pacotes apt. O `.deb` puxa tudo. Para
-  o executavel unico ou o zip:
+  `VCRUNTIME140.dll`/`MSVCP140.dll`. O exe unico e o zip ja levam essas DLLs.
+- Debian, produto normal (`.run` e `.zip`): o Qt vai dentro. Do sistema ele usa
+  so componentes de base que um desktop ja tem. Em uma instalacao minima, sem
+  ambiente grafico, instale:
+
+  ```bash
+  sudo apt install libegl1 libglx0 libopengl0 libfontconfig1 libfreetype6 libx11-6 libx11-xcb1 \
+    libxcb1 libxcb-glx0 libxcb-randr0 libxcb-shm0 libxcb-sync1 libxcb-xfixes0 \
+    libwayland-client0 libwayland-cursor0 libwayland-egl1 zlib1g libexpat1 libstdc++6
+  ```
+
+- Debian, `.deb`: nao ha arquivo de runtime, o apt puxa os pacotes Qt 6.
+- Debian, `-thin`: precisa dos pacotes Qt 6 do apt:
 
   ```bash
   sudo apt install libqt6core6t64 libqt6gui6 libqt6qml6 libqt6quick6 libqt6quickcontrols2-6 \
@@ -144,8 +215,20 @@ instalar a mao:
     qml6-module-qtquick-templates qml6-module-qtquick-window qml6-module-qtqml-workerscript
   ```
 
+- Os arquivos Qt do Debian nao ficam em `runtimes/`: sao copiados dos pacotes
+  apt da maquina de build (versao conferida pelo bootstrap) para dentro do
+  produto normal.
 - Nada passa de 90 MB, entao nao ha links externos. Versoes, origem, SHA-256 e
   licenca estao em [runtimes/README.md](runtimes/README.md).
+
+## Origem dos dados
+
+| Tabela | Fonte | Verificacao |
+|---|---|---|
+| Codigo e cores dos cabos de UTRs (`data/cable_rows.csv`, `src/TableData.cpp`) | Documento Itaipu `6006-DC-7199-E R1`, "Tabla de correspondencia para diagramas de interconexiones - cables para TADMIC y SCADA", copia em `docs/6006-DC-7199-E_R1.pdf` | Teste `cableTableMatchesSourceDocument` fixa as linhas agrupadas do documento; em 2026-11-13 o fio do grupo II Laranja foi corrigido de 61-99 para 61-69 |
+| Localizacao das UTRs (`data/rtu_rows.csv`, `src/TableData.cpp`) | Configuracao do SCADA NMR5 (UTRs e seus canais/enlaces de comunicacao); nao ha documento publicado | Pendente: conferir na base do NMR5 o Link da UTR506 ("1"; as vizinhas seguem o numero Logic) |
+
+O CSV e o `TableData.cpp` precisam mudar juntos. Ao alterar uma tabela, cite a fonte aqui e atualize o teste.
 
 ## Requisitos para compilar
 
@@ -167,9 +250,17 @@ winget install -e --id Ninja-build.Ninja
 
 ```bash
 sudo apt update
-sudo apt install build-essential cmake ninja-build git dpkg-dev file \
-  qt6-base-dev qt6-declarative-dev
+sudo apt install -y build-essential cmake ninja-build dpkg-dev file \
+  qt6-base-dev qt6-declarative-dev qt6-wayland \
+  qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts \
+  qml6-module-qtquick-templates qml6-module-qtquick-window qml6-module-qtquick-shapes \
+  qml6-module-qtqml-workerscript
 ```
+
+E a lista `DEBIAN_BUILD_PACKAGES` de `tools/versions.env`. O atalho
+`build_debian_<arch>.sh` imprime essa mesma linha se faltar algum pacote. Os
+pacotes `qt6-wayland` e `qml6-module-*` sao necessarios porque seus arquivos
+sao copiados para dentro do produto normal.
 
 O codigo usa `QQmlApplicationEngine::loadFromModule`, que exige Qt 6.5 ou mais
 novo; o Qt 6.4 do Debian 12 e do Ubuntu 24.04 nao serve.
@@ -218,8 +309,13 @@ no `PATH`; para um app que abre sozinho use o atalho de build.
   QML (macOS).
 - `./check_visual_smoke_macos.sh`: captura uma imagem da janela para revisao
   visual antes de alterar layout (macOS).
-- CI: `.github/workflows/ci.yml` (Debian 13 e Windows) e `.gitlab-ci.yml`
-  (Debian 13) compilam em Release e rodam o `ctest`.
+- `nmr5_version_check` tambem confere `tools/versions.env` contra a tabela
+  "Ferramentas e versoes" e contra os arquivos de CI.
+- CI: `.github/workflows/ci.yml` e `.gitlab-ci.yml` rodam o atalho
+  `build_debian_amd64.sh` inteiro em um container Debian 13 (bootstrap, build
+  Release, `ctest`, conferencia do bundle e pacotes). No GitHub, um segundo job
+  executa o `.run` gerado em um Debian 13 sem nenhum pacote Qt. Nao ha job
+  Windows (ver a tabela de ferramentas).
 
 ## Temas
 
@@ -251,8 +347,10 @@ para trocar tema.
 - `build_<os>_<arch>.*`: atalhos de build por sistema e arquitetura.
 - `scripts/VERSION`: versao unica do projeto.
 - `scripts/build_<os>.*`, `scripts/package_*`: build, teste e pacote por sistema.
-- `scripts/lib/`: funcoes comuns dos scripts (bash e PowerShell).
-- `tools/sfx/`: launcher do exe unico do Windows.
+- `scripts/bundle_debian.sh`: monta e confere a pasta do produto normal do Debian (Qt dentro).
+- `scripts/lib/`: funcoes comuns dos scripts (bash e PowerShell), incluindo o bootstrap das ferramentas.
+- `tools/versions.env`: manifesto unico de versoes, URLs e SHA-256 das ferramentas.
+- `tools/sfx/`: launcher do exe unico do Windows e arquivos do `.run` e do bundle do Debian.
 - `runtimes/`: instaladores de runtime.
 - `tests/calculator_tests.cpp`: testes QtTest dos calculos principais.
 - `tests/check_version.cmake`: teste de consistencia da versao.

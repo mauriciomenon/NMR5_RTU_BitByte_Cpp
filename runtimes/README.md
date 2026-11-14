@@ -42,11 +42,24 @@ usa as DLLs que estao ao lado dele.
 
 ## Debian: pacotes apt
 
-Os runtimes do Debian sao pacotes do sistema, por isso nao ha `.deb` de
-terceiros aqui. O `.deb` do app ja declara estas dependencias; instale com
+O produto normal do Debian (`nmr5-rtu-<versao>-debian-<arch>.run` e `.zip`) ja
+leva o Qt dentro e nao precisa de nada desta secao em um desktop. Em uma
+instalacao minima, sem ambiente grafico, ele precisa so dos componentes de
+base do sistema (lista `DEBIAN_BUNDLE_BASE_PACKAGES` de `tools/versions.env`):
+
+```bash
+sudo apt install libegl1 libglx0 libopengl0 libfontconfig1 libfreetype6 libx11-6 libx11-xcb1 \
+  libxcb1 libxcb-glx0 libxcb-randr0 libxcb-shm0 libxcb-sync1 libxcb-xfixes0 \
+  libwayland-client0 libwayland-cursor0 libwayland-egl1 zlib1g libexpat1 libstdc++6
+```
+
+Os runtimes Qt do Debian sao pacotes do sistema, por isso nao ha `.deb` de
+terceiros aqui. O `.deb` do app (variante do gerenciador de pacotes) ja declara
+estas dependencias; instale com
 `sudo apt install ./nmr5-rtu-<versao>-debian-<arch>.deb` e o apt resolve tudo.
 
-Para rodar o executavel unico ou o zip sem instalar o `.deb` (Debian 13):
+Para rodar o binario `nmr5-rtu-<versao>-debian-<arch>-thin`, que usa o Qt do
+sistema, sem instalar o `.deb` (Debian 13):
 
 ```bash
 sudo apt update
@@ -63,4 +76,7 @@ Qt 6.8.2).
 ## Qt
 
 O Qt nao tem instalador de runtime separado. No Windows e no macOS ele vai
-dentro do pacote (`windeployqt` / `macdeployqt`); no Linux vem do apt/pacman.
+dentro do pacote (`windeployqt` / `macdeployqt`). No Debian o produto normal
+tambem leva o Qt dentro (`scripts/bundle_debian.sh` copia os arquivos dos
+pacotes apt da maquina de build); o `-thin`, o `.deb` e o Arch usam o Qt do
+apt/pacman.
