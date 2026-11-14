@@ -3,12 +3,13 @@ stages:
 
 build-test:
   stage: test
-  image: debian:trixie
+  # Same value as CI_CONTAINER_IMAGE in tools/versions.env (checked by the nmr5_version_check test).
+  image: debian:trixie@sha256:9c6e381421d0f48d1b8133e573f33c185ee16cbf505eda9c4a8a4791b25ea8a6
   before_script:
+    - . tools/versions.env
     - apt-get update
-    - apt-get install -y build-essential cmake ninja-build shellcheck qt6-base-dev qt6-declarative-dev
+    - apt-get install -y shellcheck $DEBIAN_BUILD_PACKAGES
   script:
-    - shellcheck -x ./*.sh scripts/*.sh scripts/lib/*.sh
-    - cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-    - cmake --build build
-    - ctest --test-dir build --output-on-failure
+    - shellcheck -x ./*.sh scripts/*.sh scripts/lib/*.sh tools/sfx/*.sh
+    # The shortcut a user runs: bootstrap check, Release build, ctest, bundle self-check, all products.
+    - ./build_debian_amd64.sh

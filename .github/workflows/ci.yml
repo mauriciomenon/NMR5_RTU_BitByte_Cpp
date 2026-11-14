@@ -14,27 +14,61 @@ concurrency:
 
 jobs:
   debian:
-    name: Debian 13 (apt Qt 6)
-    runs-on: ubuntu-24.04
-    container: debian:trixie
+    name: Debian 13 (build, test, package)
+    runs-on: ubuntu-26.04
+    # Same value as CI_CONTAINER_IMAGE in tools/versions.env (checked by the nmr5_version_check test).
+    container: debian:trixie@sha256:9c6e381421d0f48d1b8133e573f33c185ee16cbf505eda9c4a8a4791b25ea8a6
     steps:
       # git must exist before checkout so the container gets a real clone.
-      - name: Install toolchain and Qt from apt
+      - name: Install git and shellcheck
         run: |
           apt-get update
-          apt-get install -y build-essential cmake ninja-build git ca-certificates shellcheck \
-            qt6-base-dev qt6-declarative-dev
+          apt-get install -y git ca-certificates shellcheck
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Install the pinned build packages (tools/versions.env)
+        run: |
+          . tools/versions.env
+          apt-get install -y $DEBIAN_BUILD_PACKAGES
       - name: Shellcheck
-        run: shellcheck -x ./*.sh scripts/*.sh scripts/lib/*.sh
-      - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-      - name: Build
-        run: cmake --build build
-      - name: Test
-        run: ctest --test-dir build --output-on-failure
+        run: shellcheck -x ./*.sh scripts/*.sh scripts/lib/*.sh tools/sfx/*.sh
+      # The shortcut a user runs: bootstrap check, Release build, ctest, bundle self-check, all products.
+      - name: Build, test and package
+        run: ./build_debian_amd64.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: debian-amd64-run
+          path: dist/debian/amd64/*.run
+          if-no-files-found: error
+          retention-days: 7
+
+  debian-clean:
+    name: Debian 13 without Qt (run the bundle)
+    needs: debian
+    runs-on: ubuntu-26.04
+    container: debian:trixie@sha256:9c6e381421d0f48d1b8133e573f33c185ee16cbf505eda9c4a8a4791b25ea8a6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: debian-amd64-run
+          path: products
+      - name: Install only the OS base libraries (no Qt)
+        run: |
+          . tools/versions.env
+          apt-get update
+          apt-get install -y --no-install-recommends $DEBIAN_BUNDLE_BASE_PACKAGES
+      - name: Run the self-contained .run with no Qt on the system
+        run: |
+          if dpkg-query -W 'libqt6*' 2>/dev/null | grep .; then echo "Qt is installed; this job must not have it"; exit 1; fi
+          chmod +x products/*.run
+          code=0
+          QT_QPA_PLATFORM=offscreen timeout 10 products/*.run || code=$?
+          # 124 = timeout killed a still-running app = pass.
+          test "$code" -eq 124
 
 # No Windows job: install-qt-action v4.5.0 uses aqtinstall 3.3.0 (latest on 2026-11-13), which fails
 # with "Failed to locate XML data" on the current Qt online repo layout (tried 6.12.0 and 6.11.3).
