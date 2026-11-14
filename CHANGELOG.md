@@ -2,7 +2,11 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `scripts/VERSION` (fonte unica).
 
-## Nao lancado
+## 0.2.3 - 2026-11-13
+
+### Corrigido
+- Tabela de cores dos cabos: grupo II Laranja (pares 21-24) e fio 61-69, nao 61-99, conforme o documento
+  Itaipu 6006-DC-7199-E R1 (copia em `docs/`); o titulo da tabela agora cita o documento e um teste fixa as faixas.
 
 ### Adicionado
 - Debian: produto normal com o Qt dentro (`.run` de arquivo unico e `.zip`), conferido no build

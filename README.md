@@ -3,7 +3,7 @@
 Interface NMR5 RTU em C++20 com Qt 6 QML: conversao PTNO/BitByte, calculo
 analogico Raw Counts BIAS/SCALE e tabelas de UTRs e cabos.
 
-Versao atual: `0.2.2`
+Versao atual: `0.2.3`
 
 Este repositorio foi separado, com historico, da pasta `cpp/` do repositorio
 `Hitachi_NMR5_bibyte_java2qt6_port` em 2026-11-13. Ele e independente: todos os
@@ -63,7 +63,7 @@ build. Ultima validacao: 2026-11-13.
 
 | Ferramenta | Versao | Usado para | Onde esta fixado | Como atualizar |
 | --- | --- | --- | --- | --- |
-| Versao do app | 0.2.2 | CMake `PROJECT_VERSION`, tela Sobre, nomes dos pacotes | `scripts/VERSION` | Editar o arquivo e a linha "Versao atual" deste README. O teste `nmr5_version_check` falha se divergirem. |
+| Versao do app | 0.2.3 | CMake `PROJECT_VERSION`, tela Sobre, nomes dos pacotes | `scripts/VERSION` | Editar o arquivo e a linha "Versao atual" deste README. O teste `nmr5_version_check` falha se divergirem. |
 | Windows | 11 Pro 10.0.26300 amd64 | Build e pacote Windows | sistema | Windows Update. |
 | Visual Studio | 2026, versao principal 18 (validado com 18.12.0 Community), carga C++ | Compilador e linker MSVC | `tools/versions.env` chave `W11_VS_MAJOR`, conferido com `vswhere` | Visual Studio Installer. O atalho imprime a linha `winget` se faltar. |
 | MSVC | toolset minimo 14.52 (validado com 14.52.37025, `cl` 19.52.37029) | Compilar app, testes e launcher | `tools/versions.env` chave `W11_MSVC_TOOLSET_MIN` | Visual Studio Installer. |
