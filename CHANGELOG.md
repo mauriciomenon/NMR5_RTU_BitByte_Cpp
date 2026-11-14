@@ -16,15 +16,15 @@ Formato: secoes por versao, mais recente primeiro. Versao: `scripts/VERSION` (fo
 - Extrato da base NMR5 (UTRs, canais, IEC, pontos) em `docs/nmr5_db4_2026-07-14/`.
 - Windows: instalador NSIS `nmr5-rtu-<versao>-w11-<arch>-installer.exe` (Arquivos de Programas, atalho no menu
   Iniciar, desinstalador), gerado pelo atalho de build com o NSIS 3.12 do manifesto.
-- Workflow `release.yml`: gera os pacotes de Windows 11, Debian 13 e macOS 26 (amd64 e arm64) e o `SHA256SUMS`
-  em runners do GitHub; so cria a release com `publish=true` ou tag `v<versao>`.
-- Atalho `build_macos_amd64.sh` (Mac Intel) e job Windows de volta no CI.
+- Atalho `build_macos_amd64.sh` (Mac Intel).
 
 ### Alterado
 - Ferramentas de build atualizadas: CMake 4.5.0 e Ninja 1.13.2 no Windows; scripts macOS sem heredoc.
 - macOS: pacotes renomeados para `nmr5-rtu-<versao>-macos-<arch>.dmg` e `.zip` (antes `-macos-with-qt`); com o kit
   oficial do Qt em `QT_ROOT` o `macdeployqt` copia os modulos QML que o app importa.
 - Toolset MSVC minimo do manifesto: 14.51 (o dos runners do GitHub).
+- GitHub Actions so roda verificacoes leves (shellcheck, build e ctest em Debian 13); builds e pacotes sao
+  gerados localmente pelos atalhos da raiz e anexados ao release com `gh release upload`.
 
 ## 0.2.3 - 2026-11-13
 
