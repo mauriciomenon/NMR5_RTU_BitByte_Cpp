@@ -504,6 +504,8 @@ ApplicationWindow {
                     Layout.fillHeight: true
                     Layout.preferredWidth: 3
                     title: "Localizacao das UTRs"
+                    // The two IEC 104 units keep their historic Link values (owner decision 2026-11-13).
+                    note: "Obs.: UTR506 e UTR506-1 agora usam o protocolo IEC 60870-5-104 (TCP); os valores de Link mantidos sao os do enlace anterior. As demais UTRs usam IEC 60870-5-101."
                     headers: ["UTR", "SOM", "Logic", "Link", "Localizacao", "Unidade", "Cota [m]", "Eixo"]
                     keys: ["utr", "som", "logic", "link", "localizacao", "unidade", "cota", "eixo"]
                     widths: [84, 74, 40, 38, 126, 58, 54, 42]

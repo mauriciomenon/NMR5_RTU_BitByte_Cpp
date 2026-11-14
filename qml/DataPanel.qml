@@ -5,6 +5,7 @@ import QtQuick.Layouts
 ColumnLayout {
     id: panel
     property string title: ""
+    property string note: ""
     property var headers: []
     property var keys: []
     property var widths: []
@@ -284,5 +285,14 @@ ColumnLayout {
                 }
             }
         }
+    }
+
+    Label {
+        objectName: "tableNote"
+        visible: panel.note.length > 0
+        text: panel.note
+        wrapMode: Text.WordWrap
+        color: Theme.colors.text
+        Layout.fillWidth: true
     }
 }
