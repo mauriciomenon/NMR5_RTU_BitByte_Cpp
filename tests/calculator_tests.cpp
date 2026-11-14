@@ -55,6 +55,7 @@ private slots:
     void pointReverseBoundaries();
     void pointGapValues();
     void pointRoundTrip();
+    void cableTableMatchesSourceDocument();
 };
 
 void CalculatorTests::analogMeasuredInput()
@@ -487,6 +488,30 @@ void CalculatorTests::tableDataFallbackComplete()
     QCOMPARE(cableRows.size(), 42);
     const QVariantMap lastCable = cableRows.last().toMap();
     QCOMPARE(lastCable.value(QStringLiteral("par")).toString(), QStringLiteral("37-40"));
+}
+
+// Grouped rows of the cable color table, as printed in Itaipu doc 6006-DC-7199-E R1 (docs/).
+void CalculatorTests::cableTableMatchesSourceDocument()
+{
+    const QStringList expected{
+        QStringLiteral("17-20|51-59|I|Laranja"),
+        QStringLiteral("21-24|61-69|II|Laranja"),
+        QStringLiteral("25-28|71-79|III|Laranja"),
+        QStringLiteral("29-32|81-89|IV|Laranja"),
+        QStringLiteral("33-36|91-99|I|Violeta"),
+        QStringLiteral("37-40|01-09|II|Violeta"),
+    };
+    QStringList actual;
+    for (const QVariant& value : TableData::cableRows()) {
+        const QVariantMap row = value.toMap();
+        const QString ring = row.value(QStringLiteral("corAnilha")).toString();
+        if (ring == QStringLiteral("Laranja") || ring == QStringLiteral("Violeta")) {
+            actual << QStringList{row.value(QStringLiteral("par")).toString(), row.value(QStringLiteral("fio")).toString(),
+                                  row.value(QStringLiteral("anilha")).toString(), ring}
+                          .join(QLatin1Char('|'));
+        }
+    }
+    QCOMPARE(actual, expected);
 }
 
 void CalculatorTests::tableProviderClearsSearch()
