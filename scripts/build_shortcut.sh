@@ -32,6 +32,17 @@ if [[ "$have_os" != "$os" || "$have_arch" != "$want_arch" ]]; then
     echo "This shortcut builds $os/$want_arch only; host is $have_os/$have_arch. No cross builds." >&2
     exit 2
 fi
+# WSL on the Windows checkout (/mnt/c, also through a symlink) would mix build/dist with the Windows
+# build, and DrvFs shows every file as 777, which dpkg-deb rejects. Linux builds need a Linux-disk clone.
+if [[ "$(uname -s)" == "Linux" ]]; then
+    case "$(stat -f -c %T "$root_dir")" in
+        v9fs | 9p | drvfs)
+            echo "$(cd "$root_dir" && pwd -P) is on a Windows drive. Build from a clone on the Linux disk:" >&2
+            echo "  git clone <repo-url> ~/<dir> && cd ~/<dir> && ./build_${os}_${want_arch}.sh" >&2
+            exit 2
+            ;;
+    esac
+fi
 
 if [[ "$os" == "debian" ]]; then
     bootstrap_debian

@@ -19,6 +19,8 @@ Formato: secoes por versao, mais recente primeiro. Versao: `scripts/VERSION` (fo
 - Atalho `build_macos_amd64.sh` (Mac Intel).
 
 ### Alterado
+- Atalhos Linux recusam rodar na pasta do Windows pelo WSL (`/mnt/c`, codigo 2): o build Linux vai num clone no
+  disco do Linux e nao mistura arquivos com o build Windows.
 - Ferramentas de build atualizadas: CMake 4.5.0 e Ninja 1.13.2 no Windows; scripts macOS sem heredoc.
 - macOS: pacotes renomeados para `nmr5-rtu-<versao>-macos-<arch>.dmg` e `.zip` (antes `-macos-with-qt`); com o kit
   oficial do Qt em `QT_ROOT` o `macdeployqt` copia os modulos QML que o app importa.

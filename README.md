@@ -146,6 +146,11 @@ Debian (ou `wsl -d Debian` no Windows):
 ./build_debian_amd64.sh
 ```
 
+No WSL, rode num clone no disco do Linux (ex.: `~/src/`), nunca na pasta do
+Windows (`/mnt/c/...`, nem por link): o atalho recusa essa pasta e sai com
+codigo 2, porque misturaria `build`/`dist` com o build Windows e o `dpkg-deb`
+rejeita as permissoes 777 do disco do Windows.
+
 Bootstrap no Debian: todas as ferramentas vem do apt. O atalho confere os
 pacotes de `DEBIAN_BUILD_PACKAGES` e as versoes do manifesto, usa somente
 `/usr/bin` (o `PATH` do usuario nao interfere) e, se faltar algo, imprime a
