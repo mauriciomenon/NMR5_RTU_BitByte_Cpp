@@ -70,6 +70,21 @@ jobs:
           # 124 = timeout killed a still-running app = pass.
           test "$code" -eq 124
 
-# No Windows job: install-qt-action v4.5.0 uses aqtinstall 3.3.0 (latest on 2026-11-13), which fails
-# with "Failed to locate XML data" on the current Qt online repo layout (tried 6.12.0 and 6.11.3).
-# Windows is validated locally with build_w11_amd64.ps1. Re-add the job when a new aqtinstall fixes it.
+  # Qt comes from aqtinstall at the commit pinned in tools/versions.env (CI_AQT_SOURCE): aqtinstall 3.3.0
+  # on PyPI fails with "Failed to locate XML data" on the Qt 6.11+ online repository. The script calls
+  # aqtinstall directly, so no third-party action is needed (the repository allows GitHub-owned only).
+  windows:
+    name: Windows 11 amd64 (build, test, package)
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned Qt kit (tools/versions.env)
+        shell: bash
+        run: ./scripts/ci_install_qt.sh w11 amd64
+      # The shortcut a user runs: bootstrap, Release build, ctest, app folder, zip, single-file exe, installer.
+      - name: Build, test and package
+        shell: pwsh
+        run: .\build_w11_amd64.ps1

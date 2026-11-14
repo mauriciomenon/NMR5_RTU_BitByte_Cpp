@@ -26,13 +26,14 @@ o `.deb` usam o Qt do sistema.
 | Sistema | O que abrir | Runtime necessario |
 | --- | --- | --- |
 | Windows 11 | `nmr5-rtu-<versao>-w11-<arch>.exe`: arquivo unico, duplo clique. | Nenhum. Qt e runtime VC++ vao dentro. |
+| Windows 11 (instalador) | `nmr5-rtu-<versao>-w11-<arch>-installer.exe`: instala em `Arquivos de Programas`, cria atalho no menu Iniciar e desinstalador. | Nenhum. Qt e runtime VC++ vao dentro. |
 | Windows 11 (alternativa) | `nmr5-rtu-<versao>-w11-<arch>.zip`: extrair tudo e abrir `bin\nmr5_rtu.exe`. | Nenhum. |
 | Debian 13 (normal) | `nmr5-rtu-<versao>-debian-<arch>.run`: arquivo unico, `chmod +x` e executar. | Nenhum. Qt 6 vai dentro. |
 | Debian 13 (normal, pasta) | `nmr5-rtu-<versao>-debian-<arch>.zip`: extrair tudo e executar `./nmr5_rtu` na raiz da pasta. | Nenhum. Qt 6 vai dentro. |
 | Debian 13 (gerenciador de pacotes) | `nmr5-rtu-<versao>-debian-<arch>.deb`: `sudo apt install ./nmr5-rtu-<versao>-debian-<arch>.deb` e depois `nmr5_rtu`. | O apt instala o Qt 6 do sistema sozinho. |
 | Debian 13 (thin) | `nmr5-rtu-<versao>-debian-<arch>-thin`: so o binario, `chmod +x` e executar. | Pacotes Qt 6 do apt, ver [Runtimes](#runtimes). |
 | Arch/Artix | `nmr5-rtu-<versao>-arch-<arch>.tar.zst` ou `.zip`. | `qt6-base` e `qt6-declarative` do pacman. |
-| macOS | `nmr5-rtu-<versao>-macos-with-qt.dmg` ou `.zip` com `NMR5 RTU.app`. | Nenhum. Qt vai dentro do app. |
+| macOS 26 | `nmr5-rtu-<versao>-macos-<arch>.dmg` ou `.zip` com `NMR5 RTU.app` (`arm64` = Apple Silicon, `amd64` = Intel). Sem assinatura Developer ID nem notarizacao: na primeira vez abra com botao direito > Abrir. | Nenhum. Qt vai dentro do app. |
 
 Notas:
 
@@ -66,12 +67,13 @@ build. Ultima validacao: 2026-11-13.
 | Versao do app | 0.2.3 | CMake `PROJECT_VERSION`, tela Sobre, nomes dos pacotes | `scripts/VERSION` | Editar o arquivo e a linha "Versao atual" deste README. O teste `nmr5_version_check` falha se divergirem. |
 | Windows | 11 Pro 10.0.26300 amd64 | Build e pacote Windows | sistema | Windows Update. |
 | Visual Studio | 2026, versao principal 18 (validado com 18.12.0 Community), carga C++ | Compilador e linker MSVC | `tools/versions.env` chave `W11_VS_MAJOR`, conferido com `vswhere` | Visual Studio Installer. O atalho imprime a linha `winget` se faltar. |
-| MSVC | toolset minimo 14.52 (validado com 14.52.37025, `cl` 19.52.37029) | Compilar app, testes e launcher | `tools/versions.env` chave `W11_MSVC_TOOLSET_MIN` | Visual Studio Installer. |
+| MSVC | toolset minimo 14.51, o dos runners do GitHub (validado no PC com 14.52.37025, `cl` 19.52.37029) | Compilar app, testes e launcher | `tools/versions.env` chave `W11_MSVC_TOOLSET_MIN` | Visual Studio Installer. |
 | Windows SDK | 10.0.28000.0 | Cabecalhos e `rc.exe` | sistema (impresso no log do build) | Visual Studio Installer. |
 | Runtime VC++ no pacote | o do toolset MSVC do build (14.52.37025) | DLLs ao lado do `nmr5_rtu.exe` | `scripts/package_w11.ps1` (copia de `VCToolsRedistDir`) | Acompanha o Visual Studio. |
 | Qt (Windows) | 6.12.0 `msvc2022_64` / `msvc2022_arm64` | Bibliotecas Qt, `windeployqt` | `tools/versions.env` chave `W11_QT_VERSION`, pasta em `$env:QT_ROOT` | Instalar o novo kit pelo Qt Online Installer (exige conta Qt, nao da para baixar sozinho) e trocar a versao no manifesto. |
 | CMake (Windows) | 4.5.0 | Configurar, build, instalar, `ctest` | `tools/versions.env` chave `W11_CMAKE_VERSION` mais URL e SHA-256 por arquitetura | Trocar versao, URL e SHA-256 (arquivo `cmake-<versao>-SHA-256.txt` da Kitware). |
 | Ninja (Windows) | 1.13.2 | Gerador de build | `tools/versions.env` chave `W11_NINJA_VERSION` mais URL e SHA-256 por arquitetura | Trocar versao, URL e SHA-256 (calculado do zip oficial, o projeto nao publica checksum). |
+| NSIS (Windows) | 3.12 | Gerar o instalador `-installer.exe` (`tools/installer/nmr5_rtu.nsi`) | `tools/versions.env` chave `W11_NSIS_VERSION` mais URL e SHA-256 (um zip x86 para as duas arquiteturas) | Trocar versao, URL e SHA-256 (calculado do zip oficial do SourceForge, o projeto nao publica SHA-256). |
 | PowerShell | Windows PowerShell 5.1 ou PowerShell 7 | Scripts `.ps1` | sistema | Windows Update / `winget upgrade Microsoft.PowerShell`. |
 | WSL | Debian 13 (trixie) amd64 | Build e pacote Debian a partir do Windows | sistema | `wsl --update`, `sudo apt full-upgrade`. |
 | g++ (Debian) | 14.2.0 | Compilar no Debian | `tools/versions.env` chave `DEBIAN_GXX_VERSION`, pacote apt | Mudar de versao do Debian e atualizar o manifesto. |
@@ -79,14 +81,19 @@ build. Ultima validacao: 2026-11-13.
 | CMake (Debian) | 3.31.6 | Build e CPack (`.deb`) | `tools/versions.env` chave `DEBIAN_CMAKE_VERSION`, pacote apt | Idem. |
 | Ninja (Debian) | 1.12.1 | Gerador de build | `tools/versions.env` chave `DEBIAN_NINJA_VERSION`, pacote apt | Idem. |
 | dpkg-dev | o do Debian 13 | `dpkg-shlibdeps` para o `Depends` do `.deb` | apt | `sudo apt upgrade`. |
-| Qt (macOS) | 6.11.0 (instalador oficial) ou Homebrew | Bibliotecas Qt, `macdeployqt` | sistema, alvo minimo macOS 26.0 em `CMakeLists.txt:4` | Qt Online Installer ou `brew upgrade qt`. |
+| Qt (macOS) | 6.12.0 (kit oficial universal arm64 + x86_64) | Bibliotecas Qt, `macdeployqt` | `tools/versions.env` chave `MACOS_QT_VERSION` (usada pelo CI), pasta em `$QT_ROOT`; alvo minimo macOS 26.0 em `CMakeLists.txt:4` | Trocar a versao no manifesto. No PC: Qt Online Installer (ou Homebrew, sem versao fixa). |
 | C++ | C++20 | Padrao da linguagem | `CMakeLists.txt` (`CMAKE_CXX_STANDARD`) | Editar o arquivo. |
-| CI GitHub: runner | ubuntu-26.04 | Hospeda o container dos dois jobs | `tools/versions.env` chave `CI_RUNNER_IMAGE` e `.github/workflows/ci.yml` | Editar os dois. |
+| CI GitHub: runner | ubuntu-26.04 | Hospeda o container Debian amd64 e os jobs auxiliares da release | `tools/versions.env` chave `CI_RUNNER_IMAGE`, `.github/workflows/ci.yml` e `release.yml` | Editar os tres. |
+| Release: runner Debian arm64 | ubuntu-26.04-arm | Hospeda o container Debian arm64 | `tools/versions.env` chave `CI_DEBIAN_ARM64_RUNNER_IMAGE` e `.github/workflows/release.yml` | Editar os dois. |
+| CI e release: runner Windows amd64 | windows-2025 (Visual Studio 2026) | `build_w11_amd64.ps1` | `tools/versions.env` chave `CI_W11_AMD64_RUNNER_IMAGE`, `ci.yml` e `release.yml` | Editar os tres. |
+| Release: runner Windows arm64 | windows-11-arm (Visual Studio 2026) | `build_w11_arm64.ps1` | `tools/versions.env` chave `CI_W11_ARM64_RUNNER_IMAGE` e `release.yml` | Editar os dois. |
+| Release: runner macOS arm64 | macos-26 | `build_macos_arm64.sh` | `tools/versions.env` chave `CI_MACOS_ARM64_RUNNER_IMAGE` e `release.yml` | Editar os dois. |
+| Release: runner macOS amd64 | macos-26-intel | `build_macos_amd64.sh` | `tools/versions.env` chave `CI_MACOS_AMD64_RUNNER_IMAGE` e `release.yml` | Editar os dois. |
 | CI GitHub e GitLab: container | debian:trixie@sha256:9c6e381421d0f48d1b8133e573f33c185ee16cbf505eda9c4a8a4791b25ea8a6 | Atalho `build_debian_amd64.sh` completo e execucao do `.run` em Debian sem Qt | `tools/versions.env` chave `CI_CONTAINER_IMAGE`, `.github/workflows/ci.yml` e `.gitlab-ci.yml` | Trocar o digest nos tres arquivos. |
-| CI GitHub: `actions/checkout` | v7.0.1 `3d3c42e5aac5ba805825da76410c181273ba90b1` | Clonar o repositorio | `.github/workflows/ci.yml` | Trocar SHA e comentario da tag. |
-| CI GitHub: `actions/upload-artifact` | v7.0.2 `cf430e030ddbb5b0abf93d22962f4752f3646cd9` | Passar o `.run` para o job sem Qt | `.github/workflows/ci.yml` | Trocar SHA e comentario da tag. |
-| CI GitHub: `actions/download-artifact` | v8.0.2 `9000827ccba6bdab643e8b6fd33ac0654aef8333` | Receber o `.run` no job sem Qt | `.github/workflows/ci.yml` | Trocar SHA e comentario da tag. |
-| CI GitHub (Windows) | sem job | `install-qt-action` v4.5.0 + aqtinstall 3.3.0 falham no layout atual do repositorio online do Qt (testado 6.12.0 e 6.11.3 em 2026-11-13) | `.github/workflows/ci.yml` (comentario no fim) | Recriar o job Windows quando sair aqtinstall que funcione. Ate la validar com `build_w11_amd64.ps1`. |
+| CI GitHub: `actions/checkout` | v7.0.1 `3d3c42e5aac5ba805825da76410c181273ba90b1` | Clonar o repositorio | `.github/workflows/ci.yml` e `release.yml` | Trocar SHA e comentario da tag. |
+| CI GitHub: `actions/upload-artifact` | v7.0.2 `cf430e030ddbb5b0abf93d22962f4752f3646cd9` | Passar o `.run` para o job sem Qt | `.github/workflows/ci.yml` e `release.yml` | Trocar SHA e comentario da tag. |
+| CI GitHub: `actions/download-artifact` | v8.0.2 `9000827ccba6bdab643e8b6fd33ac0654aef8333` | Receber o `.run` no job sem Qt | `.github/workflows/ci.yml` e `release.yml` | Trocar SHA e comentario da tag. |
+| CI e release: Qt no Windows e no macOS | aqtinstall no commit `8c3695d4a4e1ceabf6a74dc6c79681656dc6b74b` | Baixar o kit Qt do manifesto no runner (`scripts/ci_install_qt.sh`); o aqtinstall 3.3.0 do PyPI nao le o repositorio do Qt 6.11+ | `tools/versions.env` chave `CI_AQT_SOURCE` | Trocar o commit (ou voltar ao PyPI quando sair versao corrigida). |
 | VC++ Redistributable | 14.52.37029.0 | Instalador reserva em `runtimes/` | `runtimes/README.md` | Baixar de novo e atualizar a tabela. |
 
 Este repositorio nao usa JDK, Gradle, Python, uv, PyInstaller nem Nuitka.
@@ -118,6 +125,7 @@ Qualquer falha encerra com codigo diferente de zero.
 | `build_arch_amd64.sh` | Arch/Artix amd64 | `dist/arch/amd64/` |
 | `build_arch_arm64.sh` | Arch/Artix arm64 | `dist/arch/arm64/` |
 | `build_macos_arm64.sh` | macOS arm64 | `dist/macos/arm64/` |
+| `build_macos_amd64.sh` | macOS amd64 (Intel) | `dist/macos/amd64/` |
 
 Windows, em um PowerShell comum (nao precisa de Developer PowerShell):
 
@@ -134,7 +142,7 @@ Bootstrap no Windows:
   `C:\Qt\<versao>\msvc2022_64`. O `Qt6Core.dll` tem de ser exatamente da versao
   do manifesto. O Qt nao pode ser baixado sem conta Qt, entao, se faltar, o
   atalho imprime os dois comandos do Qt Online Installer.
-- CMake e Ninja: usados de `.tools\<nome>-<versao>\` dentro do repositorio
+- CMake, Ninja e NSIS: usados de `.tools\<nome>-<versao>\` dentro do repositorio
   (pasta ignorada pelo git). Na primeira vez sao baixados dos releases
   oficiais, conferidos pelo SHA-256 do manifesto e extraidos ali. Sem rede, o
   atalho aceita a copia de `C:\Qt\Tools` ou do `PATH` somente se a versao for
@@ -154,6 +162,8 @@ linha `sudo apt install` completa e sai com codigo 3.
 Produtos:
 
 - Windows: `nmr5-rtu-<versao>-w11-<arch>.exe` (arquivo unico),
+  `nmr5-rtu-<versao>-w11-<arch>-installer.exe` (instalador NSIS: Arquivos de
+  Programas, atalho no menu Iniciar, desinstalador),
   `nmr5-rtu-<versao>-w11-<arch>.zip` e a pasta `nmr5_rtu\` (o conteudo do zip,
   usada por `build_run_w11.ps1`).
 - Debian:
@@ -166,7 +176,8 @@ Produtos:
     com o Qt do sistema em `Depends`.
 - Arch/Artix: `nmr5_rtu`, `.zip` e `.tar.zst` (tarball com a arvore de
   arquivos, nao um pacote nativo `pacman`).
-- macOS: `nmr5_rtu`, `NMR5 RTU.app`, `.zip` e `.dmg` (quando `hdiutil` esta
+- macOS: `nmr5_rtu`, `NMR5 RTU.app`, `nmr5-rtu-<versao>-macos-<arch>.zip` e
+  `.dmg` (quando `hdiutil` esta
   disponivel).
 
 O produto normal do Debian e montado por `scripts/bundle_debian.sh`: binario,
@@ -185,6 +196,42 @@ Os scripts antigos continuam funcionando: `build_<os>.sh` / `build_w11.ps1`
 `build_run_<os>.sh` / `build_run_w11.ps1` (build e depois abre o app). Eles
 publicam em `dist/<os>/<arch>/` somente depois de build, testes e pacote
 concluidos.
+
+## Release pelo GitHub Actions
+
+`.github/workflows/release.yml` gera os pacotes de todos os sistemas em runners
+do GitHub. Cada job roda o mesmo atalho `build_<os>_<arch>` usado no PC:
+
+| Job | Runner | Produtos |
+| --- | --- | --- |
+| Windows 11 amd64 / arm64 | `windows-2025` / `windows-11-arm` | `.exe` unico, `.zip`, `-installer.exe` |
+| Debian 13 amd64 / arm64 | `ubuntu-26.04` / `ubuntu-26.04-arm` com o container `debian:trixie` do manifesto | `.run`, `.zip`, `.deb`, `-thin` |
+| macOS 26 arm64 / amd64 | `macos-26` / `macos-26-intel` | `.dmg`, `.zip` (com `NMR5 RTU.app`) |
+| SHA256SUMS | `ubuntu-26.04` | `SHA256SUMS` dos 18 arquivos |
+
+- Teste, sem publicar nada (so artefatos do workflow, guardados por 14 dias):
+
+  ```bash
+  gh workflow run release.yml -f publish=false
+  gh run watch --exit-status
+  gh run download <id-do-run>
+  ```
+
+- Publicar: `gh workflow run release.yml -f publish=true` ou enviar a tag
+  `v<versao>` (igual a `scripts/VERSION`, senao o workflow falha). So nesses
+  dois casos o job `publish` cria a release com `gh release create` e o texto
+  de `.github/release_notes.md`.
+- Os jobs Windows instalam o instalador em modo silencioso, abrem o app
+  instalado, desinstalam e abrem o exe unico. Os jobs macOS abrem o app
+  empacotado com o kit Qt removido do disco. Os jobs Debian fazem a conferencia
+  do bundle de `scripts/bundle_debian.sh`.
+- O app do macOS nao e assinado com Developer ID nem notarizado, e os
+  executaveis do Windows nao tem assinatura digital; isso exigiria certificados
+  guardados como segredos do repositorio.
+- O repositorio so permite actions do GitHub e de criadores verificados, com
+  SHA fixo. Por isso o Qt e baixado com aqtinstall direto
+  (`scripts/ci_install_qt.sh`) e a release e criada com o `gh`, sem actions de
+  terceiros.
 
 ## Runtimes
 
@@ -275,7 +322,23 @@ sudo pacman -Syu --needed base-devel cmake ninja qt6-base qt6-declarative
 
 ```bash
 xcode-select --install
-brew install cmake ninja qt
+brew install cmake ninja
+```
+
+Qt 6.12.0 pelo Qt Online Installer (kit `macOS`), com a pasta do kit em
+`QT_ROOT` antes de rodar o atalho; o `macdeployqt` desse kit copia para dentro
+do app os modulos QML que o codigo importa:
+
+```bash
+export QT_ROOT="$HOME/Qt/6.12.0/macos"
+./build_macos_arm64.sh
+```
+
+Sem `QT_ROOT` o atalho usa o Qt que estiver no `PATH` (por exemplo
+`brew install qt`, sem versao fixa):
+
+```bash
+brew install qt
 ```
 
 ## Build manual para desenvolvimento
@@ -314,8 +377,9 @@ no `PATH`; para um app que abre sozinho use o atalho de build.
 - CI: `.github/workflows/ci.yml` e `.gitlab-ci.yml` rodam o atalho
   `build_debian_amd64.sh` inteiro em um container Debian 13 (bootstrap, build
   Release, `ctest`, conferencia do bundle e pacotes). No GitHub, um segundo job
-  executa o `.run` gerado em um Debian 13 sem nenhum pacote Qt. Nao ha job
-  Windows (ver a tabela de ferramentas).
+  executa o `.run` gerado em um Debian 13 sem nenhum pacote Qt e um terceiro roda
+  `build_w11_amd64.ps1` em um runner Windows (Qt baixado por
+  `scripts/ci_install_qt.sh`).
 
 ## Temas
 
@@ -349,8 +413,11 @@ para trocar tema.
 - `scripts/build_<os>.*`, `scripts/package_*`: build, teste e pacote por sistema.
 - `scripts/bundle_debian.sh`: monta e confere a pasta do produto normal do Debian (Qt dentro).
 - `scripts/lib/`: funcoes comuns dos scripts (bash e PowerShell), incluindo o bootstrap das ferramentas.
+- `scripts/ci_install_qt.sh`: so para o CI, baixa o kit Qt do manifesto com aqtinstall (Windows e macOS).
 - `tools/versions.env`: manifesto unico de versoes, URLs e SHA-256 das ferramentas.
 - `tools/sfx/`: launcher do exe unico do Windows e arquivos do `.run` e do bundle do Debian.
+- `tools/installer/nmr5_rtu.nsi`: script NSIS do instalador do Windows.
+- `.github/workflows/release.yml`, `.github/release_notes.md`: pipeline de release e texto da release.
 - `runtimes/`: instaladores de runtime.
 - `tests/calculator_tests.cpp`: testes QtTest dos calculos principais.
 - `tests/check_version.cmake`: teste de consistencia da versao.

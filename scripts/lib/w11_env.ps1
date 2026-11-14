@@ -91,11 +91,11 @@ function Import-VcEnvironment {
 }
 
 function Get-ToolVersion {
-    # First x.y.z in the tool's --version output; empty when the tool does not run.
-    param([string]$Exe)
+    # First x.y or x.y.z in the tool's version output; empty when the tool does not run.
+    param([string]$Exe, [string]$Flag = "--version")
     if (-not ($Exe -and (Test-Path $Exe))) { return "" }
-    $text = (& $Exe --version 2>$null | Select-Object -First 1)
-    if ("$text" -match '(\d+\.\d+\.\d+)') { return $Matches[1] }
+    $text = (& $Exe $Flag 2>$null | Select-Object -First 1)
+    if ("$text" -match '(\d+\.\d+(\.\d+)?)') { return $Matches[1] }
     return ""
 }
 
@@ -110,7 +110,8 @@ function Resolve-PinnedTool {
         [Parameter(Mandatory = $true)][string]$Sha256,
         [Parameter(Mandatory = $true)][string]$ExeRel,
         [Parameter(Mandatory = $true)][string[]]$Installed,
-        [Parameter(Mandatory = $true)][string]$WingetId
+        [Parameter(Mandatory = $true)][string]$WingetId,
+        [string]$VersionFlag = "--version"
     )
 
     $toolsDir = Join-Path $script:Nmr5RootDir ".tools"
@@ -126,7 +127,8 @@ function Resolve-PinnedTool {
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
         $oldProgress = $ProgressPreference
         $ProgressPreference = "SilentlyContinue"
-        try { Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $zip } finally { $ProgressPreference = $oldProgress }
+        # SourceForge (NSIS) answers the default browser-like user agent with an HTML page, not the file.
+        try { Invoke-WebRequest -UseBasicParsing -UserAgent "curl/8.0" -Uri $Url -OutFile $zip } finally { $ProgressPreference = $oldProgress }
     } catch {
         $downloadError = $_.Exception.Message
     }
@@ -155,7 +157,7 @@ function Resolve-PinnedTool {
     }
 
     foreach ($candidate in $Installed) {
-        if ((Get-ToolVersion $candidate) -eq $Version) { return @{ Exe = $candidate; Source = "installed copy, exact version" } }
+        if ((Get-ToolVersion $candidate $VersionFlag) -eq $Version) { return @{ Exe = $candidate; Source = "installed copy, exact version" } }
     }
     Exit-Bootstrap @(
         "$Name $Version is not in $toolDir, the download failed and no installed copy has that exact version.",
@@ -166,7 +168,7 @@ function Resolve-PinnedTool {
 }
 
 function Add-QtToPath {
-    # Verifies the pinned Qt kit and puts Qt plus the pinned CMake and Ninja first on this process's PATH.
+    # Verifies the pinned Qt kit and puts Qt plus the pinned CMake, Ninja and NSIS first on this process's PATH.
     param([Parameter(Mandatory = $true)][ValidateSet("amd64", "arm64")][string]$TargetArch)
 
     $manifest = Get-Nmr5Manifest
@@ -192,17 +194,22 @@ function Add-QtToPath {
     $qtTools = Join-Path (Split-Path (Split-Path $qtRoot -Parent) -Parent) "Tools"
     $pinned = @(
         @{ Name = "cmake"; ExeRel = "bin\cmake.exe"; Winget = "Kitware.CMake"; QtTools = "CMake_64\bin\cmake.exe" },
-        @{ Name = "ninja"; ExeRel = "ninja.exe"; Winget = "Ninja-build.Ninja"; QtTools = "Ninja\ninja.exe" }
+        @{ Name = "ninja"; ExeRel = "ninja.exe"; Winget = "Ninja-build.Ninja"; QtTools = "Ninja\ninja.exe" },
+        # NSIS builds the installer; its manifest keys have no architecture suffix (one x86 zip).
+        @{ Name = "nsis"; ExeRel = "makensis.exe"; Winget = "NSIS.NSIS"; QtTools = "NSIS\makensis.exe"; Flag = "/VERSION" }
     )
     $paths = @(Join-Path $qtRoot "bin")
     foreach ($tool in $pinned) {
         $key = "W11_" + $tool.Name.ToUpperInvariant()
+        $flag = if ($tool.Flag) { $tool.Flag } else { "--version" }
+        $url = if ($manifest["${key}_URL"]) { $manifest["${key}_URL"] } else { $manifest["${key}_URL_$suffix"] }
+        $sha256 = if ($manifest["${key}_SHA256"]) { $manifest["${key}_SHA256"] } else { $manifest["${key}_SHA256_$suffix"] }
         $installed = @(Join-Path $qtTools $tool.QtTools)
-        $onPath = Get-Command ($tool.Name + ".exe") -ErrorAction SilentlyContinue
+        $onPath = Get-Command $tool.ExeRel.Split("\")[-1] -ErrorAction SilentlyContinue
         if ($onPath) { $installed += $onPath.Source }
-        $resolved = Resolve-PinnedTool -Name $tool.Name -Version $manifest["${key}_VERSION"] -Url $manifest["${key}_URL_$suffix"] `
-            -Sha256 $manifest["${key}_SHA256_$suffix"] -ExeRel $tool.ExeRel -Installed $installed -WingetId $tool.Winget
-        Write-Output ("  tool {0,-8} {1,-14} {2} ({3})" -f $tool.Name, (Get-ToolVersion $resolved.Exe), $resolved.Exe, $resolved.Source)
+        $resolved = Resolve-PinnedTool -Name $tool.Name -Version $manifest["${key}_VERSION"] -Url $url `
+            -Sha256 $sha256 -ExeRel $tool.ExeRel -Installed $installed -WingetId $tool.Winget -VersionFlag $flag
+        Write-Output ("  tool {0,-8} {1,-14} {2} ({3})" -f $tool.Name, (Get-ToolVersion $resolved.Exe $flag), $resolved.Exe, $resolved.Source)
         $paths += Split-Path $resolved.Exe -Parent
     }
     $env:CMAKE_PREFIX_PATH = $qtRoot

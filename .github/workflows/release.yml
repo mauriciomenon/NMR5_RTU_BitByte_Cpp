@@ -1,0 +1,271 @@
+name: Release
+
+# Builds every distributable with the root shortcuts build_<os>_<arch> on GitHub-hosted runners.
+# Manual run with publish=false (default): workflow artifacts only, no GitHub release is created.
+# Tag push (v<scripts/VERSION>) or manual run with publish=true: also creates the GitHub release.
+# Runner images and the container are the CI_* values of tools/versions.env (nmr5_version_check).
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Criar a release no GitHub (false: so artefatos do workflow)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    name: Version and publish decision
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      tag: ${{ steps.release.outputs.tag }}
+      publish: ${{ steps.release.outputs.publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read scripts/VERSION and check the tag
+        id: release
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_PUBLISH: ${{ inputs.publish }}
+        run: |
+          version="$(tr -d '[:space:]' < scripts/VERSION)"
+          tag="v${version}"
+          publish=false
+          if [[ "${EVENT_NAME}" == "push" ]]; then
+            if [[ "${REF_NAME}" != "${tag}" ]]; then
+              echo "tag ${REF_NAME} does not match scripts/VERSION (${version})" >&2
+              exit 1
+            fi
+            publish=true
+          elif [[ "${INPUT_PUBLISH}" == "true" ]]; then
+            publish=true
+          fi
+          printf 'version=%s\ntag=%s\npublish=%s\n' "${version}" "${tag}" "${publish}" >> "${GITHUB_OUTPUT}"
+
+  windows:
+    name: Windows 11 ${{ matrix.arch }}
+    needs: resolve
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: windows-2025
+          - arch: arm64
+            runner: windows-11-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # A developer PC gets Qt from the Qt Online Installer; the runner gets the same kit with aqtinstall.
+      - name: Install the pinned Qt kit (tools/versions.env)
+        shell: bash
+        run: ./scripts/ci_install_qt.sh w11 ${{ matrix.arch }}
+      # The shortcut a user runs: bootstrap, Release build, ctest, app folder, zip, single-file exe, installer.
+      - name: Build, test and package
+        shell: pwsh
+        run: .\build_w11_${{ matrix.arch }}.ps1
+      - name: Smoke test the installer and the single-file exe
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dist = "dist\w11\${{ matrix.arch }}"
+          $installDir = Join-Path $env:ProgramFiles "NMR5 RTU"
+          $app = Join-Path $installDir "bin\nmr5_rtu.exe"
+          $link = Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs\NMR5 RTU.lnk"
+
+          $installer = Get-ChildItem $dist -Filter "*-installer.exe"
+          Start-Process -FilePath $installer.FullName -ArgumentList "/S" -Wait
+          if (-not (Test-Path $app)) { throw "installer did not create $app" }
+          if (-not (Test-Path $link)) { throw "installer did not create $link" }
+          $process = Start-Process -FilePath $app -PassThru
+          Start-Sleep -Seconds 8
+          if ($process.HasExited) { throw "installed app exited with code $($process.ExitCode)" }
+          Stop-Process -Id $process.Id -Force
+          $process.WaitForExit()
+          # _?= keeps the uninstaller in place so -Wait covers the whole removal.
+          Start-Process -FilePath (Join-Path $installDir "uninstall.exe") -ArgumentList "/S", "_?=$installDir" -Wait
+          if ((Test-Path $app) -or (Test-Path $link)) { throw "uninstaller left the app or the shortcut behind" }
+
+          $single = Get-ChildItem $dist -Filter "*.exe" | Where-Object Name -notlike "*-installer.exe"
+          Start-Process -FilePath $single.FullName
+          Start-Sleep -Seconds 20
+          $running = @(Get-Process nmr5_rtu -ErrorAction SilentlyContinue)
+          if ($running.Count -ne 1) { throw "single-file exe: expected one nmr5_rtu process, found $($running.Count)" }
+          $running | Stop-Process -Force
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-w11-${{ matrix.arch }}
+          path: |
+            dist/w11/${{ matrix.arch }}/*.exe
+            dist/w11/${{ matrix.arch }}/*.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  debian:
+    name: Debian 13 ${{ matrix.arch }}
+    needs: resolve
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-26.04
+          - arch: arm64
+            runner: ubuntu-26.04-arm
+    runs-on: ${{ matrix.runner }}
+    # Same value as CI_CONTAINER_IMAGE in tools/versions.env; the digest is a multi-arch index.
+    container: debian:trixie@sha256:9c6e381421d0f48d1b8133e573f33c185ee16cbf505eda9c4a8a4791b25ea8a6
+    timeout-minutes: 45
+    steps:
+      # git must exist before checkout so the container gets a real clone.
+      - name: Install git
+        run: |
+          apt-get update
+          apt-get install -y git ca-certificates
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned build packages (tools/versions.env)
+        run: |
+          . tools/versions.env
+          apt-get install -y $DEBIAN_BUILD_PACKAGES
+      # The shortcut a user runs: bootstrap check, Release build, ctest, bundle self-check, all products.
+      - name: Build, test and package
+        run: ./build_debian_${{ matrix.arch }}.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-debian-${{ matrix.arch }}
+          path: |
+            dist/debian/${{ matrix.arch }}/*.run
+            dist/debian/${{ matrix.arch }}/*.zip
+            dist/debian/${{ matrix.arch }}/*.deb
+            dist/debian/${{ matrix.arch }}/*-thin
+          if-no-files-found: error
+          retention-days: 14
+
+  macos:
+    name: macOS ${{ matrix.arch }}
+    needs: resolve
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-26
+          - arch: amd64
+            runner: macos-26-intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned Qt kit (tools/versions.env)
+        shell: bash
+        run: ./scripts/ci_install_qt.sh macos ${{ matrix.arch }}
+      # The shortcut a user runs: Release build, ctest, NMR5 RTU.app, zip and dmg (QT_ROOT set above).
+      - name: Build, test and package
+        shell: bash
+        env:
+          NMR5_REQUIRE_DMG: "1"
+        run: ./build_macos_${{ matrix.arch }}.sh
+      - name: Run the packaged app with the Qt kit moved away
+        shell: bash
+        env:
+          NMR5_RUNTIME_SECONDS: "8"
+        run: |
+          # Without the kit on disk the app only starts if every Qt library and QML module is in the bundle.
+          mv "${QT_ROOT}" "${QT_ROOT}.away"
+          ./check_runtime_log_macos.sh "dist/macos/${{ matrix.arch }}/NMR5 RTU.app/Contents/MacOS/NMR5 RTU" "${RUNNER_TEMP}/runtime.log"
+          cat "${RUNNER_TEMP}/runtime.log"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-macos-${{ matrix.arch }}
+          path: |
+            dist/macos/${{ matrix.arch }}/*.dmg
+            dist/macos/${{ matrix.arch }}/*.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  checksums:
+    name: SHA256SUMS
+    needs: [resolve, windows, debian, macos]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-*
+          path: release-assets
+          merge-multiple: true
+      - name: Check the product set and write SHA256SUMS
+        shell: bash
+        env:
+          VERSION: ${{ needs.resolve.outputs.version }}
+        run: |
+          cd release-assets
+          for arch in amd64 arm64; do
+            for name in \
+              "w11-${arch}.exe" "w11-${arch}.zip" "w11-${arch}-installer.exe" \
+              "debian-${arch}.run" "debian-${arch}.zip" "debian-${arch}.deb" "debian-${arch}-thin" \
+              "macos-${arch}.dmg" "macos-${arch}.zip"; do
+              test -s "nmr5-rtu-${VERSION}-${name}" || { echo "missing product: nmr5-rtu-${VERSION}-${name}" >&2; exit 1; }
+            done
+          done
+          test "$(find . -type f | wc -l)" -eq 18
+          sha256sum -- * | tee "${RUNNER_TEMP}/SHA256SUMS"
+          ls -l
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-SHA256SUMS
+          path: ${{ runner.temp }}/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: GitHub release
+    needs: [resolve, checksums]
+    if: needs.resolve.outputs.publish == 'true'
+    permissions:
+      contents: write
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-*
+          path: release-assets
+          merge-multiple: true
+      # gh instead of a third-party release action: the repository only allows GitHub-owned actions.
+      - name: Verify SHA256SUMS and create the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.resolve.outputs.tag }}
+          VERSION: ${{ needs.resolve.outputs.version }}
+        run: |
+          (cd release-assets && sha256sum -c SHA256SUMS)
+          gh release create "${TAG}" release-assets/* --repo "${GITHUB_REPOSITORY}" --target "${GITHUB_SHA}" \
+            --title "NMR5 RTU ${VERSION}" --notes-file .github/release_notes.md

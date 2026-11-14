@@ -10,8 +10,13 @@ source_qml_dir="$root_dir/qml"
 app_name="NMR5 RTU"
 bundle_executable="$app_name"
 bundle_dir="$out_dir/$app_name.app"
-zip_path="$out_dir/nmr5-rtu-$version-macos-with-qt.zip"
-dmg_path="$out_dir/nmr5-rtu-$version-macos-with-qt.dmg"
+# Same arch names as the other systems; no cross builds, so the host is the target.
+case "$(uname -m)" in
+    arm64 | aarch64) arch="arm64" ;;
+    *) arch="amd64" ;;
+esac
+zip_path="$out_dir/nmr5-rtu-$version-macos-$arch.zip"
+dmg_path="$out_dir/nmr5-rtu-$version-macos-$arch.dmg"
 deploy_log="$out_dir/macdeployqt.log"
 build_dir="$(cd "$(dirname "$exe_path")" && pwd)"
 stage_parent="$out_dir/.stage"
@@ -151,7 +156,7 @@ printf 'APPL????' >"$stage_bundle_dir/Contents/PkgInfo"
 qt_lib_dir="$(cd "$(dirname "$macdeployqt_path")/../lib" && pwd)"
 qt_prefix="$(cd "$(dirname "$macdeployqt_path")/.." && pwd)"
 qt_qml_dir=""
-for candidate_path in "$qt_prefix/share/qt/qml" /opt/homebrew/share/qt/qml /usr/local/share/qt/qml; do
+for candidate_path in "$qt_prefix/qml" "$qt_prefix/share/qt/qml" /opt/homebrew/share/qt/qml /usr/local/share/qt/qml; do
     [[ -d "$candidate_path" ]] || continue
     qt_qml_dir="$candidate_path"
     break
@@ -170,6 +175,11 @@ for framework in "$qt_lib_dir"/Qt*.framework; do
     ln -sfn "$framework" "$deploy_link_dir/$framework_name"
 done
 deploy_args=("$stage_bundle_dir" "-libpath=$qt_lib_dir" "-no-codesign" "-verbose=1")
+if [[ "$qt_qml_dir" == "$qt_prefix/qml" ]]; then
+    # Official Qt kit: macdeployqt scans the app's QML itself, copies the modules it imports with their
+    # library paths fixed and writes qt.conf.
+    deploy_args+=("-qmldir=$source_qml_dir")
+fi
 "$macdeployqt_path" "${deploy_args[@]}" 2>&1 | tee "$stage_deploy_log"
 
 if grep -q "ERROR:" "$stage_deploy_log"; then
@@ -177,21 +187,24 @@ if grep -q "ERROR:" "$stage_deploy_log"; then
     exit 1
 fi
 
-copy_qml_module "QtQuick/Controls"
-copy_qml_module "QtQuick/Templates"
-copy_qml_module "QtQuick/Layouts"
-copy_qml_module "QtQuick/Window"
-printf '%s\n' \
-    '[Paths]' \
-    'Plugins = PlugIns' \
-    'Imports = Resources/qml' \
-    'QmlImports = Resources/qml' \
-    'Qml2Imports = Resources/qml' \
-    >"$stage_bundle_dir/Contents/Resources/qt.conf"
-"$macdeployqt_path" "${deploy_args[@]}" 2>&1 | tee -a "$stage_deploy_log"
-if grep -q "ERROR:" "$stage_deploy_log"; then
-    echo "macdeployqt reported errors. See $stage_deploy_log" >&2
-    exit 1
+if [[ "$qt_qml_dir" != "$qt_prefix/qml" ]]; then
+    # Homebrew Qt: copy the QML modules by hand.
+    copy_qml_module "QtQuick/Controls"
+    copy_qml_module "QtQuick/Templates"
+    copy_qml_module "QtQuick/Layouts"
+    copy_qml_module "QtQuick/Window"
+    printf '%s\n' \
+        '[Paths]' \
+        'Plugins = PlugIns' \
+        'Imports = Resources/qml' \
+        'QmlImports = Resources/qml' \
+        'Qml2Imports = Resources/qml' \
+        >"$stage_bundle_dir/Contents/Resources/qt.conf"
+    "$macdeployqt_path" "${deploy_args[@]}" 2>&1 | tee -a "$stage_deploy_log"
+    if grep -q "ERROR:" "$stage_deploy_log"; then
+        echo "macdeployqt reported errors. See $stage_deploy_log" >&2
+        exit 1
+    fi
 fi
 
 remove_macos_metadata "$stage_bundle_dir"

@@ -35,6 +35,9 @@ fi
 
 if [[ "$os" == "debian" ]]; then
     bootstrap_debian
+elif [[ "$os" == "macos" && -n "${QT_ROOT:-}" ]]; then
+    # Same convention as the Windows shortcut: QT_ROOT names the Qt kit to build and package with.
+    export PATH="$QT_ROOT/bin:$PATH"
 fi
 
 dist_dir="$root_dir/dist/$os/$want_arch"

@@ -1,5 +1,5 @@
-# Packages an already built tree: app folder with Qt and the VC++ runtime, zip of that folder and
-# the single-file exe. Needs the MSVC environment (VCINSTALLDIR) and windeployqt.
+# Packages an already built tree: app folder with Qt and the VC++ runtime, zip of that folder, the
+# single-file exe and the NSIS installer. Needs the MSVC environment (VCINSTALLDIR), windeployqt and makensis.
 param(
     [Parameter(Mandatory = $true)]
     [string]$BuildDir,
@@ -72,9 +72,17 @@ try {
     & (Join-Path $RootDir "tools\sfx\make_single_exe.ps1") -Zip $StageZipPath -CacheId "nmr5-rtu-cpp-$Version" `
         -ExeRel "bin\nmr5_rtu.exe" -Launcher (Join-Path $RootDir "tools\sfx\bin\nmr5_sfx_launcher-$Arch.exe") -Out $StageSingleExe
 
+    # Installer (Program Files, Start menu shortcut, uninstaller) from the same app folder.
+    $MakeNsis = Get-Command makensis.exe -ErrorAction SilentlyContinue
+    if (-not $MakeNsis) { throw "makensis.exe not found; use build_w11_$Arch.ps1 (it fetches the pinned NSIS) or put NSIS on PATH" }
+    $StageInstaller = Join-Path $StageDir "$BaseName-installer.exe"
+    & $MakeNsis.Source /V2 "/DAPP_VERSION=$Version" "/DAPP_DIR=$StageInstallDir" "/DOUT_FILE=$StageInstaller" (Join-Path $RootDir "tools\installer\nmr5_rtu.nsi")
+    if ($LASTEXITCODE -or -not (Test-Path $StageInstaller)) { throw "makensis failed ($LASTEXITCODE)" }
+
     $ZipPath = Join-Path $InstallParent "$BaseName.zip"
     $SingleExe = Join-Path $InstallParent "$BaseName.exe"
-    foreach ($Old in $InstallDir, $ZipPath, $SingleExe) {
+    $Installer = Join-Path $InstallParent "$BaseName-installer.exe"
+    foreach ($Old in $InstallDir, $ZipPath, $SingleExe, $Installer) {
         if (Test-Path $Old) {
             Remove-Item -Recurse -Force $Old
         }
@@ -82,10 +90,12 @@ try {
     Move-Item -Force $StageInstallDir $InstallDir
     Move-Item -Force $StageZipPath $ZipPath
     Move-Item -Force $StageSingleExe $SingleExe
+    Move-Item -Force $StageInstaller $Installer
 
     Write-Output "Created $InstallDir"
     Write-Output "Created $ZipPath"
     Write-Output "Created $SingleExe"
+    Write-Output "Created $Installer"
 } finally {
     if (Test-Path $StageRoot) {
         Remove-Item -Recurse -Force $StageRoot

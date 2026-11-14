@@ -80,8 +80,8 @@ Expected outputs:
 
 - `dist/macos/<arch>/nmr5_rtu`
 - `dist/macos/<arch>/NMR5 RTU.app`
-- `dist/macos/<arch>/nmr5-rtu-<version>-macos-with-qt.zip`
-- `dist/macos/<arch>/nmr5-rtu-<version>-macos-with-qt.dmg` when supported by `hdiutil`
+- `dist/macos/<arch>/nmr5-rtu-<version>-macos-<arch>.zip`
+- `dist/macos/<arch>/nmr5-rtu-<version>-macos-<arch>.dmg` when supported by `hdiutil`
 
 ## Artix command set
 
