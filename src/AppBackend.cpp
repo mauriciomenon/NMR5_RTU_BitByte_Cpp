@@ -62,6 +62,10 @@ int parseHex16ToInt(const QString& value, bool* ok, QString* error)
 
 QString formatRawHex(int rawInt)
 {
+    // Outside int16 a masked hex would look like a valid reading (same rule as the Python version).
+    if (rawInt < -32768 || rawInt > 32767) {
+        return QStringLiteral("--");
+    }
     return QStringLiteral("0x%1").arg(rawInt & 0xFFFF, 4, 16, QLatin1Char('0'));
 }
 

@@ -58,6 +58,16 @@ AnalogResult AnalogCalculator::calculate(
     const double scale = (limSupValue * rangeSpan) / currentSpan;
     const double bias = rangeSupValue - scale;
     const double scaledRaw = std::trunc((currentMa / limSupValue) * RawMax);
+    // Huge ranges overflow to inf; report it instead of showing inf (same checks as the Python version).
+    const struct {
+        const char* name;
+        double value;
+    } outputs[] = {{"Corrente (mA)", currentMa}, {"Medido", measuredValue}, {"SCALE", scale}, {"BIAS", bias}};
+    for (const auto& output : outputs) {
+        if (!std::isfinite(output.value)) {
+            return errorResult(QStringLiteral("%1: resultado fora da faixa numerica.").arg(QLatin1String(output.name)));
+        }
+    }
     if (!std::isfinite(scaledRaw)) {
         return errorResult(QStringLiteral("Valor raw fora do intervalo representavel"));
     }

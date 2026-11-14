@@ -56,6 +56,7 @@ private slots:
     void pointGapValues();
     void pointRoundTrip();
     void cableTableMatchesSourceDocument();
+    void analogEdgeParityWithPython();
 };
 
 void CalculatorTests::analogMeasuredInput()
@@ -441,7 +442,8 @@ void CalculatorTests::backendHugeRawInputIsFlagged()
     QVERIFY(hugeMeasured.value(QStringLiteral("ok")).toBool());
     QVERIFY(hugeMeasured.value(QStringLiteral("outOfScale")).toBool());
     QCOMPARE(hugeMeasured.value(QStringLiteral("rawInt")).toInt(), std::numeric_limits<int>::max());
-    QCOMPARE(hugeMeasured.value(QStringLiteral("rawHex")).toString(), QStringLiteral("0xffff"));
+    // Outside int16 there is no meaningful hex (was a masked "0xffff" before 2026-11-13).
+    QCOMPARE(hugeMeasured.value(QStringLiteral("rawHex")).toString(), QStringLiteral("--"));
 
     const QVariantMap hugeInt = backend.calculateAnalog(
         QStringLiteral("4"),
@@ -488,6 +490,35 @@ void CalculatorTests::tableDataFallbackComplete()
     QCOMPARE(cableRows.size(), 42);
     const QVariantMap lastCable = cableRows.last().toMap();
     QCOMPARE(lastCable.value(QStringLiteral("par")).toString(), QStringLiteral("37-40"));
+}
+
+// Cases where the C++ and Python versions disagreed in the 2026-11-13 differential test.
+void CalculatorTests::analogEdgeParityWithPython()
+{
+    AppBackend backend;
+    // Raw 35388 is outside int16: no masked hex that looks like a valid reading.
+    const QVariantMap outside = backend.calculateAnalog(
+        QStringLiteral("4"), QStringLiteral("20"), QStringLiteral("0"), QStringLiteral("10"),
+        QStringLiteral("11"), QStringLiteral("measured"));
+    QVERIFY(outside.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(outside.value(QStringLiteral("rawHex")).toString(), QStringLiteral("--"));
+    QVERIFY(outside.value(QStringLiteral("outOfScale")).toBool());
+
+    // Last in-range values keep their hex.
+    const QVariantMap top = backend.calculateAnalog(
+        QStringLiteral("4"), QStringLiteral("20"), QStringLiteral("0"), QStringLiteral("10"),
+        QStringLiteral("32767"), QStringLiteral("raw_int16"));
+    QCOMPARE(top.value(QStringLiteral("rawHex")).toString(), QStringLiteral("0x7fff"));
+    const QVariantMap bottom = backend.calculateAnalog(
+        QStringLiteral("4"), QStringLiteral("20"), QStringLiteral("0"), QStringLiteral("10"),
+        QStringLiteral("-32768"), QStringLiteral("raw_int16"));
+    QCOMPARE(bottom.value(QStringLiteral("rawHex")).toString(), QStringLiteral("0x8000"));
+
+    // A range that overflows double is an error, not inf in the result.
+    const QVariantMap overflow = backend.calculateAnalog(
+        QStringLiteral("4"), QStringLiteral("20"), QStringLiteral("-1e308"), QStringLiteral("1e308"),
+        QStringLiteral("5"), QStringLiteral("measured"));
+    QVERIFY(!overflow.value(QStringLiteral("ok")).toBool());
 }
 
 // Grouped rows of the cable color table, as printed in Itaipu doc 6006-DC-7199-E R1 (docs/).

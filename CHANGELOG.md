@@ -4,6 +4,12 @@ Formato: secoes por versao, mais recente primeiro. Versao: `scripts/VERSION` (fo
 
 ## Nao lancado
 
+### Corrigido
+- Raw fora da faixa int16: o campo Hexa mostrava um valor mascarado com cara de leitura valida; agora mostra `--`
+  (Hexa e INT16), como na versao Python.
+- Faixas que estouram o double (ex.: -1e308..1e308) davam resultado com infinito; agora dao erro.
+  Ambos achados no teste diferencial entre as tres versoes.
+
 ### Adicionado
 - Observacao abaixo da tabela de UTRs: UTR506 e UTR506-1 agora usam o protocolo IEC 60870-5-104 (os valores de
   Link mantidos sao os do enlace anterior); conferido com a base SCADA NMR5 de 2026-07-14.

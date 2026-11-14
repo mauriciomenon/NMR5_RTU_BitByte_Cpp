@@ -390,7 +390,7 @@ ApplicationWindow {
                         width: parent.width - 20
                         spacing: 3
                         ResultRow { label: "Hexa"; value: analogResult.ok ? analogResult.rawHex : "--" }
-                        ResultRow { label: "INT16"; value: analogResult.ok ? analogResult.rawInt : "--" }
+                        ResultRow { label: "INT16"; value: analogResult.ok && analogResult.rawHex !== "--" ? analogResult.rawInt : "--" }
                         ResultRow { label: "Decimal"; value: analogResult.ok ? analogResult.measured : "--" }
                         ResultRow { label: "mA"; value: analogResult.ok ? analogResult.current : "--" }
                         ResultRow { label: "BIAS"; value: analogResult.ok ? analogResult.bias : "--" }
