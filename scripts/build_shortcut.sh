@@ -33,6 +33,10 @@ if [[ "$have_os" != "$os" || "$have_arch" != "$want_arch" ]]; then
     exit 2
 fi
 
+if [[ "$os" == "debian" ]]; then
+    bootstrap_debian
+fi
+
 dist_dir="$root_dir/dist/$os/$want_arch"
 rm -rf "$root_dir/build" "$root_dir"/build.stage.* "$root_dir/dist/.stage" "$dist_dir"
 

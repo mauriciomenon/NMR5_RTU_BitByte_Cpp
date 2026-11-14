@@ -1,8 +1,26 @@
-# Dot-source this file. Locates the Windows toolchain so the build scripts work from a plain
-# PowerShell window. Compatible with Windows PowerShell 5.1 and PowerShell 7.
+# Dot-source this file. Locates and verifies the Windows toolchain so the build scripts work from a
+# plain PowerShell window. Every pinned version, URL and SHA-256 comes from tools\versions.env.
+# Changes PATH and environment of the current process only. Compatible with Windows PowerShell 5.1
+# and PowerShell 7.
 
-# Qt pinned for Windows builds; override with $env:QT_ROOT (full path to the kit folder).
-$script:Nmr5QtVersion = "6.12.0"
+$script:Nmr5RootDir = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+
+function Get-Nmr5Manifest {
+    # tools\versions.env: KEY=VALUE lines (value optionally in double quotes) and # comments.
+    $map = @{}
+    foreach ($line in Get-Content (Join-Path $script:Nmr5RootDir "tools\versions.env")) {
+        if ($line -match '^([A-Z0-9_]+)="?([^"]*)"?\s*$') { $map[$Matches[1]] = $Matches[2] }
+    }
+    return $map
+}
+
+function Exit-Bootstrap {
+    # A tool is missing or has the wrong version: print the exact fix and exit 3.
+    param([Parameter(Mandatory = $true)][string[]]$Lines)
+    [Console]::Error.WriteLine("Bootstrap failed:")
+    foreach ($line in $Lines) { [Console]::Error.WriteLine("  $line") }
+    exit 3
+}
 
 function Get-HostArch {
     # OSArchitecture stays correct when PowerShell itself runs emulated.
@@ -25,58 +43,180 @@ function Assert-HostArch {
 }
 
 function Import-VcEnvironment {
-    # Loads the MSVC environment (cl, link, rc, VCINSTALLDIR) for the target architecture.
+    # Loads the MSVC environment (cl, link, rc, VCINSTALLDIR) for the target architecture and checks
+    # it against the pinned Visual Studio major version and minimum MSVC toolset.
     param([Parameter(Mandatory = $true)][ValidateSet("amd64", "arm64")][string]$TargetArch)
 
+    $manifest = Get-Nmr5Manifest
+    $vsMajor = [int]$manifest.W11_VS_MAJOR
     $names = @{ amd64 = "x64"; arm64 = "arm64" }
     $target = $names[$TargetArch]
-    if ($env:VSCMD_ARG_TGT_ARCH -eq $target -and (Get-Command cl.exe -ErrorAction SilentlyContinue)) {
-        return
-    }
-    $hostName = $names[(Get-HostArch)]
-    $vcArch = if ($hostName -eq $target) { $target } else { "${hostName}_$target" }
+    $component = if ($TargetArch -eq "arm64") { "Microsoft.VisualStudio.Component.VC.Tools.ARM64" } else { "Microsoft.VisualStudio.Component.VC.Tools.x86.x64" }
+    $install = @(
+        "Visual Studio major version $vsMajor with the C++ desktop workload (MSVC toolset >= $($manifest.W11_MSVC_TOOLSET_MIN), component $component) is required. Install it with:",
+        "  winget install -e --id Microsoft.VisualStudio.Community --override `"--passive --wait --add Microsoft.VisualStudio.Workload.NativeDesktop --add $component --includeRecommended`"",
+        "If it is already installed, update it: open 'Visual Studio Installer' and choose Update."
+    )
 
-    $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
-    if (-not (Test-Path $vswhere)) {
-        throw "vswhere.exe not found; install Visual Studio (or Build Tools) with the C++ workload"
-    }
-    $vsPath = & $vswhere -latest -products * -property installationPath
-    if ($LASTEXITCODE -or -not $vsPath) { throw "vswhere found no Visual Studio installation" }
-    $vcvarsall = Join-Path $vsPath "VC\Auxiliary\Build\vcvarsall.bat"
-    if (-not (Test-Path $vcvarsall)) { throw "vcvarsall.bat not found: $vcvarsall (C++ workload missing?)" }
+    if (-not ($env:VSCMD_ARG_TGT_ARCH -eq $target -and (Get-Command cl.exe -ErrorAction SilentlyContinue))) {
+        $hostName = $names[(Get-HostArch)]
+        $vcArch = if ($hostName -eq $target) { $target } else { "${hostName}_$target" }
 
-    $lines = & $env:ComSpec /d /s /c "`"$vcvarsall`" $vcArch && set"
-    if ($LASTEXITCODE) { throw "vcvarsall.bat $vcArch failed ($LASTEXITCODE)" }
-    foreach ($line in $lines) {
-        if ($line -match '^([^=]+)=(.*)$') {
-            Set-Item -Path "Env:$($Matches[1])" -Value $Matches[2]
+        $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
+        if (-not (Test-Path $vswhere)) { Exit-Bootstrap (@("vswhere.exe not found: $vswhere") + $install) }
+        $vsPath = & $vswhere -latest -products * -version "[$vsMajor.0,$($vsMajor + 1).0)" -requires $component -property installationPath
+        if ($LASTEXITCODE -or -not $vsPath) { Exit-Bootstrap $install }
+        $vcvarsall = Join-Path $vsPath "VC\Auxiliary\Build\vcvarsall.bat"
+        if (-not (Test-Path $vcvarsall)) { Exit-Bootstrap (@("vcvarsall.bat not found: $vcvarsall") + $install) }
+
+        # The VS 18 vcvars scripts call vswhere.exe by name.
+        $env:PATH = (Split-Path $vswhere -Parent) + ";" + $env:PATH
+        $lines = & $env:ComSpec /d /s /c "`"$vcvarsall`" $vcArch && set"
+        if ($LASTEXITCODE) { throw "vcvarsall.bat $vcArch failed ($LASTEXITCODE)" }
+        foreach ($line in $lines) {
+            if ($line -match '^([^=]+)=(.*)$') {
+                Set-Item -Path "Env:$($Matches[1])" -Value $Matches[2]
+            }
         }
     }
-    if (-not (Get-Command cl.exe -ErrorAction SilentlyContinue)) {
-        throw "cl.exe not on PATH after vcvarsall.bat $vcArch (MSVC $target tools missing?)"
+
+    $cl = Get-Command cl.exe -ErrorAction SilentlyContinue
+    if (-not $cl) { Exit-Bootstrap (@("cl.exe is not available for $target after loading the Visual Studio environment.") + $install) }
+    if ([int]([version]$env:VisualStudioVersion).Major -ne $vsMajor -or [version]$env:VCToolsVersion -lt [version]$manifest.W11_MSVC_TOOLSET_MIN) {
+        Exit-Bootstrap (@("Found Visual Studio $env:VisualStudioVersion with MSVC toolset $env:VCToolsVersion.") + $install)
     }
+    Write-Output ("  tool {0,-8} {1,-14} {2}" -f "vs", $env:VisualStudioVersion, $env:VSINSTALLDIR)
+    Write-Output ("  tool {0,-8} {1,-14} {2}" -f "msvc", $env:VCToolsVersion, $cl.Source)
+    Write-Output ("  tool {0,-8} {1,-14} {2}" -f "winsdk", "$env:WindowsSDKVersion".TrimEnd("\"), $env:WindowsSdkDir)
+}
+
+function Get-ToolVersion {
+    # First x.y.z in the tool's --version output; empty when the tool does not run.
+    param([string]$Exe)
+    if (-not ($Exe -and (Test-Path $Exe))) { return "" }
+    $text = (& $Exe --version 2>$null | Select-Object -First 1)
+    if ("$text" -match '(\d+\.\d+\.\d+)') { return $Matches[1] }
+    return ""
+}
+
+function Resolve-PinnedTool {
+    # Returns @{ Exe; Source } for a pinned tool, in this order: repo cache .tools\<name>-<version>,
+    # official download verified by SHA-256 (unpacked into the cache), then an installed copy with
+    # exactly the pinned version. Otherwise exit 3 with the install command.
+    param(
+        [Parameter(Mandatory = $true)][string]$Name,
+        [Parameter(Mandatory = $true)][string]$Version,
+        [Parameter(Mandatory = $true)][string]$Url,
+        [Parameter(Mandatory = $true)][string]$Sha256,
+        [Parameter(Mandatory = $true)][string]$ExeRel,
+        [Parameter(Mandatory = $true)][string[]]$Installed,
+        [Parameter(Mandatory = $true)][string]$WingetId
+    )
+
+    $toolsDir = Join-Path $script:Nmr5RootDir ".tools"
+    $toolDir = Join-Path $toolsDir "$Name-$Version"
+    $exe = Join-Path $toolDir $ExeRel
+    if (Test-Path $exe) { return @{ Exe = $exe; Source = ".tools cache" } }
+
+    $zip = Join-Path $toolsDir "$Name-$Version.zip"
+    $unpack = "$toolDir.unpack"
+    New-Item -ItemType Directory -Force -Path $toolsDir | Out-Null
+    $downloadError = ""
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        $oldProgress = $ProgressPreference
+        $ProgressPreference = "SilentlyContinue"
+        try { Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $zip } finally { $ProgressPreference = $oldProgress }
+    } catch {
+        $downloadError = $_.Exception.Message
+    }
+
+    if (-not $downloadError) {
+        $actual = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
+        if ($actual -ne $Sha256.ToLowerInvariant()) {
+            Remove-Item -Force $zip
+            throw "SHA-256 mismatch for $Url`n  expected $Sha256`n  actual   $actual`nNothing was unpacked. Check tools\versions.env against the publisher."
+        }
+        if (Test-Path $unpack) { Remove-Item -Recurse -Force $unpack }
+        New-Item -ItemType Directory -Force -Path $unpack | Out-Null
+        & (Join-Path $env:SystemRoot "System32\tar.exe") -xf $zip -C $unpack
+        if ($LASTEXITCODE) { throw "tar.exe failed to unpack $zip ($LASTEXITCODE)" }
+        # Archives with a single top-level folder (CMake) are flattened; flat ones (Ninja) are kept.
+        $items = @(Get-ChildItem -Force $unpack)
+        if ($items.Count -eq 1 -and $items[0].PSIsContainer) {
+            Move-Item $items[0].FullName $toolDir
+            Remove-Item -Recurse -Force $unpack
+        } else {
+            Move-Item $unpack $toolDir
+        }
+        Remove-Item -Force $zip
+        if (-not (Test-Path $exe)) { throw "$ExeRel not found in $Url" }
+        return @{ Exe = $exe; Source = "downloaded, SHA-256 verified" }
+    }
+
+    foreach ($candidate in $Installed) {
+        if ((Get-ToolVersion $candidate) -eq $Version) { return @{ Exe = $candidate; Source = "installed copy, exact version" } }
+    }
+    Exit-Bootstrap @(
+        "$Name $Version is not in $toolDir, the download failed and no installed copy has that exact version.",
+        "Download error: $downloadError",
+        "Either unpack $Url (SHA-256 $Sha256) so that $exe exists, or install it with:",
+        "  winget install -e --id $WingetId --version $Version"
+    )
 }
 
 function Add-QtToPath {
-    # Puts Qt (and the CMake/Ninja shipped with the Qt installer, when none is on PATH) on PATH.
+    # Verifies the pinned Qt kit and puts Qt plus the pinned CMake and Ninja first on this process's PATH.
     param([Parameter(Mandatory = $true)][ValidateSet("amd64", "arm64")][string]$TargetArch)
 
+    $manifest = Get-Nmr5Manifest
+    $qtVersion = $manifest.W11_QT_VERSION
     $kit = if ($TargetArch -eq "arm64") { "msvc2022_arm64" } else { "msvc2022_64" }
-    $qtRoot = if ($env:QT_ROOT) { $env:QT_ROOT } else { "C:\Qt\$script:Nmr5QtVersion\$kit" }
-    if (-not (Test-Path (Join-Path $qtRoot "bin\windeployqt.exe"))) {
-        throw "Qt kit not found at $qtRoot; install Qt $script:Nmr5QtVersion ($kit) or set QT_ROOT"
+    $qtRoot = if ($env:QT_ROOT) { $env:QT_ROOT } else { "C:\Qt\$qtVersion\$kit" }
+    $qtCore = Join-Path $qtRoot "bin\Qt6Core.dll"
+    $found = if (Test-Path $qtCore) { (Get-Item $qtCore).VersionInfo.ProductVersion } else { "nothing" }
+    if ($found -notlike "$qtVersion*" -or -not (Test-Path (Join-Path $qtRoot "bin\windeployqt.exe"))) {
+        $package = "qt.qt6.$($qtVersion -replace '\.', '').win64_$kit"
+        Exit-Bootstrap @(
+            "Qt $qtVersion ($kit) is required at $qtRoot; found $found.",
+            "Qt cannot be downloaded unattended (the Qt Online Installer needs a Qt account). Install it with:",
+            "  curl.exe -L -o `"$env:TEMP\qt-online-installer.exe`" https://download.qt.io/official_releases/online_installers/qt-online-installer-windows-x64-online.exe",
+            "  & `"$env:TEMP\qt-online-installer.exe`" --root C:\Qt --accept-licenses --default-answer --confirm-command install $package",
+            "(it asks for the Qt account login). If the kit is installed elsewhere, point QT_ROOT at it:",
+            "  `$env:QT_ROOT = `"D:\Qt\$qtVersion\$kit`""
+        )
+    }
+    Write-Output ("  tool {0,-8} {1,-14} {2}" -f "qt", $found, $qtRoot)
+
+    $suffix = $TargetArch.ToUpperInvariant()
+    $qtTools = Join-Path (Split-Path (Split-Path $qtRoot -Parent) -Parent) "Tools"
+    $pinned = @(
+        @{ Name = "cmake"; ExeRel = "bin\cmake.exe"; Winget = "Kitware.CMake"; QtTools = "CMake_64\bin\cmake.exe" },
+        @{ Name = "ninja"; ExeRel = "ninja.exe"; Winget = "Ninja-build.Ninja"; QtTools = "Ninja\ninja.exe" }
+    )
+    $paths = @(Join-Path $qtRoot "bin")
+    foreach ($tool in $pinned) {
+        $key = "W11_" + $tool.Name.ToUpperInvariant()
+        $installed = @(Join-Path $qtTools $tool.QtTools)
+        $onPath = Get-Command ($tool.Name + ".exe") -ErrorAction SilentlyContinue
+        if ($onPath) { $installed += $onPath.Source }
+        $resolved = Resolve-PinnedTool -Name $tool.Name -Version $manifest["${key}_VERSION"] -Url $manifest["${key}_URL_$suffix"] `
+            -Sha256 $manifest["${key}_SHA256_$suffix"] -ExeRel $tool.ExeRel -Installed $installed -WingetId $tool.Winget
+        Write-Output ("  tool {0,-8} {1,-14} {2} ({3})" -f $tool.Name, (Get-ToolVersion $resolved.Exe), $resolved.Exe, $resolved.Source)
+        $paths += Split-Path $resolved.Exe -Parent
     }
     $env:CMAKE_PREFIX_PATH = $qtRoot
-    $env:PATH = (Join-Path $qtRoot "bin") + ";" + $env:PATH
+    $env:PATH = ($paths -join ";") + ";" + $env:PATH
+}
 
-    $qtTools = Join-Path (Split-Path (Split-Path $qtRoot -Parent) -Parent) "Tools"
-    $fallbacks = @{ "cmake.exe" = "CMake_64\bin"; "ninja.exe" = "Ninja" }
-    foreach ($tool in $fallbacks.Keys) {
-        if (Get-Command $tool -ErrorAction SilentlyContinue) { continue }
-        $dir = Join-Path $qtTools $fallbacks[$tool]
-        if (-not (Test-Path (Join-Path $dir $tool))) { throw "$tool not found on PATH or in $dir" }
-        $env:PATH = $dir + ";" + $env:PATH
-    }
+function Initialize-Nmr5Toolchain {
+    # Bootstrap: resolve and verify every tool, print path + version (the build log is the provenance).
+    param([Parameter(Mandatory = $true)][ValidateSet("amd64", "arm64")][string]$TargetArch)
+    if ($env:NMR5_TOOLCHAIN_READY -eq $TargetArch) { return }
+    Write-Output "Bootstrap (tools\versions.env):"
+    Import-VcEnvironment -TargetArch $TargetArch
+    Add-QtToPath -TargetArch $TargetArch
+    $env:NMR5_TOOLCHAIN_READY = $TargetArch
 }
 
 function Write-ProductList {

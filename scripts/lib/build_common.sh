@@ -18,6 +18,58 @@ project_version() {
     tr -d '[:space:]' <"$version_file"
 }
 
+# Upstream version of an installed apt package (epoch and Debian revision removed); empty when absent.
+apt_upstream_version() {
+    # dpkg-query fails for an unknown package; that is the "absent" answer, not a script error.
+    { dpkg-query -W -f '${db:Status-Abbrev}${Version}\n' "$1" 2>/dev/null || true; } |
+        sed -n -E 's/^ii *//p' | sed -E 's/^[0-9]+://; s/[-+].*$//'
+}
+
+# Debian bootstrap: every build tool comes from apt, so verify the packages and the pinned versions in
+# tools/versions.env, print what will be used and stop with exit 3 plus the exact apt line otherwise.
+bootstrap_debian() {
+    # shellcheck source=tools/versions.env
+    source "$root_dir/tools/versions.env"
+    # Only apt-installed tools, whatever the caller's PATH order is. Valid for this process tree only.
+    export PATH="/usr/sbin:/usr/bin:/sbin:/bin"
+
+    local apt_line="sudo apt update && sudo apt install -y $DEBIAN_BUILD_PACKAGES"
+    local pkg have want problems=""
+    echo "Bootstrap (tools/versions.env): apt packages"
+    for pkg in $DEBIAN_BUILD_PACKAGES; do
+        have="$(apt_upstream_version "$pkg")"
+        case "$pkg" in
+            cmake) want="$DEBIAN_CMAKE_VERSION" ;;
+            ninja-build) want="$DEBIAN_NINJA_VERSION" ;;
+            qt6-* | qml6-*) want="$DEBIAN_QT_VERSION" ;;
+            *) want="" ;;
+        esac
+        printf '  apt  %-34s %s\n' "$pkg" "${have:-MISSING}"
+        if [[ -z "$have" ]]; then
+            problems+="  missing package: $pkg"$'\n'
+        elif [[ -n "$want" && "$have" != "$want" ]]; then
+            problems+="  $pkg is $have, this build is pinned to $want"$'\n'
+        fi
+    done
+    have="$(apt_upstream_version g++)"
+    if [[ "$have" != "$DEBIAN_GXX_VERSION" ]]; then
+        problems+="  g++ is ${have:-MISSING}, this build is pinned to $DEBIAN_GXX_VERSION"$'\n'
+    fi
+    if [[ -n "$problems" ]]; then
+        printf 'Bootstrap failed:\n%s' "$problems" >&2
+        printf 'This build is pinned to Debian 13 (trixie). Install the build packages with:\n  %s\n' "$apt_line" >&2
+        exit 3
+    fi
+
+    local tool
+    for tool in g++ cmake ctest cpack ninja qtpaths6 dpkg-shlibdeps; do
+        printf '  tool %-14s %s  %s\n' "$tool" "$(command -v "$tool")" "$("$tool" --version | head -n 1)"
+    done
+    printf '  tool %-14s %s\n' qmlimportscanner "$(qtpaths6 --query QT_INSTALL_LIBEXECS)/qmlimportscanner"
+    printf '  Qt %s, plugins %s, QML %s\n' "$(qtpaths6 --query QT_VERSION)" \
+        "$(qtpaths6 --query QT_INSTALL_PLUGINS)" "$(qtpaths6 --query QT_INSTALL_QML)"
+}
+
 # shellcheck disable=SC2120
 select_cmake() {
     local mode="${1:-default}"

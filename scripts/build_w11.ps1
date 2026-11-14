@@ -45,8 +45,7 @@ function Publish-Dist {
 }
 
 try {
-    Import-VcEnvironment -TargetArch $Arch
-    Add-QtToPath -TargetArch $Arch
+    Initialize-Nmr5Toolchain -TargetArch $Arch
 
     Invoke-StageCleanup
     New-Item -ItemType Directory -Force -Path $StageBuildDir, $StageDistDir | Out-Null

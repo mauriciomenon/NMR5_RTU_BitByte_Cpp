@@ -63,5 +63,22 @@ cada recompilacao com o mesmo compilador.
 
 ## Linux
 
-Nao ha `.run` neste repositorio: no Linux o binario `nmr5-rtu-<versao>-debian-<arch>`
-ja e um arquivo unico, com QML e tabelas CSV compilados dentro dele.
+O produto normal do Debian e `nmr5-rtu-<versao>-debian-<arch>.run`: um script
+bash com um `tar.gz` colado no final.
+
+| Arquivo | Funcao |
+| --- | --- |
+| `run_header.sh` | Cabecalho do `.run` (modelo com `@ID@` e `@EXE_REL@`). Extrai uma vez para `${XDG_CACHE_HOME:-~/.cache}/nmr5_rtu/<id>-<sha12>` e executa o app. |
+| `make_run.sh` | Preenche o cabecalho e cola o `tar.gz` da pasta do app. O `sha12` vem do SHA-256 do `tar.gz`. |
+| `bundle_launcher.sh` | Vira o `nmr5_rtu` da raiz da pasta do app: ajusta `LD_LIBRARY_PATH` para `lib/` e executa `bin/nmr5_rtu`. |
+| `bundle_qt.conf` | Vira `bin/qt.conf`: aponta plugins e modulos QML para a propria pasta. |
+
+A pasta do app e montada e conferida por `scripts/bundle_debian.sh` e
+`scripts/build_debian.sh` chama o `make_run.sh`. Uso manual:
+
+```bash
+./tools/sfx/make_run.sh nmr5-rtu-cpp-<versao> nmr5_rtu/nmr5_rtu <pasta_pai> nmr5_rtu app.run
+```
+
+Para liberar espaco, apague `~/.cache/nmr5_rtu`; ela e recriada na proxima
+execucao.
