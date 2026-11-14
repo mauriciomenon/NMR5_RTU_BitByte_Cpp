@@ -2,7 +2,7 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `scripts/VERSION` (fonte unica).
 
-## Nao lancado
+## 0.2.4 - 2026-11-14
 
 ### Corrigido
 - Raw fora da faixa int16: o campo Hexa mostrava um valor mascarado com cara de leitura valida; agora mostra `--`
