@@ -14,6 +14,15 @@
 Unicode true
 Name "${APP_NAME} ${APP_VERSION}"
 OutFile "${OUT_FILE}"
+; Version resource of the installer exe (Properties > Details).
+VIProductVersion "${APP_VERSION}.0"
+VIFileVersion "${APP_VERSION}.0"
+VIAddVersionKey "ProductName" "${APP_NAME}"
+VIAddVersionKey "ProductVersion" "${APP_VERSION}"
+VIAddVersionKey "FileVersion" "${APP_VERSION}"
+VIAddVersionKey "FileDescription" "NMR5 RTU (C++ Qt6) installer"
+VIAddVersionKey "CompanyName" "Mauricio Menon"
+VIAddVersionKey "LegalCopyright" "Mauricio Menon"
 Icon "${__FILEDIR__}\..\sfx\nmr5_rtu.ico"
 UninstallIcon "${__FILEDIR__}\..\sfx\nmr5_rtu.ico"
 ; No directory page: the uninstaller removes fixed subfolders of this one folder only.

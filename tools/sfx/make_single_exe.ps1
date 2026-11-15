@@ -5,7 +5,9 @@ param(
     [Parameter(Mandatory = $true)] [string]$CacheId,
     [Parameter(Mandatory = $true)] [string]$ExeRel,
     [Parameter(Mandatory = $true)] [string]$Launcher,
-    [Parameter(Mandatory = $true)] [string]$Out
+    [Parameter(Mandatory = $true)] [string]$Out,
+    # The app exe whose version resource the single-file exe shows (Properties > Details).
+    [Parameter(Mandatory = $true)] [string]$VersionFrom
 )
 $ErrorActionPreference = "Stop"
 
@@ -33,15 +35,24 @@ if (-not $found) { throw "$ExeRel is not inside $Zip" }
 $hash = (Get-FileHash -Algorithm SHA256 $Zip).Hash.Substring(0, 12).ToLower()
 $cfg = [Text.Encoding]::UTF8.GetBytes("$CacheId-$hash|$ExeRel")
 $zipLen = (Get-Item $Zip).Length
-$stream = [IO.File]::Create($Out)
+# The version resource goes into a copy of the launcher before the payload is appended
+# (rewriting resources would drop data appended after the PE image).
+$launcherCopy = "$Out.launcher.tmp"
+Copy-Item -Force -LiteralPath $Launcher -Destination $launcherCopy
 try {
-    foreach ($src in $Launcher, $Zip) {
-        $reader = [IO.File]::OpenRead($src)
-        try { $reader.CopyTo($stream) } finally { $reader.Dispose() }
-    }
-    $stream.Write($cfg, 0, $cfg.Length)
-    $stream.Write([BitConverter]::GetBytes([uint32]$cfg.Length), 0, 4)
-    $stream.Write([BitConverter]::GetBytes([uint64]$zipLen), 0, 8)
-    $stream.Write([Text.Encoding]::ASCII.GetBytes("NMR5SFX1"), 0, 8)
-} finally { $stream.Dispose() }
+    & (Join-Path $PSScriptRoot "copy_version_resource.ps1") -From $VersionFrom -To $launcherCopy
+    $stream = [IO.File]::Create($Out)
+    try {
+        foreach ($src in $launcherCopy, $Zip) {
+            $reader = [IO.File]::OpenRead($src)
+            try { $reader.CopyTo($stream) } finally { $reader.Dispose() }
+        }
+        $stream.Write($cfg, 0, $cfg.Length)
+        $stream.Write([BitConverter]::GetBytes([uint32]$cfg.Length), 0, 4)
+        $stream.Write([BitConverter]::GetBytes([uint64]$zipLen), 0, 8)
+        $stream.Write([Text.Encoding]::ASCII.GetBytes("NMR5SFX1"), 0, 8)
+    } finally { $stream.Dispose() }
+} finally {
+    Remove-Item -Force -LiteralPath $launcherCopy -ErrorAction SilentlyContinue
+}
 Write-Output ("{0}: {1:N1} MB" -f $Out, ((Get-Item $Out).Length / 1MB))

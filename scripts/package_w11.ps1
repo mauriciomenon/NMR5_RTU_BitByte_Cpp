@@ -70,7 +70,8 @@ try {
 
     $StageSingleExe = Join-Path $StageDir "$BaseName.exe"
     & (Join-Path $RootDir "tools\sfx\make_single_exe.ps1") -Zip $StageZipPath -CacheId "nmr5-rtu-cpp-$Version" `
-        -ExeRel "bin\nmr5_rtu.exe" -Launcher (Join-Path $RootDir "tools\sfx\bin\nmr5_sfx_launcher-$Arch.exe") -Out $StageSingleExe
+        -ExeRel "bin\nmr5_rtu.exe" -Launcher (Join-Path $RootDir "tools\sfx\bin\nmr5_sfx_launcher-$Arch.exe") -Out $StageSingleExe `
+        -VersionFrom (Join-Path $StageInstallDir "bin\nmr5_rtu.exe")
 
     # Installer (Program Files, Start menu shortcut, uninstaller) from the same app folder.
     $MakeNsis = Get-Command makensis.exe -ErrorAction SilentlyContinue

@@ -2,7 +2,7 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `scripts/VERSION` (fonte unica).
 
-## Nao lancado
+## 0.2.5 - 2026-11-14
 
 ### Corrigido
 - Debian `-thin` e `nmr5_rtu` do Arch: o binario saia com um RUNPATH provisorio do CMake que fazia o Linux
@@ -14,10 +14,21 @@ Formato: secoes por versao, mais recente primeiro. Versao: `scripts/VERSION` (fo
   procurava primeiro na pasta do exe (ex.: Downloads); agora usa o `cmd.exe` de System32.
 - `build_w11_<arch>.ps1` devolvia 0 mesmo quando o build saia com codigo 2/3 (ferramenta faltando).
 - `.run` e `.tar.zst`: arquivos gravados como root (uid/gid 0), nao com o usuario que fez o build.
+- Windows, exe unico: antes de reutilizar a pasta extraida em `%LOCALAPPDATA%\NMR5_RTU_cache`, confere se cada
+  arquivo do pacote existe com o tamanho certo; se faltar algo, extrai de novo.
+
+### Adicionado
+- Informacao de versao (Propriedades > Detalhes) no `nmr5_rtu.exe`, no exe unico e no instalador.
+- Windows, exe unico: apaga as extracoes de versoes antigas que nao estao abertas.
+- `clean.ps1` / `clean.sh` (equivalente a `make clean`) e `README-BUILD.txt` com cada comando, pasta e produto.
 
 ### Alterado
 - Os atalhos `build_<os>_<arch>` recusam arvore com alteracoes nao commitadas e imprimem o commit usado.
 - `ctest` falha se nenhum teste estiver registrado (`--no-tests=error`).
+
+### Removido
+- Alvos `package_pure`, `package_with_qt` e `package_all` do CMake e `scripts/package_debian.sh`: geravam pacote
+  sem rodar os testes. Os pacotes saem so dos atalhos `build_<os>_<arch>`.
 
 ## 0.2.4 - 2026-11-14
 

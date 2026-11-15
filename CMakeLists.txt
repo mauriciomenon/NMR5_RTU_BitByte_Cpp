@@ -27,14 +27,6 @@ else()
     set(NMR5_DIST_ARCH "${NMR5_SYSTEM_PROCESSOR}")
 endif()
 
-if(APPLE)
-    set(NMR5_DIST_OS "macos")
-elseif(WIN32)
-    set(NMR5_DIST_OS "w11")
-else()
-    set(NMR5_DIST_OS "debian" CACHE STRING "Linux distribution folder used by package targets")
-endif()
-
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2)
 
 if(Qt6_VERSION VERSION_GREATER_EQUAL "6.8.0")
@@ -124,6 +116,9 @@ target_compile_definitions(nmr5_rtu PRIVATE NMR5_VERSION="${PROJECT_VERSION}")
 if(WIN32)
     # Same icon resource as the single-file launcher; Qt uses IDI_ICON1 as the window icon.
     target_sources(nmr5_rtu PRIVATE tools/sfx/app.rc)
+    # Version resource (Properties > Details); the single-file exe copies it from here.
+    configure_file(tools/windows/version.rc.in "${CMAKE_CURRENT_BINARY_DIR}/nmr5_rtu_version.rc" @ONLY)
+    target_sources(nmr5_rtu PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/nmr5_rtu_version.rc")
 endif()
 
 if(BUILD_TESTING)
@@ -172,11 +167,8 @@ set(CPACK_PACKAGE_NAME "nmr5-rtu")
 set(CPACK_PACKAGE_VENDOR "Mauricio Menon")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "NMR5 RTU C++20 Qt interface")
 set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
-set(NMR5_DIST_DIR "${CMAKE_CURRENT_SOURCE_DIR}/dist")
-set(NMR5_PLATFORM_DIST_DIR "${NMR5_DIST_DIR}/${NMR5_DIST_OS}/${NMR5_DIST_ARCH}")
-set(NMR5_PACKAGE_PURE_DIR "${NMR5_PLATFORM_DIST_DIR}/pure")
-set(NMR5_PACKAGE_PURE_STAGE_DIR "${NMR5_PLATFORM_DIST_DIR}/pure.stage")
-set(CPACK_PACKAGE_DIRECTORY "${NMR5_PACKAGE_PURE_DIR}")
+# Products come only from the build shortcuts (build, tests, then packages); the .deb is made there with
+# cpack -G DEB. The built-in "package" target writes into the build tree, never into dist/.
 set(CPACK_GENERATOR "TGZ;ZIP")
 set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Mauricio Menon")
 set(CPACK_DEBIAN_PACKAGE_SECTION "utils")
@@ -186,54 +178,3 @@ set(CPACK_DEBIAN_FILE_NAME "nmr5-rtu-${PROJECT_VERSION}-debian-${NMR5_DIST_ARCH}
 set(CPACK_DEBIAN_PACKAGE_DEPENDS "qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-templates, qml6-module-qtqml-workerscript, qml6-module-qtquick-window")
 
 include(CPack)
-
-add_custom_target(package_pure
-    COMMAND ${CMAKE_COMMAND} -E rm -rf "${NMR5_PACKAGE_PURE_STAGE_DIR}"
-    COMMAND ${CMAKE_COMMAND} -E make_directory "${NMR5_PACKAGE_PURE_STAGE_DIR}"
-    COMMAND ${CMAKE_CPACK_COMMAND} --config "${CMAKE_BINARY_DIR}/CPackConfig.cmake" -B "${NMR5_PACKAGE_PURE_STAGE_DIR}"
-    COMMAND ${CMAKE_COMMAND} -E rm -rf "${NMR5_PACKAGE_PURE_STAGE_DIR}/_CPack_Packages"
-    COMMAND ${CMAKE_COMMAND} -E rm -rf "${NMR5_PACKAGE_PURE_DIR}"
-    COMMAND ${CMAKE_COMMAND} -E rename "${NMR5_PACKAGE_PURE_STAGE_DIR}" "${NMR5_PACKAGE_PURE_DIR}"
-    DEPENDS nmr5_rtu
-    COMMENT "Generating pure package without bundled Qt runtime"
-)
-
-if(APPLE)
-    add_custom_target(package_with_qt
-        COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/scripts/package_macos.sh"
-            "$<TARGET_FILE:nmr5_rtu>"
-            "${NMR5_PLATFORM_DIST_DIR}"
-            "${PROJECT_VERSION}"
-        COMMAND ${CMAKE_COMMAND} -E rm -f
-            "${NMR5_PLATFORM_DIST_DIR}/.DS_Store"
-        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-        DEPENDS nmr5_rtu
-        COMMENT "Generating macOS package with bundled Qt runtime"
-    )
-elseif(WIN32)
-    add_custom_target(package_with_qt
-        COMMAND powershell -ExecutionPolicy Bypass -File
-            "${CMAKE_CURRENT_SOURCE_DIR}/scripts/package_w11.ps1"
-            -BuildDir "${CMAKE_BINARY_DIR}"
-            -InstallDir "${NMR5_PLATFORM_DIST_DIR}/nmr5_rtu"
-            -Version "${PROJECT_VERSION}"
-            -Arch "${NMR5_DIST_ARCH}"
-        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-        DEPENDS nmr5_rtu
-        COMMENT "Generating Windows package with bundled Qt runtime"
-    )
-elseif(UNIX)
-    add_custom_target(package_with_qt
-        COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/scripts/package_debian.sh"
-            "$<TARGET_FILE:nmr5_rtu>"
-            "${NMR5_PLATFORM_DIST_DIR}"
-            "${PROJECT_VERSION}"
-        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-        DEPENDS nmr5_rtu
-        COMMENT "Generating Linux package with bundled Qt runtime"
-    )
-endif()
-
-add_custom_target(package_all
-    DEPENDS package_pure package_with_qt
-)
