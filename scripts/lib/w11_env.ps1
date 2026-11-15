@@ -121,7 +121,8 @@ function Resolve-PinnedTool {
         # The folder name alone proves nothing: a cache that does not report the pinned version is replaced.
         $cached = Get-ToolVersion $exe $VersionFlag
         if ($cached -eq $Version) { return @{ Exe = $exe; Source = ".tools cache" } }
-        Write-Warning "$toolDir reports version '$cached', not the pinned $Version; downloading it again."
+        # Write-Host: this function returns a value, and Write-Warning prints a localized prefix.
+        Write-Host "WARNING: $toolDir reports version '$cached', not the pinned $Version; downloading it again."
         Remove-Item -Recurse -Force $toolDir
     }
 
@@ -229,7 +230,7 @@ function Add-QtToPath {
     )
     foreach ($override in $overrides) {
         $value = [Environment]::GetEnvironmentVariable($override.Var)
-        if ($value) { Write-Warning "$($override.Var)=$value replaces the pinned $($override.Pinned) from tools\versions.env." }
+        if ($value) { Write-Output "WARNING: $($override.Var)=$value replaces the pinned $($override.Pinned) from tools\versions.env." }
     }
 }
 
