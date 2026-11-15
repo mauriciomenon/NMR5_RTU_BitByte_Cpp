@@ -8,7 +8,7 @@ Iniciar, instalador) e todo binario, pacote e arquivo de release comeca com
 `nmr5-rtu-bitbyte-cpp`. Ate a 0.2.5 os nomes eram `NMR5 RTU`, `nmr5_rtu` e
 `nmr5-rtu`; o instalador do Windows e o `.deb` substituem a instalacao antiga.
 
-Versao atual: `1.1.0`
+Versao atual: `1.2.0`
 
 Este repositorio foi separado, com historico, da pasta `cpp/` do repositorio
 `Hitachi_NMR5_bibyte_java2qt6_port` (hoje `NMR5_RTU_BitByte_Python`) em
@@ -70,7 +70,7 @@ build. Ultima validacao: 2026-11-13.
 
 | Ferramenta | Versao | Usado para | Onde esta fixado | Como atualizar |
 | --- | --- | --- | --- | --- |
-| Versao do app | 1.1.0 | CMake `PROJECT_VERSION`, tela Sobre, nomes dos pacotes | `scripts/VERSION` | Editar o arquivo e a linha "Versao atual" deste README. O teste `nmr5_version_check` falha se divergirem. |
+| Versao do app | 1.2.0 | CMake `PROJECT_VERSION`, tela Sobre, nomes dos pacotes | `scripts/VERSION` | Editar o arquivo e a linha "Versao atual" deste README. O teste `nmr5_version_check` falha se divergirem. |
 | Windows | 11 Pro 10.0.26300 amd64 | Build e pacote Windows | sistema | Windows Update. |
 | Visual Studio | 2026, versao principal 18 (validado com 18.12.0 Community), carga C++ | Compilador e linker MSVC | `tools/versions.env` chave `W11_VS_MAJOR`, conferido com `vswhere` | Visual Studio Installer. O atalho imprime a linha `winget` se faltar. |
 | MSVC | toolset minimo 14.51, o dos runners do GitHub (validado no PC com 14.52.37025, `cl` 19.52.37029) | Compilar app, testes e launcher | `tools/versions.env` chave `W11_MSVC_TOOLSET_MIN` | Visual Studio Installer. |
@@ -379,6 +379,19 @@ O menu `Tabelas > Canais e protocolos` abre, em janela propria, a tabela "Canais
 (canal, canal alternativo, endereco no canal, protocolo, tipo do canal, baud, IP e porta de cada UTR). Ela nao
 aparece na janela principal.
 
+Copia e pesquisa, iguais nas tres tabelas:
+
+- Clique direito em uma celula (ou tecla Menu, ou o menu `Editar` da janela): `Copiar valor`, `Copiar linha`
+  (valores separados por TAB, cola em colunas no Excel), `Copiar linha com cabecalho` e `Selecionar tudo`.
+  Ctrl+C copia o valor da celula; com mais de uma linha selecionada, copia as linhas.
+- Ctrl+clique soma ou tira uma linha da selecao; Shift+clique ou Shift+seta seleciona um intervalo; Ctrl+A
+  seleciona tudo. Na janela principal o menu `Editar` vale para a tabela em que foi feita a ultima selecao.
+- `Pesquisar nas tabelas` (janela principal, Enter ou `Ir`) filtra as tabelas de UTRs e de cabos; `Pesquisar`
+  (janela de canais) filtra enquanto se digita. As duas procuram o texto em todas as colunas, sem diferenciar
+  maiusculas de minusculas. Um grupo de cabos tambem aparece quando o texto esta em um dos seus condutores.
+- O texto copiado e montado em `TableData::rowsText` e o filtro em `TableData::filteredRows` (testes
+  `copiedRowsText` e `searchCoversEveryColumn`).
+
 ## Temas
 
 O tema padrao e `Gruvbox`, com acento laranja e cores aprovadas do layout atual.
@@ -405,6 +418,7 @@ para trocar tema.
 - `src/TableProvider.*`: filtro e exposicao das tabelas para QML.
 - `qml/Main.qml`: interface QML com paineis de calculadora e tabelas; janela "Canais e protocolos das UTRs" aberta pelo menu `Tabelas`.
 - `tools/gen_rtu_channel_table.py`: gera `data/rtu_channel_rows.csv` a partir de `docs/nmr5_db4_2026-07-14/` e `data/rtu_rows.csv`.
+- `qml/DataPanel.qml`, `qml/CopyMenu.qml`: tabela (ordenacao, selecao, grupos) e menu de copia usado no clique direito e no menu `Editar`.
 - `qml/Theme.qml`: tokens de cor e selecao interna dos temas da interface.
 - `data/*.csv`: tabelas de UTRs, canais/protocolos e cabos, embutidas no executavel; um CSV externo valido na pasta de dados do app tem prioridade (ver `src/TableProvider.cpp`).
 - `CMakeLists.txt`: projeto Qt 6 com QML module, testes e CPack.

@@ -2,6 +2,30 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `scripts/VERSION` (fonte unica).
 
+## 1.2.0 - 2026-11-15
+
+### Adicionado
+- Copia nas tres tabelas (Localizacao das UTRs, cabos e Canais e protocolos), pelo menu do clique direito e
+  pelo menu `Editar` de cada janela:
+  - `Copiar valor`: o valor da celula selecionada (tambem com Ctrl+C e com duplo clique).
+  - `Copiar linha`: a linha inteira, com os valores separados por TAB; colada no Excel, cada valor cai em uma
+    coluna.
+  - `Copiar linha com cabecalho`: a mesma copia, com os titulos das colunas na primeira linha.
+  - `Selecionar tudo` (Ctrl+A): todas as linhas mostradas, por exemplo o resultado de uma pesquisa.
+- Selecao de varias linhas: Ctrl+clique soma ou tira uma linha, Shift+clique (ou Shift+seta) seleciona um
+  intervalo. Com mais de uma linha selecionada, `Copiar linha` e Ctrl+C copiam todas, uma por linha de texto,
+  na ordem da tabela. As linhas selecionadas ficam destacadas.
+- As linhas dos condutores de um grupo aberto da tabela de cabos sao copiadas como qualquer outra linha.
+- Janela "Canais e protocolos das UTRs": campo `Pesquisar`, que filtra enquanto se digita, em todas as colunas
+  (UTR, canal, protocolo, tipo, baud, IP, porta), sem diferenciar maiusculas de minusculas.
+- Tecla Menu do teclado abre o menu de copia da tabela.
+
+### Alterado
+- O clique direito em uma celula abre o menu de copia; antes ele copiava o valor na hora.
+- Pesquisa da janela principal: tambem acha um grupo da tabela de cabos (Laranja, Violeta) pelo valor de um
+  dos seus 9 condutores, por exemplo o fio `55`. O campo passa a se chamar `Pesquisar nas tabelas`.
+- Um valor que tenha TAB ou quebra de linha e copiado, na linha, com espaco no lugar.
+
 ## 1.1.0 - 2026-11-15
 
 ### Adicionado
