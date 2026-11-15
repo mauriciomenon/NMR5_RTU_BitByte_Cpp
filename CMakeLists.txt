@@ -94,6 +94,7 @@ qt_add_qml_module(nmr5_rtu
     VERSION 1.0
     QML_FILES
         qml/CalcField.qml
+        qml/CopyMenu.qml
         qml/DataPanel.qml
         qml/FieldLabel.qml
         qml/Main.qml

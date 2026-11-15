@@ -57,7 +57,6 @@ TableProvider::TableProvider(QObject* parent)
     , cableRows_(TableData::cableRows())
     , channelRows_(TableData::channelRows())
 {
-    rebuildSearchIndexes();
     refreshFilteredRows();
     QTimer::singleShot(0, this, &TableProvider::loadExternalRows);
 }
@@ -118,8 +117,8 @@ void TableProvider::copyText(const QString& value) const
 
 void TableProvider::refreshFilteredRows()
 {
-    filteredRtuRows_ = filterRows(rtuRows_, rtuSearchIndex_, searchText_);
-    filteredCableRows_ = filterRows(cableRows_, cableSearchIndex_, searchText_);
+    filteredRtuRows_ = TableData::filteredRows(rtuRows_, searchText_);
+    filteredCableRows_ = TableData::filteredRows(cableRows_, searchText_);
 }
 
 void TableProvider::loadExternalRows()
@@ -136,46 +135,21 @@ void TableProvider::loadExternalRows()
         QStringLiteral("rtu_channel_rows.csv"),
         TableData::channelRowsFromCsv,
         TableData::channelRows);
-    rebuildSearchIndexes();
     refreshFilteredRows();
     emit rowsChanged();
-}
-
-void TableProvider::rebuildSearchIndexes()
-{
-    rtuSearchIndex_ = searchIndex(rtuRows_);
-    cableSearchIndex_ = searchIndex(cableRows_);
-}
-
-QStringList TableProvider::searchIndex(const QVariantList& rows)
-{
-    QStringList index;
-    index.reserve(rows.size());
-    for (const auto& rowValue : rows) {
-        index.append(rowValue.toMap().value(QStringLiteral("text")).toString());
-    }
-    return index;
-}
-
-QVariantList TableProvider::filterRows(
-    const QVariantList& rows,
-    const QStringList& index,
-    const QString& searchText)
-{
-    if (searchText.isEmpty()) {
-        return rows;
-    }
-
-    QVariantList filtered;
-    for (qsizetype rowIndex = 0; rowIndex < rows.size() && rowIndex < index.size(); ++rowIndex) {
-        if (index.at(rowIndex).contains(searchText)) {
-            filtered.append(rows.at(rowIndex));
-        }
-    }
-    return filtered;
 }
 
 QVariantList TableProvider::expandedRows(const QVariantList& rows, const QVariantMap& openGroups) const
 {
     return TableData::expandedRows(rows, openGroups);
+}
+
+QVariantList TableProvider::filteredRows(const QVariantList& rows, const QString& search) const
+{
+    return TableData::filteredRows(rows, search);
+}
+
+QString TableProvider::rowsText(const QVariantList& rows, const QStringList& keys, const QStringList& headers) const
+{
+    return TableData::rowsText(rows, keys, headers);
 }

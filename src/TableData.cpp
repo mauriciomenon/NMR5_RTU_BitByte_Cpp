@@ -1,10 +1,12 @@
 #include "TableData.h"
 
 #include <QFile>
+#include <QRegularExpression>
 #include <QString>
 #include <QTextStream>
 #include <QVariantMap>
 
+#include <algorithm>
 #include <functional>
 
 namespace {
@@ -465,4 +467,44 @@ QVariantList TableData::expandedRows(const QVariantList& rows, const QVariantMap
         }
     }
     return shown;
+}
+
+QVariantList TableData::filteredRows(const QVariantList& rows, const QString& search)
+{
+    const QString needle = search.trimmed().toLower();
+    if (needle.isEmpty()) {
+        return rows;
+    }
+    const auto hasText = [&needle](const QVariant& value) {
+        return value.toMap().value(QStringLiteral("text")).toString().contains(needle);
+    };
+    QVariantList filtered;
+    for (const QVariant& value : rows) {
+        const QVariantList children = value.toMap().value(QStringLiteral("children")).toList();
+        if (hasText(value) || std::any_of(children.cbegin(), children.cend(), hasText)) {
+            filtered.append(value);
+        }
+    }
+    return filtered;
+}
+
+QString TableData::rowsText(const QVariantList& rows, const QStringList& keys, const QStringList& headers)
+{
+    static const QRegularExpression breaks(QStringLiteral("\r\n|[\t\r\n]"));
+    const auto line = [](QStringList cells) {
+        return cells.replaceInStrings(breaks, QStringLiteral(" ")).join(QLatin1Char('\t'));
+    };
+    QStringList lines;
+    if (!headers.isEmpty()) {
+        lines.append(line(headers));
+    }
+    for (const QVariant& value : rows) {
+        const QVariantMap row = value.toMap();
+        QStringList cells;
+        for (const QString& key : keys) {
+            cells.append(row.value(key).toString());
+        }
+        lines.append(line(cells));
+    }
+    return lines.join(QLatin1Char('\n'));
 }

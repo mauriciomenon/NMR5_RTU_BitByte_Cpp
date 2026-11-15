@@ -18,7 +18,13 @@ ColumnLayout {
     property int selectedRow: -1
     property int selectedColumn: -1
     property string selectedText: ""
+    // Selected rows as a set { rowIndex: true }; selectedRow/selectedColumn is the cell of "Copiar valor".
+    property var selectedRows: ({})
+    readonly property int selectedCount: Object.keys(selectedRows).length
+    property int anchorRow: -1
     property var expandedGroups: ({})
+    // Emitted when the user selects in this panel, so the window knows which table "Editar" acts on.
+    signal activated()
     readonly property var displayed: displayRows()
     spacing: 8
 
@@ -118,26 +124,68 @@ ColumnLayout {
         next[row.text] = !next[row.text]
         // A new model sends the list back to the top; keep the group row where the user clicked it.
         var position = listView.contentY
+        // The rows below the group move: keep only the group row selected.
+        var only = {}
+        only[selectedRow] = true
+        selectedRows = only
+        anchorRow = selectedRow
         expandedGroups = next
         listView.contentY = position
     }
 
-    function selectRow(rowIndex) {
+    // mode: "one" selects only this row, "toggle" adds or removes it (Ctrl), "range" selects from the
+    // last clicked row to this one (Shift), "keep" moves the cell and leaves the selected rows alone.
+    function selectCell(rowIndex, columnIndex, mode) {
         var row = displayed[rowIndex]
         if (!row) {
             return
         }
+        var next = {}
+        if (mode === "range" && anchorRow >= 0) {
+            for (var i = Math.min(anchorRow, rowIndex); i <= Math.max(anchorRow, rowIndex); i += 1) {
+                next[i] = true
+            }
+        } else if (mode === "toggle") {
+            next = Object.assign({}, selectedRows)
+            if (next[rowIndex]) {
+                delete next[rowIndex]
+            } else {
+                next[rowIndex] = true
+            }
+            anchorRow = rowIndex
+        } else if (mode === "keep") {
+            next = selectedRows
+        } else {
+            next[rowIndex] = true
+            anchorRow = rowIndex
+        }
+        selectedRows = next
         selectedRow = rowIndex
-        selectedColumn = Math.max(0, selectedColumn)
+        selectedColumn = Math.max(0, columnIndex)
         var value = row[keys[selectedColumn]]
         selectedText = value === undefined ? "" : String(value)
         listView.positionViewAtIndex(rowIndex, ListView.Contain)
+        activated()
+    }
+
+    function selectAll() {
+        var next = {}
+        for (var i = 0; i < displayed.length; i += 1) {
+            next[i] = true
+        }
+        selectedRows = next
+        if (selectedRow < 0) {
+            selectCell(0, 0, "keep")
+        }
+        activated()
     }
 
     function clearSelection() {
         selectedRow = -1
         selectedColumn = -1
         selectedText = ""
+        selectedRows = ({})
+        anchorRow = -1
     }
 
     onRowsChanged: clearSelection()
@@ -152,10 +200,33 @@ ColumnLayout {
         clearSelection()
     }
 
-    function copySelection() {
+    function copyValue() {
         if (selectedText.length > 0) {
             tables.copyText(selectedText)
         }
+    }
+
+    // Selected rows in the order shown, cells separated by TAB; withHeader puts the column titles first.
+    function copyRows(withHeader) {
+        var picked = Object.keys(selectedRows).map(Number).sort(function(a, b) { return a - b })
+            .map(function(rowIndex) { return displayed[rowIndex] })
+        if (picked.length > 0) {
+            tables.copyText(tables.rowsText(picked, keys, withHeader ? headers : []))
+        }
+    }
+
+    // Ctrl+C: the value of the cell; with more than one row selected, the rows.
+    function copySelection() {
+        if (selectedCount > 1) {
+            copyRows(false)
+        } else {
+            copyValue()
+        }
+    }
+
+    CopyMenu {
+        id: contextMenu
+        target: panel
     }
 
     Button {
@@ -233,7 +304,16 @@ ColumnLayout {
                 Keys.onPressed: function(event) {
                     var down = event.key === Qt.Key_Down
                     if (down || event.key === Qt.Key_Up) {
-                        panel.selectRow(Math.max(0, Math.min(panel.displayed.length - 1, panel.selectedRow + (down ? 1 : -1))))
+                        panel.selectCell(
+                            Math.max(0, Math.min(panel.displayed.length - 1, panel.selectedRow + (down ? 1 : -1))),
+                            panel.selectedColumn,
+                            (event.modifiers & Qt.ShiftModifier) ? "range" : "one")
+                        event.accepted = true
+                    } else if (event.key === Qt.Key_Menu) {
+                        contextMenu.popup(listView)
+                        event.accepted = true
+                    } else if (event.matches(StandardKey.SelectAll)) {
+                        panel.selectAll()
                         event.accepted = true
                     } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
                         var row = panel.displayed[panel.selectedRow]
@@ -297,8 +377,18 @@ ColumnLayout {
                                 : ""
                             width: panel.columnPixelWidth(columnIndex)
                             height: 28
-                            color: panel.selectedRow === rowDelegate.index && panel.selectedColumn === columnIndex
-                                ? Theme.colors.activeBg
+                            Accessible.role: Accessible.Cell
+                            Accessible.name: cellText
+                            // Same as a plain left click, so assistive tools can select a cell and open a group.
+                            Accessible.onPressAction: {
+                                panel.selectCell(rowDelegate.index, columnIndex, "one")
+                                panel.toggleGroup(rowDelegate.modelData)
+                            }
+                            // Selected rows take the active colors; the cell of "Copiar valor" also gets a frame.
+                            readonly property bool rowSelected: !!panel.selectedRows[rowDelegate.index]
+                            border.color: panel.selectedRow === rowDelegate.index && panel.selectedColumn === columnIndex
+                                ? Theme.colors.accent : "transparent"
+                            color: rowSelected ? Theme.colors.activeBg
                                 : rowHover.hovered ? Theme.colors.tableHeaderBg
                                 : rowDelegate.modelData.child ? Theme.colors.readOnlyBg
                                 : (rowDelegate.index % 2 === 0) ? Theme.colors.rowEven : Theme.colors.rowOdd
@@ -311,9 +401,7 @@ ColumnLayout {
                                 // The open/closed mark of a group row sits on the cell of groupMarkKey (the pair range).
                                 text: (rowDelegate.isGroup && parent.columnKey === panel.groupMarkKey
                                     ? (rowDelegate.isOpen ? "\u25be " : "\u25b8 ") : "") + parent.cellText
-                                color: panel.selectedRow === rowDelegate.index && panel.selectedColumn === parent.columnIndex
-                                    ? Theme.colors.activeText
-                                    : Theme.colors.text
+                                color: parent.rowSelected ? Theme.colors.activeText : Theme.colors.text
                                 font.pixelSize: 12
                                 minimumPixelSize: 9
                                 fontSizeMode: Text.HorizontalFit
@@ -325,17 +413,22 @@ ColumnLayout {
                                 anchors.fill: parent
                                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                                 onClicked: function(mouse) {
-                                    panel.selectedRow = rowDelegate.index
-                                    panel.selectedColumn = parent.columnIndex
-                                    panel.selectedText = parent.cellText
                                     listView.forceActiveFocus()
-                                    if (mouse.button === Qt.LeftButton) {
-                                        panel.toggleGroup(rowDelegate.modelData)
+                                    if (mouse.button === Qt.RightButton) {
+                                        // A right click on a selected row keeps the rows, so the menu copies them all.
+                                        panel.selectCell(rowDelegate.index, parent.columnIndex,
+                                            panel.selectedRows[rowDelegate.index] ? "keep" : "one")
+                                        contextMenu.popup()
+                                    } else if (mouse.modifiers & Qt.ShiftModifier) {
+                                        panel.selectCell(rowDelegate.index, parent.columnIndex, "range")
+                                    } else if (mouse.modifiers & Qt.ControlModifier) {
+                                        panel.selectCell(rowDelegate.index, parent.columnIndex, "toggle")
                                     } else {
-                                        panel.copySelection()
+                                        panel.selectCell(rowDelegate.index, parent.columnIndex, "one")
+                                        panel.toggleGroup(rowDelegate.modelData)
                                     }
                                 }
-                                onDoubleClicked: panel.copySelection()
+                                onDoubleClicked: panel.copyValue()
                             }
                         }
                     }

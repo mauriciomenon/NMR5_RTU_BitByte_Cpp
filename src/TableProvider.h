@@ -26,6 +26,8 @@ public:
     Q_INVOKABLE void clearSearch();
     Q_INVOKABLE void copyText(const QString& value) const;
     Q_INVOKABLE QVariantList expandedRows(const QVariantList& rows, const QVariantMap& openGroups) const;
+    Q_INVOKABLE QVariantList filteredRows(const QVariantList& rows, const QString& search) const;
+    Q_INVOKABLE QString rowsText(const QVariantList& rows, const QStringList& keys, const QStringList& headers) const;
 
 signals:
     void rowsChanged();
@@ -37,16 +39,8 @@ private:
     QVariantList channelRows_;
     QVariantList filteredRtuRows_;
     QVariantList filteredCableRows_;
-    QStringList rtuSearchIndex_;
-    QStringList cableSearchIndex_;
     QString searchText_;
 
     void loadExternalRows();
-    void rebuildSearchIndexes();
     void refreshFilteredRows();
-    [[nodiscard]] static QStringList searchIndex(const QVariantList& rows);
-    [[nodiscard]] static QVariantList filterRows(
-        const QVariantList& rows,
-        const QStringList& index,
-        const QString& searchText);
 };

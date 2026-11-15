@@ -61,6 +61,8 @@ private slots:
     void channelTable();
     void compiledTablesMatchCsv();
     void cableGroupsExpand();
+    void searchCoversEveryColumn();
+    void copiedRowsText();
 };
 
 void CalculatorTests::analogMeasuredInput()
@@ -1057,6 +1059,79 @@ void CalculatorTests::cableGroupsExpand()
     QCOMPARE(lastOpen.at(49).toMap().value(QStringLiteral("par")).toString(), QStringLiteral("40"));
     // Both groups open: 42 + 2 x 9.
     QCOMPARE(provider.expandedRows(closed, {{groupText, true}, {lastText, true}}).size(), 60);
+}
+
+void CalculatorTests::searchCoversEveryColumn()
+{
+    // Channel table: protocol type, IP and port columns; case and outer spaces do not matter.
+    const QVariantList channels = TableData::channelRows();
+    const QVariantList tcp = TableData::filteredRows(channels, QStringLiteral("  TcP "));
+    QCOMPARE(tcp.size(), 2);
+    QCOMPARE(tcp.at(0).toMap().value(QStringLiteral("utr")).toString(), QStringLiteral("UTR506"));
+    QCOMPARE(tcp.at(1).toMap().value(QStringLiteral("utr")).toString(), QStringLiteral("UTR506-1"));
+    QCOMPARE(TableData::filteredRows(channels, QStringLiteral("172.31.93.56")).size(), 1);
+    QCOMPARE(TableData::filteredRows(channels, QStringLiteral("2404")).size(), 2);
+    QCOMPARE(TableData::filteredRows(channels, QString()), channels);
+    QCOMPARE(TableData::filteredRows(channels, QStringLiteral("   ")), channels);
+    QVERIFY(TableData::filteredRows(channels, QStringLiteral("nao existe")).isEmpty());
+    QCOMPARE(TableProvider().filteredRows(channels, QStringLiteral("tcp")), tcp);
+
+    // UTR table: last column.
+    QCOMPARE(TableData::filteredRows(TableData::rtuRows(), QStringLiteral("utr506-1")).size(), 1);
+
+    // Cable table: wire 55 exists only as a conductor of the group 51-59, so the group row stays,
+    // with its conductors, and opens as before.
+    TableProvider provider;
+    provider.setSearchText(QStringLiteral("55"));
+    const QVariantList found = provider.filteredCableRows();
+    QCOMPARE(found.size(), 1);
+    QCOMPARE(found.at(0).toMap().value(QStringLiteral("fio")).toString(), QStringLiteral("51-59"));
+    QCOMPARE(found.at(0).toMap().value(QStringLiteral("children")).toList().size(), 9);
+    // "ciano": the 4 single rows and the 6 groups (each has a Ciano conductor).
+    QCOMPARE(TableData::filteredRows(TableData::cableRows(), QStringLiteral("CIANO")).size(), 10);
+}
+
+void CalculatorTests::copiedRowsText()
+{
+    const QStringList keys{QStringLiteral("utr"), QStringLiteral("som"), QStringLiteral("logic")};
+    const QStringList headers{QStringLiteral("UTR"), QStringLiteral("SOM"), QStringLiteral("Logic")};
+    const QVariantList rows = TableData::rtuRows().mid(0, 2);
+
+    // One row: cells in the order of the keys, TAB between them, no line break at the end.
+    QCOMPARE(TableData::rowsText(rows.mid(0, 1), keys), QStringLiteral("UTR501\tA01R01\t1"));
+    // Several rows: one line each.
+    QCOMPARE(TableData::rowsText(rows, keys), QStringLiteral("UTR501\tA01R01\t1\nUTR502\tA02R01\t2"));
+    // With header: the column titles are the first line.
+    QCOMPARE(
+        TableData::rowsText(rows, keys, headers),
+        QStringLiteral("UTR\tSOM\tLogic\nUTR501\tA01R01\t1\nUTR502\tA02R01\t2"));
+    QCOMPARE(TableProvider().rowsText(rows, keys, headers), TableData::rowsText(rows, keys, headers));
+
+    // TAB and line breaks inside a value (or a header) become one space, so the columns stay aligned.
+    const QVariantList dirty{QVariantMap{
+        {QStringLiteral("a"), QStringLiteral("x\ty")},
+        {QStringLiteral("b"), QStringLiteral("l1\r\nl2\nl3\rl4")},
+        {QStringLiteral("n"), 7},
+    }};
+    QCOMPARE(
+        TableData::rowsText(
+            dirty,
+            {QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("missing"), QStringLiteral("n")},
+            {QStringLiteral("A\tA"), QStringLiteral("B"), QStringLiteral("M"), QStringLiteral("N")}),
+        QStringLiteral("A A\tB\tM\tN\nx y\tl1 l2 l3 l4\t\t7"));
+
+    // A conductor row of an open cable group copies like any other row; empty cells stay as columns.
+    const QStringList cableKeys{
+        QStringLiteral("cor"), QStringLiteral("pb"), QStringLiteral("par"),
+        QStringLiteral("fio"), QStringLiteral("anilha"), QStringLiteral("corAnilha")};
+    const QVariantList children = TableData::cableRows().at(36).toMap().value(QStringLiteral("children")).toList();
+    QCOMPARE(TableData::rowsText(children.mid(8, 1), cableKeys), QStringLiteral("Ciano\t-\t-\t59\tI\tLaranja"));
+    QCOMPARE(
+        TableData::rowsText(TableData::channelRows().mid(0, 1), {QStringLiteral("utr"), QStringLiteral("ip"), QStringLiteral("porta")}),
+        QStringLiteral("UTR501\t\t"));
+
+    QCOMPARE(TableData::rowsText({}, keys), QString());
+    QCOMPARE(TableData::rowsText({}, keys, headers), QStringLiteral("UTR\tSOM\tLogic"));
 }
 
 QTEST_APPLESS_MAIN(CalculatorTests)

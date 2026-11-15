@@ -29,6 +29,8 @@ ApplicationWindow {
     property string analogValue: "5"
     property var analogResult: ({ ok: false, message: "" })
     property string searchDraft: ""
+    // Table of the main window that the menu "Editar" copies from: the last one the user selected in.
+    property var activePanel: null
     property var analogModeOptions: backend.analogModeOptions()
     readonly property var themeOrder: ["gruvbox", "dark", "light", "gray", "blue", "dracula"]
 
@@ -115,15 +117,35 @@ ApplicationWindow {
         color: Theme.colors.window
         palette: root.palette
 
+        menuBar: MenuBar {
+            CopyMenu {
+                target: channelPanel
+            }
+        }
+
+        TextField {
+            id: channelSearch
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: 12
+            height: 34
+            placeholderText: "Pesquisar"
+            Accessible.name: "Pesquisar"
+        }
+
         DataPanel {
+            id: channelPanel
             anchors.fill: parent
             anchors.margins: 12
+            anchors.topMargin: 54
             title: "Canais e protocolos das UTRs"
             note: "Fonte: base SCADA NMR5 de 2026-07-14 (RANGER_SORTU + RANGER_SOPCP). Tipo do canal como na base: PCI = canal serial, TCP = canal de rede. Baud so em canal serial; IP e porta so em canal TCP."
             headers: ["UTR", "Logic", "Canal", "Canal alternativo", "Endereco no canal", "Protocolo", "Tipo do canal", "Baud", "IP", "Porta"]
             keys: ["utr", "logic", "canal", "canal_alternativo", "endereco", "protocolo", "tipo_canal", "baud", "ip", "porta"]
             widths: [72, 44, 46, 96, 104, 112, 82, 52, 96, 48]
-            rows: tables.channelRows
+            // Filters as the user types, in every column; the main window search does not reach this table.
+            rows: tables.filteredRows(tables.channelRows, channelSearch.text)
         }
     }
 
@@ -176,6 +198,9 @@ ApplicationWindow {
                 text: "Sobre"
                 onTriggered: aboutDialog.open()
             }
+        }
+        CopyMenu {
+            target: root.activePanel
         }
         Menu {
             title: "Tabelas"
@@ -491,7 +516,8 @@ ApplicationWindow {
                 TextField {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 34
-                    placeholderText: "Buscar nas tabelas"
+                    placeholderText: "Pesquisar nas tabelas"
+                    Accessible.name: "Pesquisar"
                     text: searchDraft
                     onTextChanged: searchDraft = text
                     onAccepted: tables.searchText = searchDraft
@@ -550,6 +576,7 @@ ApplicationWindow {
                 Layout.fillHeight: true
                 spacing: 20
                 DataPanel {
+                    id: rtuPanel
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredWidth: 3
@@ -560,8 +587,10 @@ ApplicationWindow {
                     keys: ["utr", "som", "logic", "link", "localizacao", "unidade", "cota", "eixo"]
                     widths: [84, 74, 40, 38, 126, 58, 54, 42]
                     rows: tables.filteredRtuRows
+                    onActivated: root.activePanel = rtuPanel
                 }
                 DataPanel {
+                    id: cablePanel
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredWidth: 2
@@ -571,6 +600,7 @@ ApplicationWindow {
                     // Par is wide enough for the group mark plus a range ("> 37-40").
                     widths: [68, 56, 56, 38, 44, 60]
                     rows: tables.filteredCableRows
+                    onActivated: root.activePanel = cablePanel
                     groupMarkKey: "par"
                 }
             }
