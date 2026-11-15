@@ -117,7 +117,13 @@ function Resolve-PinnedTool {
     $toolsDir = Join-Path $script:Nmr5RootDir ".tools"
     $toolDir = Join-Path $toolsDir "$Name-$Version"
     $exe = Join-Path $toolDir $ExeRel
-    if (Test-Path $exe) { return @{ Exe = $exe; Source = ".tools cache" } }
+    if (Test-Path $exe) {
+        # The folder name alone proves nothing: a cache that does not report the pinned version is replaced.
+        $cached = Get-ToolVersion $exe $VersionFlag
+        if ($cached -eq $Version) { return @{ Exe = $exe; Source = ".tools cache" } }
+        Write-Warning "$toolDir reports version '$cached', not the pinned $Version; downloading it again."
+        Remove-Item -Recurse -Force $toolDir
+    }
 
     $zip = Join-Path $toolsDir "$Name-$Version.zip"
     $unpack = "$toolDir.unpack"
@@ -214,6 +220,17 @@ function Add-QtToPath {
     }
     $env:CMAKE_PREFIX_PATH = $qtRoot
     $env:PATH = ($paths -join ";") + ";" + $env:PATH
+
+    # Overrides read by build_w11.ps1 and package_w11.ps1: the product no longer comes from the pinned tools.
+    $overrides = @(
+        @{ Var = "CPP_CMAKE_CMD"; Pinned = "CMake $($manifest.W11_CMAKE_VERSION) (W11_CMAKE_VERSION)" },
+        @{ Var = "NMR5_CMAKE_GENERATOR"; Pinned = "generator Ninja $($manifest.W11_NINJA_VERSION) (W11_NINJA_VERSION)" },
+        @{ Var = "WINDEPLOYQT"; Pinned = "$(Join-Path $qtRoot 'bin\windeployqt.exe') of Qt $qtVersion (W11_QT_VERSION)" }
+    )
+    foreach ($override in $overrides) {
+        $value = [Environment]::GetEnvironmentVariable($override.Var)
+        if ($value) { Write-Warning "$($override.Var)=$value replaces the pinned $($override.Pinned) from tools\versions.env." }
+    }
 }
 
 function Initialize-Nmr5Toolchain {
