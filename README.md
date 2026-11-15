@@ -1,19 +1,25 @@
-# NMR5 RTU (C++ Qt 6 QML)
+# NMR5 RTU BitByte (C++)
 
-Interface NMR5 RTU em C++20 com Qt 6 QML: conversao PTNO/BitByte, calculo
-analogico Raw Counts BIAS/SCALE e tabelas de UTRs e cabos.
+Conversao BitByte/PTNO, calculo analogico (Raw Counts BIAS/SCALE) e
+localizacao de UTRs e cabos do SCADA NMR5 (Itaipu), em C++20 com Qt 6 QML.
 
-Versao atual: `0.2.5`
+Nomes: o app aparece como `NMR5 RTU BitByte (C++)` (janela, Sobre, menu
+Iniciar, instalador) e todo binario, pacote e arquivo de release comeca com
+`nmr5-rtu-bitbyte-cpp`. Ate a 0.2.5 os nomes eram `NMR5 RTU`, `nmr5_rtu` e
+`nmr5-rtu`; o instalador do Windows e o `.deb` substituem a instalacao antiga.
+
+Versao atual: `1.0.0`
 
 Este repositorio foi separado, com historico, da pasta `cpp/` do repositorio
-`Hitachi_NMR5_bibyte_java2qt6_port` em 2026-11-13. Ele e independente: todos os
+`Hitachi_NMR5_bibyte_java2qt6_port` (hoje `NMR5_RTU_BitByte_Python`) em
+2026-11-13. Ele e independente: todos os
 comandos rodam a partir da raiz deste repositorio. A mesma familia de apps
-existe em Java (`BiByte_java`) e em Python PyQt6
-(`Hitachi_NMR5_bibyte_java2qt6_port`).
+existe em Java (`NMR5_RTU_BitByte_Java`) e em Python PyQt6
+(`NMR5_RTU_BitByte_Python`).
 
 Remotos: `origin` busca do GitHub e publica nos dois.
 
-- GitHub: <https://github.com/mauriciomenon/Hitachi_NMR5_bibyte_Cpp>
+- GitHub: <https://github.com/mauriciomenon/NMR5_RTU_BitByte_Cpp>
 - GitLab: <https://gitlab.com/mauricio.menon/hitachi_nmr5_bibyte_cpp>
 
 ## Downloads prontos
@@ -25,15 +31,15 @@ o `.deb` usam o Qt do sistema.
 
 | Sistema | O que abrir | Runtime necessario |
 | --- | --- | --- |
-| Windows 11 | `nmr5-rtu-<versao>-w11-<arch>.exe`: arquivo unico, duplo clique. | Nenhum. Qt e runtime VC++ vao dentro. |
-| Windows 11 (instalador) | `nmr5-rtu-<versao>-w11-<arch>-installer.exe`: instala em `Arquivos de Programas`, cria atalho no menu Iniciar e desinstalador. | Nenhum. Qt e runtime VC++ vao dentro. |
-| Windows 11 (alternativa) | `nmr5-rtu-<versao>-w11-<arch>.zip`: extrair tudo e abrir `bin\nmr5_rtu.exe`. | Nenhum. |
-| Debian 13 (normal) | `nmr5-rtu-<versao>-debian-<arch>.run`: arquivo unico, `chmod +x` e executar. | Nenhum. Qt 6 vai dentro. |
-| Debian 13 (normal, pasta) | `nmr5-rtu-<versao>-debian-<arch>.zip`: extrair tudo e executar `./nmr5_rtu` na raiz da pasta. | Nenhum. Qt 6 vai dentro. |
-| Debian 13 (gerenciador de pacotes) | `nmr5-rtu-<versao>-debian-<arch>.deb`: `sudo apt install ./nmr5-rtu-<versao>-debian-<arch>.deb` e depois `nmr5_rtu`. | O apt instala o Qt 6 do sistema sozinho. |
-| Debian 13 (thin) | `nmr5-rtu-<versao>-debian-<arch>-thin`: so o binario, `chmod +x` e executar. | Pacotes Qt 6 do apt, ver [Runtimes](#runtimes). |
-| Arch/Artix | `nmr5-rtu-<versao>-arch-<arch>.tar.zst` ou `.zip`. | `qt6-base` e `qt6-declarative` do pacman. |
-| macOS 26 | `nmr5-rtu-<versao>-macos-<arch>.dmg` ou `.zip` com `NMR5 RTU.app` (`arm64` = Apple Silicon, `amd64` = Intel). Sem assinatura Developer ID nem notarizacao: na primeira vez abra com botao direito > Abrir. | Nenhum. Qt vai dentro do app. |
+| Windows 11 | `nmr5-rtu-bitbyte-cpp-<versao>-w11-<arch>.exe`: arquivo unico, duplo clique. | Nenhum. Qt e runtime VC++ vao dentro. |
+| Windows 11 (instalador) | `nmr5-rtu-bitbyte-cpp-<versao>-w11-<arch>-installer.exe`: instala em `Arquivos de Programas`, cria atalho no menu Iniciar e desinstalador. | Nenhum. Qt e runtime VC++ vao dentro. |
+| Windows 11 (alternativa) | `nmr5-rtu-bitbyte-cpp-<versao>-w11-<arch>.zip`: extrair tudo e abrir `bin\nmr5-rtu-bitbyte-cpp.exe`. | Nenhum. |
+| Debian 13 (normal) | `nmr5-rtu-bitbyte-cpp-<versao>-debian-<arch>.run`: arquivo unico, `chmod +x` e executar. | Nenhum. Qt 6 vai dentro. |
+| Debian 13 (normal, pasta) | `nmr5-rtu-bitbyte-cpp-<versao>-debian-<arch>.zip`: extrair tudo e executar `./nmr5-rtu-bitbyte-cpp` na raiz da pasta. | Nenhum. Qt 6 vai dentro. |
+| Debian 13 (gerenciador de pacotes) | `nmr5-rtu-bitbyte-cpp-<versao>-debian-<arch>.deb`: `sudo apt install ./nmr5-rtu-bitbyte-cpp-<versao>-debian-<arch>.deb` e depois `nmr5-rtu-bitbyte-cpp`. | O apt instala o Qt 6 do sistema sozinho. |
+| Debian 13 (thin) | `nmr5-rtu-bitbyte-cpp-<versao>-debian-<arch>-thin`: so o binario, `chmod +x` e executar. | Pacotes Qt 6 do apt, ver [Runtimes](#runtimes). |
+| Arch/Artix | `nmr5-rtu-bitbyte-cpp-<versao>-arch-<arch>.tar.zst` ou `.zip`. | `qt6-base` e `qt6-declarative` do pacman. |
+| macOS 26 | `nmr5-rtu-bitbyte-cpp-<versao>-macos-<arch>.dmg` ou `.zip` com `NMR5 RTU BitByte (C++).app` (`arm64` = Apple Silicon, `amd64` = Intel). Sem assinatura Developer ID nem notarizacao: na primeira vez abra com botao direito > Abrir. | Nenhum. Qt vai dentro do app. |
 
 Notas:
 
@@ -64,12 +70,12 @@ build. Ultima validacao: 2026-11-13.
 
 | Ferramenta | Versao | Usado para | Onde esta fixado | Como atualizar |
 | --- | --- | --- | --- | --- |
-| Versao do app | 0.2.5 | CMake `PROJECT_VERSION`, tela Sobre, nomes dos pacotes | `scripts/VERSION` | Editar o arquivo e a linha "Versao atual" deste README. O teste `nmr5_version_check` falha se divergirem. |
+| Versao do app | 1.0.0 | CMake `PROJECT_VERSION`, tela Sobre, nomes dos pacotes | `scripts/VERSION` | Editar o arquivo e a linha "Versao atual" deste README. O teste `nmr5_version_check` falha se divergirem. |
 | Windows | 11 Pro 10.0.26300 amd64 | Build e pacote Windows | sistema | Windows Update. |
 | Visual Studio | 2026, versao principal 18 (validado com 18.12.0 Community), carga C++ | Compilador e linker MSVC | `tools/versions.env` chave `W11_VS_MAJOR`, conferido com `vswhere` | Visual Studio Installer. O atalho imprime a linha `winget` se faltar. |
 | MSVC | toolset minimo 14.51, o dos runners do GitHub (validado no PC com 14.52.37025, `cl` 19.52.37029) | Compilar app, testes e launcher | `tools/versions.env` chave `W11_MSVC_TOOLSET_MIN` | Visual Studio Installer. |
 | Windows SDK | 10.0.28000.0 | Cabecalhos e `rc.exe` | sistema (impresso no log do build) | Visual Studio Installer. |
-| Runtime VC++ no pacote | o redist mais novo do Visual Studio do build (hoje 14.52.37029) | DLLs ao lado do `nmr5_rtu.exe` | `scripts/package_w11.ps1` (pasta mais nova em `VC\Redist\MSVC`) | Acompanha o Visual Studio. |
+| Runtime VC++ no pacote | o redist mais novo do Visual Studio do build (hoje 14.52.37029) | DLLs ao lado do `nmr5-rtu-bitbyte-cpp.exe` | `scripts/package_w11.ps1` (pasta mais nova em `VC\Redist\MSVC`) | Acompanha o Visual Studio. |
 | Qt (Windows) | 6.12.0 `msvc2022_64` / `msvc2022_arm64` | Bibliotecas Qt, `windeployqt` | `tools/versions.env` chave `W11_QT_VERSION`, pasta em `$env:QT_ROOT` | Instalar o novo kit pelo Qt Online Installer (exige conta Qt, nao da para baixar sozinho) e trocar a versao no manifesto. |
 | CMake (Windows) | 4.5.0 | Configurar, build, instalar, `ctest` | `tools/versions.env` chave `W11_CMAKE_VERSION` mais URL e SHA-256 por arquitetura | Trocar versao, URL e SHA-256 (arquivo `cmake-<versao>-SHA-256.txt` da Kitware). |
 | Ninja (Windows) | 1.13.2 | Gerador de build | `tools/versions.env` chave `W11_NINJA_VERSION` mais URL e SHA-256 por arquitetura | Trocar versao, URL e SHA-256 (calculado do zip oficial, o projeto nao publica checksum). |
@@ -162,23 +168,23 @@ linha `sudo apt install` completa e sai com codigo 3.
 
 Produtos:
 
-- Windows: `nmr5-rtu-<versao>-w11-<arch>.exe` (arquivo unico),
-  `nmr5-rtu-<versao>-w11-<arch>-installer.exe` (instalador NSIS: Arquivos de
+- Windows: `nmr5-rtu-bitbyte-cpp-<versao>-w11-<arch>.exe` (arquivo unico),
+  `nmr5-rtu-bitbyte-cpp-<versao>-w11-<arch>-installer.exe` (instalador NSIS: Arquivos de
   Programas, atalho no menu Iniciar, desinstalador),
-  `nmr5-rtu-<versao>-w11-<arch>.zip` e a pasta `nmr5_rtu\` (o conteudo do zip,
+  `nmr5-rtu-bitbyte-cpp-<versao>-w11-<arch>.zip` e a pasta `nmr5-rtu-bitbyte-cpp\` (o conteudo do zip,
   usada por `build_run_w11.ps1`).
 - Debian:
-  - `nmr5-rtu-<versao>-debian-<arch>.run`: produto normal, arquivo unico com o
+  - `nmr5-rtu-bitbyte-cpp-<versao>-debian-<arch>.run`: produto normal, arquivo unico com o
     Qt dentro.
-  - `nmr5-rtu-<versao>-debian-<arch>.zip`: a mesma pasta do `.run`, com o
-    launcher `nmr5_rtu` na raiz, `bin/`, `lib/`, `plugins/`, `qml/` e `share/`.
-  - `nmr5-rtu-<versao>-debian-<arch>-thin`: so o binario, usa o Qt do sistema
+  - `nmr5-rtu-bitbyte-cpp-<versao>-debian-<arch>.zip`: a mesma pasta do `.run`, com o
+    launcher `nmr5-rtu-bitbyte-cpp` na raiz, `bin/`, `lib/`, `plugins/`, `qml/` e `share/`.
+  - `nmr5-rtu-bitbyte-cpp-<versao>-debian-<arch>-thin`: so o binario, usa o Qt do sistema
     (sem RUNPATH: nunca carrega bibliotecas da pasta atual).
-  - `nmr5-rtu-<versao>-debian-<arch>.deb`: variante do gerenciador de pacotes,
+  - `nmr5-rtu-bitbyte-cpp-<versao>-debian-<arch>.deb`: variante do gerenciador de pacotes,
     com o Qt do sistema em `Depends`.
-- Arch/Artix: `nmr5_rtu`, `.zip` e `.tar.zst` (tarball com a arvore de
+- Arch/Artix: `nmr5-rtu-bitbyte-cpp`, `.zip` e `.tar.zst` (tarball com a arvore de
   arquivos, nao um pacote nativo `pacman`).
-- macOS: `nmr5_rtu`, `NMR5 RTU.app`, `nmr5-rtu-<versao>-macos-<arch>.zip` e
+- macOS: `nmr5-rtu-bitbyte-cpp`, `NMR5 RTU BitByte (C++).app`, `nmr5-rtu-bitbyte-cpp-<versao>-macos-<arch>.zip` e
   `.dmg` (quando `hdiutil` esta
   disponivel).
 
@@ -187,7 +193,7 @@ bibliotecas que o `ldd` aponta (Qt, ICU e dependencias), plugins Qt
 (plataformas xcb, wayland e offscreen, integracoes GL do xcb, metodos de
 entrada, formatos de imagem basicos), os modulos QML que o
 `qmlimportscanner` do Qt encontra nos arquivos `qml/` (estilos Basic e Fusion)
-e um `bin/qt.conf`. Nao ha `patchelf`: o launcher `nmr5_rtu` da raiz ajusta o
+e um `bin/qt.conf`. Nao ha `patchelf`: o launcher `nmr5-rtu-bitbyte-cpp` da raiz ajusta o
 `LD_LIBRARY_PATH` so para o app. O script termina com duas conferencias: o
 `ldd` so pode resolver bibliotecas de dentro da pasta (ou da lista de base do
 sistema) e o app e iniciado em modo offscreen com ambiente limpo para conferir
@@ -213,7 +219,7 @@ so roda verificacoes leves e nenhum workflow gera pacote.
    da versao no `CHANGELOG.md`.
 3. Anexe os produtos de cada maquina:
    `gh release upload v<versao> dist/<os>/<arch>/*-<versao>* --clobber` (so os
-   produtos; a pasta `nmr5_rtu` do Windows nao vai).
+   produtos; a pasta `nmr5-rtu-bitbyte-cpp` do Windows nao vai).
 4. O app do macOS nao e assinado com Developer ID nem notarizado, e os
    executaveis do Windows nao tem assinatura digital.
 
@@ -334,7 +340,7 @@ no lugar do primeiro `cmake`):
 cmake -S . -B build -G Ninja
 cmake --build build
 ctest --test-dir build --output-on-failure
-./build/nmr5_rtu
+./build/nmr5-rtu-bitbyte-cpp
 ```
 
 Windows, em um Developer PowerShell do Visual Studio:
@@ -345,7 +351,7 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-No Windows o `build\nmr5_rtu.exe` so abre com `C:\Qt\6.12.0\msvc2022_64\bin`
+No Windows o `build\nmr5-rtu-bitbyte-cpp.exe` so abre com `C:\Qt\6.12.0\msvc2022_64\bin`
 no `PATH`; para um app que abre sozinho use o atalho de build.
 
 ## Validacao local

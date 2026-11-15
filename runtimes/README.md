@@ -2,7 +2,7 @@
 
 Instaladores de runtime para quem recebe o app e ele nao abre. Na maioria dos
 casos nada disto e necessario: o exe unico e o zip do Windows ja levam o Qt e o
-runtime VC++ ao lado do `nmr5_rtu.exe`.
+runtime VC++ ao lado do `nmr5-rtu-bitbyte-cpp.exe`.
 
 ## Windows: Microsoft Visual C++ Redistributable
 
@@ -42,7 +42,7 @@ usa as DLLs que estao ao lado dele.
 
 ## Debian: pacotes apt
 
-O produto normal do Debian (`nmr5-rtu-<versao>-debian-<arch>.run` e `.zip`) ja
+O produto normal do Debian (`nmr5-rtu-bitbyte-cpp-<versao>-debian-<arch>.run` e `.zip`) ja
 leva o Qt dentro e nao precisa de nada desta secao em um desktop. Em uma
 instalacao minima, sem ambiente grafico, ele precisa so dos componentes de
 base do sistema (lista `DEBIAN_BUNDLE_BASE_PACKAGES` de `tools/versions.env`):
@@ -56,9 +56,9 @@ sudo apt install libegl1 libglx0 libopengl0 libfontconfig1 libfreetype6 libx11-6
 Os runtimes Qt do Debian sao pacotes do sistema, por isso nao ha `.deb` de
 terceiros aqui. O `.deb` do app (variante do gerenciador de pacotes) ja declara
 estas dependencias; instale com
-`sudo apt install ./nmr5-rtu-<versao>-debian-<arch>.deb` e o apt resolve tudo.
+`sudo apt install ./nmr5-rtu-bitbyte-cpp-<versao>-debian-<arch>.deb` e o apt resolve tudo.
 
-Para rodar o binario `nmr5-rtu-<versao>-debian-<arch>-thin`, que usa o Qt do
+Para rodar o binario `nmr5-rtu-bitbyte-cpp-<versao>-debian-<arch>-thin`, que usa o Qt do
 sistema, sem instalar o `.deb` (Debian 13):
 
 ```bash

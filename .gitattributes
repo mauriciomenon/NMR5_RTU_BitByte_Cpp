@@ -5,3 +5,5 @@
 # Sourced by bash: CRLF would end up inside the values.
 *.env text eol=lf
 *.conf text eol=lf
+*.png binary
+*.desktop text eol=lf

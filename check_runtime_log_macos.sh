@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-app_path="${1:-build/nmr5_rtu}"
+app_path="${1:-build/nmr5-rtu-bitbyte-cpp}"
 log_path="${2:-build/runtime-check.log}"
 run_seconds="${NMR5_RUNTIME_SECONDS:-2}"
 

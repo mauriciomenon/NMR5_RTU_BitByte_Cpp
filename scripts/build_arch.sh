@@ -22,9 +22,9 @@ cmake_cmd="$(select_cmake)"
 configure_build_and_test "$cmake_cmd"
 "$cmake_cmd" --install "$stage_build_dir" --prefix "$install_dir"
 
-copy_without_rpath "$cmake_cmd" "$stage_build_dir/nmr5_rtu" "$stage_dist_dir/nmr5_rtu"
-zip_app_dir "$install_dir" "$stage_dist_dir/nmr5-rtu-$version-arch-$arch.zip"
-tar --owner=0 --group=0 --numeric-owner --zstd -cf "$stage_dist_dir/nmr5-rtu-$version-arch-$arch.tar.zst" -C "$install_dir" .
+copy_without_rpath "$cmake_cmd" "$stage_build_dir/nmr5-rtu-bitbyte-cpp" "$stage_dist_dir/nmr5-rtu-bitbyte-cpp"
+zip_app_dir "$install_dir" "$stage_dist_dir/nmr5-rtu-bitbyte-cpp-$version-arch-$arch.zip"
+tar --owner=0 --group=0 --numeric-owner --zstd -cf "$stage_dist_dir/nmr5-rtu-bitbyte-cpp-$version-arch-$arch.tar.zst" -C "$install_dir" .
 # Keep only final products in dist.
 rm -rf "$install_dir"
 

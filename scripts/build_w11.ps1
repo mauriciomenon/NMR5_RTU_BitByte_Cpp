@@ -13,7 +13,7 @@ $DistDir = Join-Path $RootDir "dist\w11\$Arch"
 $StageParent = Join-Path $RootDir "dist\.stage"
 $StageDistDir = Join-Path $StageParent "w11-$Arch-$PID"
 $OldDistDir = "$DistDir.previous.$PID"
-$InstallDir = Join-Path $StageDistDir "nmr5_rtu"
+$InstallDir = Join-Path $StageDistDir "nmr5-rtu-bitbyte-cpp"
 
 function Invoke-StageCleanup {
     if (Test-Path $StageBuildDir) {

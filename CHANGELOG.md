@@ -2,6 +2,43 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `scripts/VERSION` (fonte unica).
 
+## 1.0.0 - 2026-11-14
+
+Nota de atualizacao: o app passa a se chamar `NMR5 RTU BitByte (C++)` e todo binario, pacote e arquivo de release
+comeca com `nmr5-rtu-bitbyte-cpp`. As instalacoes antigas sao substituidas: o instalador do Windows desinstala
+sozinho o "NMR5 RTU" anterior e o `.deb` `nmr5-rtu-bitbyte-cpp` remove o pacote `nmr5-rtu`. Configuracoes e CSVs
+externos continuam nos mesmos lugares (nomes Qt `NMR5` / `NMR5 RTU` e pasta `share/nmr5-rtu/data` inalterados).
+
+### Corrigido
+- O `.deb` instalava o comando `nmr5_rtu`, o mesmo nome do `.deb` da versao Python; agora o comando e
+  `/usr/bin/nmr5-rtu-bitbyte-cpp` e nao ha conflito entre as versoes Java, Python e C++.
+- Build Windows: a pasta `.tools\<ferramenta>-<versao>` era aceita so por existir; agora a ferramenta tem de
+  informar a versao fixada, senao e baixada de novo.
+
+### Adicionado
+- Tela Sobre: nome, versao, funcao do app, linguagem (C++ e versao do Qt em uso), autor e link do codigo.
+- Titulo da janela `NMR5 RTU BitByte (C++) <versao>`.
+- `.deb`: atalho de menu (`/usr/share/applications/nmr5-rtu-bitbyte-cpp.desktop`) com icone, e-mail do mantenedor
+  e `Conflicts`/`Replaces`/`Provides: nmr5-rtu`.
+- `.run` do Debian: confere a pasta extraida contra um manifesto (`.nmr5-manifest`) a cada execucao e extrai de
+  novo se faltar ou mudar algum arquivo; apaga as extracoes antigas do mesmo app que nao estao abertas.
+- Instalador do Windows: desinstala a instalacao antiga (chave `NMR5RTU`) antes de instalar.
+- Aviso `WARNING` no build Windows quando `CPP_CMAKE_CMD`, `NMR5_CMAKE_GENERATOR` ou `WINDEPLOYQT` trocam uma
+  ferramenta fixada.
+- O teste `nmr5_version_check` tambem fixa o nome de exibicao, o slug e a linha da versao na tabela do README.
+
+### Alterado
+- Nomes dos produtos: `nmr5-rtu-<versao>-...` virou `nmr5-rtu-bitbyte-cpp-<versao>-<os>-<arch>.<ext>`.
+- Executavel: `nmr5_rtu` / `nmr5_rtu.exe` virou `nmr5-rtu-bitbyte-cpp` / `nmr5-rtu-bitbyte-cpp.exe`; a pasta do
+  app em `dist/` e o launcher do bundle Debian tem o mesmo nome.
+- Windows: instala em `C:\Program Files\NMR5 RTU BitByte (C++)\`, atalho `NMR5 RTU BitByte (C++)`, chave de
+  desinstalacao `nmr5-rtu-bitbyte-cpp`. Cache do exe unico: `NMR5_RTU_cache\nmr5-rtu-bitbyte-cpp-<versao>-<hash>`.
+- macOS: o app e `NMR5 RTU BitByte (C++).app`.
+- Repositorio no GitHub: `mauriciomenon/NMR5_RTU_BitByte_Cpp`.
+
+### Removido
+- Nomes `nmr5_rtu` e `nmr5-rtu` dos produtos (ficam so nas linhas de substituicao do `.deb` e do instalador).
+
 ## 0.2.5 - 2026-11-14
 
 ### Corrigido

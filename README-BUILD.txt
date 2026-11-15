@@ -1,5 +1,5 @@
-NMR5 RTU C++ (Qt6) - BUILD, PRODUTOS E LIMPEZA
-================================================
+NMR5 RTU BitByte (C++) - BUILD, PRODUTOS E LIMPEZA
+===================================================
 Guia pratico de build. O README.md descreve o app; este arquivo diz onde clicar e onde fica cada coisa.
 Versao: scripts/VERSION (fonte unica).
 
@@ -12,7 +12,7 @@ Versao: scripts/VERSION (fonte unica).
 - Commite antes. Com alteracao nao commitada o comando para (codigo 2) e mostra os arquivos. Ele imprime
   "Source: <tag>-<n>-g<commit>": esse e o commit que esta dentro do pacote.
 - Sem build cruzado: cada pacote e gerado no proprio sistema/arquitetura.
-- Debian pelo WSL: SEMPRE num clone no disco do Linux (ex.: ~/src/Hitachi_NMR5_bibyte_Cpp). Na pasta do
+- Debian pelo WSL: SEMPRE num clone no disco do Linux (ex.: ~/src/NMR5_RTU_BitByte_Cpp). Na pasta do
   Windows (/mnt/c/..., ou ~/git, que e um link para ela) todos os scripts Linux recusam (codigo 2).
 - Arch: feito no proprio Arch, independente do Debian.
 - Codigos de saida: 0 ok, 1 falha de build/teste, 2 maquina/pasta errada ou arvore suja,
@@ -50,34 +50,45 @@ Requisitos:
 
 4. ONDE FICA CADA PRODUTO
 -------------------------
+Nomes: o app aparece como "NMR5 RTU BitByte (C++)"; todo binario, pacote e produto comeca com
+nmr5-rtu-bitbyte-cpp (as versoes Java e Python usam ...-java e ...-python, entao nada conflita).
+
 Windows - dist\w11\<arch>\
-  nmr5-rtu-<versao>-w11-<arch>.exe            EXECUTAVEL unico: duplo clique, sem instalar.
-                                              Na 1a execucao extrai para
-                                              %LOCALAPPDATA%\NMR5_RTU_cache\nmr5-rtu-cpp-<versao>-<hash>\
-                                              (confere essa pasta a cada execucao; versoes antigas sao
-                                              apagadas quando nao estao abertas).
-  nmr5-rtu-<versao>-w11-<arch>-installer.exe  INSTALADOR: instala em C:\Program Files\NMR5 RTU\,
-                                              cria "NMR5 RTU" no menu Iniciar; desinstalar por
-                                              Configuracoes > Apps ou C:\Program Files\NMR5 RTU\uninstall.exe.
-  nmr5-rtu-<versao>-w11-<arch>.zip            pasta do app zipada; executavel: bin\nmr5_rtu.exe.
-  nmr5_rtu\                                   a mesma pasta, aberta (uso local; nao vai para o release).
-                                              Executavel: nmr5_rtu\bin\nmr5_rtu.exe
+  nmr5-rtu-bitbyte-cpp-<versao>-w11-<arch>.exe
+      EXECUTAVEL unico: duplo clique, sem instalar. Na 1a execucao extrai para
+      %LOCALAPPDATA%\NMR5_RTU_cache\nmr5-rtu-bitbyte-cpp-<versao>-<hash>\ (confere essa pasta a cada
+      execucao; versoes antigas sao apagadas quando nao estao abertas).
+  nmr5-rtu-bitbyte-cpp-<versao>-w11-<arch>-installer.exe
+      INSTALADOR: instala em C:\Program Files\NMR5 RTU BitByte (C++)\ e cria "NMR5 RTU BitByte (C++)" no
+      menu Iniciar; desinstalar por Configuracoes > Apps ou pelo uninstall.exe dessa pasta.
+      Uma instalacao antiga "NMR5 RTU" (ate a 0.2.5) e desinstalada antes, sozinha.
+  nmr5-rtu-bitbyte-cpp-<versao>-w11-<arch>.zip
+      pasta do app zipada; executavel: bin\nmr5-rtu-bitbyte-cpp.exe.
+  nmr5-rtu-bitbyte-cpp\
+      a mesma pasta, aberta (uso local; nao vai para o release).
+      Executavel: nmr5-rtu-bitbyte-cpp\bin\nmr5-rtu-bitbyte-cpp.exe
 
 Debian - dist/debian/<arch>/
-  nmr5-rtu-<versao>-debian-<arch>.run         EXECUTAVEL unico com o Qt dentro: chmod +x e rodar.
-                                              Extrai para ~/.cache/nmr5_rtu/nmr5-rtu-cpp-<versao>-<hash>/
-  nmr5-rtu-<versao>-debian-<arch>.zip         mesma pasta do .run; executavel: ./nmr5_rtu (launcher).
-  nmr5-rtu-<versao>-debian-<arch>-thin        so o binario; usa o Qt do sistema (apt).
-  nmr5-rtu-<versao>-debian-<arch>.deb         PACOTE: sudo apt install ./<arquivo>.deb
-                                              instala /usr/bin/nmr5_rtu e /usr/share/nmr5-rtu/data/.
-                                              ATENCAO: o .deb do PyQt6 instala /usr/local/bin/nmr5_rtu;
-                                              com os dois instalados, o comando nmr5_rtu abre o PyQt6.
+  nmr5-rtu-bitbyte-cpp-<versao>-debian-<arch>.run
+      EXECUTAVEL unico com o Qt dentro: chmod +x e rodar. Extrai para
+      ~/.cache/nmr5_rtu/nmr5-rtu-bitbyte-cpp-<versao>-<hash>/ (confere essa pasta a cada execucao pelo
+      manifesto .nmr5-manifest; extracoes antigas sao apagadas quando nao estao abertas).
+  nmr5-rtu-bitbyte-cpp-<versao>-debian-<arch>.zip
+      mesma pasta do .run; executavel: ./nmr5-rtu-bitbyte-cpp (launcher).
+  nmr5-rtu-bitbyte-cpp-<versao>-debian-<arch>-thin
+      so o binario; usa o Qt do sistema (apt).
+  nmr5-rtu-bitbyte-cpp-<versao>-debian-<arch>.deb
+      PACOTE nmr5-rtu-bitbyte-cpp: sudo apt install ./<arquivo>.deb
+      instala o comando /usr/bin/nmr5-rtu-bitbyte-cpp, o atalho de menu
+      /usr/share/applications/nmr5-rtu-bitbyte-cpp.desktop e /usr/share/nmr5-rtu/data/.
+      Substitui o pacote antigo "nmr5-rtu" (Conflicts/Replaces/Provides).
 
 macOS - dist/macos/<arch>/
-  NMR5 RTU.app, nmr5-rtu-<versao>-macos-<arch>.zip, .dmg (sem assinatura Developer ID).
+  NMR5 RTU BitByte (C++).app, nmr5-rtu-bitbyte-cpp-<versao>-macos-<arch>.zip, .dmg
+  (sem assinatura Developer ID).
 
 Arch - dist/arch/<arch>/
-  nmr5_rtu (binario, Qt do sistema), nmr5-rtu-<versao>-arch-<arch>.zip e .tar.zst.
+  nmr5-rtu-bitbyte-cpp (binario, Qt do sistema), nmr5-rtu-bitbyte-cpp-<versao>-arch-<arch>.zip e .tar.zst.
 
 
 5. PASTAS DE TRABALHO (podem ser apagadas; o build recria)
@@ -120,7 +131,7 @@ Debian / Arch / macOS:
 ----------
   1. Build completo em cada maquina (secao 2), a partir do mesmo commit.
   2. git tag -a v<versao> -m "<versao>" && git push origin v<versao>
-  3. gh release create v<versao> --title "NMR5 RTU C++ Qt6 <versao>" --notes-file <secao da versao do CHANGELOG.md>
+  3. gh release create v<versao> --title "NMR5 RTU BitByte (C++) <versao>" --notes-file <secao da versao do CHANGELOG.md>
   4. gh release upload v<versao> dist/<os>/<arch>/*-<versao>* --clobber
-     (so os arquivos com a versao no nome; a pasta nmr5_rtu\ nao vai)
+     (so os arquivos com a versao no nome; a pasta nmr5-rtu-bitbyte-cpp\ nao vai)
   O GitHub Actions so roda verificacoes leves; nenhum pacote e gerado la.

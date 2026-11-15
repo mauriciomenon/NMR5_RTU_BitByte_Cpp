@@ -8,4 +8,4 @@ source "$root_dir/scripts/lib/build_common.sh"
 "$root_dir/scripts/build_debian.sh"
 arch="$(normalize_arch)"
 
-"$root_dir/dist/debian/$arch/nmr5-rtu-$(project_version)-debian-$arch.run"
+"$root_dir/dist/debian/$arch/nmr5-rtu-bitbyte-cpp-$(project_version)-debian-$arch.run"

@@ -45,7 +45,7 @@ ApplicationWindow {
         contentItem: Rectangle {
             color: Theme.colors.window
             implicitWidth: 380
-            implicitHeight: 230
+            implicitHeight: 330
             radius: 6
 
             ColumnLayout {
@@ -55,10 +55,33 @@ ApplicationWindow {
 
                 Text {
                     Layout.fillWidth: true
-                    text: Qt.application.displayName + " " + Qt.application.version
+                    text: aboutAppName
                     color: Theme.colors.text
                     font.pixelSize: 16
                     font.bold: true
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: "Versao " + aboutAppVersion
+                    color: Theme.colors.text
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: "Conversao BitByte/PTNO, calculo analogico (Raw Counts BIAS/SCALE) e localizacao de UTRs e cabos do SCADA NMR5 (Itaipu)."
+                    color: Theme.colors.text
+                    wrapMode: Text.Wrap
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: "Linguagem: " + aboutCppStandard + ", Qt " + aboutQtVersion + " (QML)"
+                    color: Theme.colors.text
+                    wrapMode: Text.Wrap
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: "Build: " + aboutBuildTools
+                    color: Theme.colors.text
+                    wrapMode: Text.Wrap
                 }
                 Text {
                     Layout.fillWidth: true
@@ -68,21 +91,12 @@ ApplicationWindow {
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: "C++: " + aboutCppStandard
+                    text: "Codigo: " + aboutRepoUrl
                     color: Theme.colors.text
-                    wrapMode: Text.Wrap
+                    wrapMode: Text.WrapAnywhere
                 }
-                Text {
-                    Layout.fillWidth: true
-                    text: "Qt: " + aboutQtVersion
-                    color: Theme.colors.text
-                    wrapMode: Text.Wrap
-                }
-                Text {
-                    Layout.fillWidth: true
-                    text: "Build: " + aboutBuildTools
-                    color: Theme.colors.text
-                    wrapMode: Text.Wrap
+                Item {
+                    Layout.fillHeight: true
                 }
             }
         }

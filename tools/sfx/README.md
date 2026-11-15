@@ -1,6 +1,6 @@
 # tools/sfx: exe unico para Windows
 
-Gera o `nmr5-rtu-<versao>-w11-<arch>.exe`: um unico arquivo que o usuario abre
+Gera o `nmr5-rtu-bitbyte-cpp-<versao>-w11-<arch>.exe`: um unico arquivo que o usuario abre
 com duplo clique, sem instalar nada e sem procurar pasta.
 
 ## Como funciona
@@ -13,7 +13,7 @@ O exe unico e um launcher pequeno com o zip do app colado no final:
 
 - `zip`: a pasta do app (mesmo conteudo do `.zip` distribuido).
 - `cacheId|exeRelPath`: nome da pasta de cache e caminho do exe dentro do zip,
-  por exemplo `nmr5-rtu-cpp-<versao>-<sha12>|bin\nmr5_rtu.exe`. O `sha12` sao os
+  por exemplo `nmr5-rtu-bitbyte-cpp-<versao>-<sha12>|bin\nmr5-rtu-bitbyte-cpp.exe`. O `sha12` sao os
   12 primeiros digitos do SHA-256 do zip, entao um pacote refeito nunca reusa
   uma extracao antiga.
 - `cfgLen` e `zipLen`: inteiros little-endian.
@@ -30,7 +30,7 @@ recriada na proxima execucao.
 | Arquivo | Funcao |
 | --- | --- |
 | `sfx_launcher.cpp` | Codigo do launcher (Win32 puro, C++20). |
-| `app.rc`, `nmr5_rtu.ico` | Icone do app, usado no launcher e no `nmr5_rtu.exe`. |
+| `app.rc`, `nmr5_rtu.ico` | Icone do app, usado no launcher e no `nmr5-rtu-bitbyte-cpp.exe`. |
 | `bin/nmr5_sfx_launcher-amd64.exe`, `bin/nmr5_sfx_launcher-arm64.exe` | Launchers prontos, versionados no git. |
 | `make_single_exe.ps1` | Cola launcher + zip + rodape. So precisa de PowerShell. |
 | `build_launcher.ps1` | Recompila um launcher com MSVC. |
@@ -40,8 +40,8 @@ recriada na proxima execucao.
 `scripts/package_w11.ps1` ja chama isto. Uso manual:
 
 ```powershell
-.\tools\sfx\make_single_exe.ps1 -Zip app.zip -CacheId nmr5-rtu-cpp-<versao> `
-    -ExeRel bin\nmr5_rtu.exe -Launcher .\tools\sfx\bin\nmr5_sfx_launcher-amd64.exe -Out app.exe
+.\tools\sfx\make_single_exe.ps1 -Zip app.zip -CacheId nmr5-rtu-bitbyte-cpp-<versao> `
+    -ExeRel bin\nmr5-rtu-bitbyte-cpp.exe -Launcher .\tools\sfx\bin\nmr5_sfx_launcher-amd64.exe -Out app.exe
 ```
 
 O script falha se `-ExeRel` nao existir dentro do zip.
@@ -63,21 +63,24 @@ cada recompilacao com o mesmo compilador.
 
 ## Linux
 
-O produto normal do Debian e `nmr5-rtu-<versao>-debian-<arch>.run`: um script
+O produto normal do Debian e `nmr5-rtu-bitbyte-cpp-<versao>-debian-<arch>.run`: um script
 bash com um `tar.gz` colado no final.
 
 | Arquivo | Funcao |
 | --- | --- |
-| `run_header.sh` | Cabecalho do `.run` (modelo com `@ID@` e `@EXE_REL@`). Extrai uma vez para `${XDG_CACHE_HOME:-~/.cache}/nmr5_rtu/<id>-<sha12>` e executa o app. |
-| `make_run.sh` | Preenche o cabecalho e cola o `tar.gz` da pasta do app. O `sha12` vem do SHA-256 do `tar.gz`. |
-| `bundle_launcher.sh` | Vira o `nmr5_rtu` da raiz da pasta do app: ajusta `LD_LIBRARY_PATH` para `lib/` e executa `bin/nmr5_rtu`. |
+| `run_header.sh` | Cabecalho do `.run` (modelo com `@ID@` e `@EXE_REL@`). Extrai para `${XDG_CACHE_HOME:-~/.cache}/nmr5_rtu/<id>-<sha12>` e executa o app. Antes de reusar a pasta, compara o manifesto `.nmr5-manifest` com os arquivos extraidos (tamanho e caminho, um unico `find`); se faltar ou mudar algo, extrai de novo. Depois apaga as outras extracoes do mesmo app (mesmo nome ate a versao) que nao estao em uso por nenhum processo. |
+| `make_run.sh` | Gera o manifesto `.nmr5-manifest` (linhas `<tamanho> <caminho>`, ordenadas com `LC_ALL=C`), preenche o cabecalho e cola o `tar.gz` da pasta do app com o manifesto na raiz. O `sha12` vem do SHA-256 do `tar.gz`. |
+| `bundle_launcher.sh` | Vira o `nmr5-rtu-bitbyte-cpp` da raiz da pasta do app: ajusta `LD_LIBRARY_PATH` para `lib/` e executa `bin/nmr5-rtu-bitbyte-cpp`. |
 | `bundle_qt.conf` | Vira `bin/qt.conf`: aponta plugins e modulos QML para a propria pasta. |
+
+`run_header.sh` e `make_run.sh` sao os mesmos nos tres repositorios (Java, Python e C++); este e a copia de
+referencia. `sfx_launcher.cpp` tambem e compartilhado e deve ficar identico ao do repositorio Java.
 
 A pasta do app e montada e conferida por `scripts/bundle_debian.sh` e
 `scripts/build_debian.sh` chama o `make_run.sh`. Uso manual:
 
 ```bash
-./tools/sfx/make_run.sh nmr5-rtu-cpp-<versao> nmr5_rtu/nmr5_rtu <pasta_pai> nmr5_rtu app.run
+./tools/sfx/make_run.sh nmr5-rtu-bitbyte-cpp-<versao> nmr5-rtu-bitbyte-cpp/nmr5-rtu-bitbyte-cpp <pasta_pai> nmr5-rtu-bitbyte-cpp app.run
 ```
 
 Para liberar espaco, apague `~/.cache/nmr5_rtu`; ela e recriada na proxima

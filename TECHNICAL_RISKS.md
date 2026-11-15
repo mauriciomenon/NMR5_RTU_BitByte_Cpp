@@ -1,4 +1,4 @@
-# Riscos tecnicos do NMR5 RTU
+# Riscos tecnicos do NMR5 RTU BitByte (C++)
 
 Este arquivo registra os pontos frageis atuais do app C++/Qt. Ele nao e um
 pedido para refatorar tudo agora; use como guia para proteger a interface que
@@ -29,7 +29,7 @@ posicoes de secoes sem checagem visual contra o baseline aprovado em
 | Contrato do modo analogico | QML envia ids em string para C++. | Labels estao desacoplados dos ids, e testes cobrem os ids aceitos. |
 | Faixa raw analogica | Equipamento com outra faixa raw calcularia valores errados. | Maximo raw centralizado em `AnalogCalculator::RawMax`. |
 | Bundle Debian com Qt dentro | O `.run`/`.zip` leva copias das bibliotecas do Debian 13 (Qt, ICU e tambem OpenSSL, GnuTLS, curl e Kerberos, que o `libQt6Network` puxa). Elas nao recebem as atualizacoes de seguranca do apt e exigem glibc igual ou mais nova que a do Debian 13. | O app nao abre conexoes de rede. Gerar nova release a cada atualizacao relevante do Debian; quem quer atualizacao pelo apt usa o `.deb`. OpenGL, X11/Wayland e fontes ficam por conta do sistema para nao conflitar com os drivers. |
-| Bundle Debian sem `patchelf` | As bibliotecas sao achadas por `LD_LIBRARY_PATH` no launcher `nmr5_rtu`; executar `bin/nmr5_rtu` direto usa o Qt do sistema ou falha. | README manda usar o launcher da raiz; o `.run` sempre usa o launcher. |
+| Bundle Debian sem `patchelf` | As bibliotecas sao achadas por `LD_LIBRARY_PATH` no launcher `nmr5-rtu-bitbyte-cpp`; executar `bin/nmr5-rtu-bitbyte-cpp` direto usa o Qt do sistema ou falha. | README manda usar o launcher da raiz; o `.run` sempre usa o launcher. |
 | Regras PTNO/BitByte | Intervalos e offsets de dominio sao constantes internas. | Testes de borda cobrem as faixas recuperadas. |
 | Dados de tabela | CSV externo pode ser alterado com schema ou colunas invalidas. | Validar cabecalho e numero de colunas antes de substituir o fallback compilado. |
 | Empacotamento | Ferramentas Qt variam por plataforma e origem de instalacao. | Manter scripts por plataforma e matriz de validacao. |

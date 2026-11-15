@@ -1,4 +1,4 @@
-// Windows version resource of nmr5_rtu.exe (Properties > Details). Filled by CMake from scripts/VERSION.
+// Windows version resource of the app exe (Properties > Details). Filled by CMake from scripts/VERSION.
 #include <winver.h>
 
 VS_VERSION_INFO VERSIONINFO
@@ -15,11 +15,11 @@ BEGIN
         BLOCK "040904b0"
         BEGIN
             VALUE "CompanyName", "Mauricio Menon"
-            VALUE "FileDescription", "NMR5 RTU (C++ Qt6)"
+            VALUE "FileDescription", "@NMR5_DISPLAY_NAME@"
             VALUE "FileVersion", "@PROJECT_VERSION@"
-            VALUE "InternalName", "nmr5_rtu"
-            VALUE "OriginalFilename", "nmr5_rtu.exe"
-            VALUE "ProductName", "NMR5 RTU"
+            VALUE "InternalName", "@NMR5_SLUG@"
+            VALUE "OriginalFilename", "@NMR5_SLUG@.exe"
+            VALUE "ProductName", "@NMR5_DISPLAY_NAME@"
             VALUE "ProductVersion", "@PROJECT_VERSION@"
         END
     END

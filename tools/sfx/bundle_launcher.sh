@@ -1,5 +1,5 @@
 #!/bin/sh
-# Launcher of the self-contained Debian bundle (installed as <bundle>/nmr5_rtu): starts bin/nmr5_rtu
+# Launcher of the self-contained Debian bundle (installed as <bundle>/nmr5-rtu-bitbyte-cpp): starts bin/nmr5-rtu-bitbyte-cpp
 # with the Qt libraries shipped in lib/. Plugins and QML modules are found through bin/qt.conf.
 set -eu
 here="$(dirname "$(readlink -f "$0")")"
@@ -7,4 +7,4 @@ here="$(dirname "$(readlink -f "$0")")"
 unset QT_PLUGIN_PATH QML_IMPORT_PATH QML2_IMPORT_PATH
 LD_LIBRARY_PATH="$here/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export LD_LIBRARY_PATH
-exec "$here/bin/nmr5_rtu" "$@"
+exec "$here/bin/nmr5-rtu-bitbyte-cpp" "$@"

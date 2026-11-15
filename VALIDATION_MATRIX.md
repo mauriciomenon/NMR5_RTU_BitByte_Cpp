@@ -1,4 +1,4 @@
-# NMR5 RTU validation matrix
+# NMR5 RTU BitByte (C++) validation matrix
 
 This file records what was actually validated for the C++/Qt app and what is
 still pending on each target platform. All commands run from the repository
@@ -34,30 +34,30 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build_w11_amd64.ps1
 
 Expected outputs in `dist\w11\<arch>\`:
 
-- `nmr5-rtu-<version>-w11-<arch>.exe` (single file)
-- `nmr5-rtu-<version>-w11-<arch>.zip`
-- `nmr5_rtu\` (app folder, same content as the zip)
+- `nmr5-rtu-bitbyte-cpp-<version>-w11-<arch>.exe` (single file)
+- `nmr5-rtu-bitbyte-cpp-<version>-w11-<arch>.zip`
+- `nmr5-rtu-bitbyte-cpp\` (app folder, same content as the zip)
 
 Smoke: start the single-file exe twice (first run extracts to
-`%LOCALAPPDATA%\NMR5_RTU_cache`), confirm one `nmr5_rtu.exe` process with the
-`NMR5 RTU` window after about 6 s and no console window.
+`%LOCALAPPDATA%\NMR5_RTU_cache`), confirm one `nmr5-rtu-bitbyte-cpp.exe` process with the
+`NMR5 RTU BitByte (C++) <version>` window after about 6 s and no console window.
 
 ## Debian command set
 
 ```bash
 ./build_debian_amd64.sh
-QT_QPA_PLATFORM=offscreen timeout 8 dist/debian/amd64/nmr5-rtu-<version>-debian-amd64.run
-unzip -l dist/debian/amd64/nmr5-rtu-<version>-debian-amd64.zip
-dpkg-deb -I dist/debian/amd64/nmr5-rtu-<version>-debian-amd64.deb
+QT_QPA_PLATFORM=offscreen timeout 8 dist/debian/amd64/nmr5-rtu-bitbyte-cpp-<version>-debian-amd64.run
+unzip -l dist/debian/amd64/nmr5-rtu-bitbyte-cpp-<version>-debian-amd64.zip
+dpkg-deb -I dist/debian/amd64/nmr5-rtu-bitbyte-cpp-<version>-debian-amd64.deb
 ```
 
 Expected outputs in `dist/debian/<arch>/`:
 
-- `nmr5-rtu-<version>-debian-<arch>.run` (normal product: single file, Qt bundled)
-- `nmr5-rtu-<version>-debian-<arch>.zip` (same app folder: `nmr5_rtu` launcher,
+- `nmr5-rtu-bitbyte-cpp-<version>-debian-<arch>.run` (normal product: single file, Qt bundled)
+- `nmr5-rtu-bitbyte-cpp-<version>-debian-<arch>.zip` (same app folder: `nmr5-rtu-bitbyte-cpp` launcher,
   `bin/`, `lib/`, `plugins/`, `qml/`, `share/`)
-- `nmr5-rtu-<version>-debian-<arch>-thin` (bare binary, needs the Qt apt packages)
-- `nmr5-rtu-<version>-debian-<arch>.deb` (package-manager variant, system Qt in `Depends`)
+- `nmr5-rtu-bitbyte-cpp-<version>-debian-<arch>-thin` (bare binary, needs the Qt apt packages)
+- `nmr5-rtu-bitbyte-cpp-<version>-debian-<arch>.deb` (package-manager variant, system Qt in `Depends`)
 
 The build itself fails unless the bundle passes two checks in
 `scripts/bundle_debian.sh`: `ldd` resolves every library inside the bundle (or
@@ -72,16 +72,16 @@ condition.
 
 ```bash
 ./build_macos_arm64.sh
-./check_runtime_log_macos.sh dist/macos/arm64/nmr5_rtu /tmp/nmr5-runtime-check.log
-./check_visual_smoke_macos.sh dist/macos/arm64/nmr5_rtu /tmp/nmr5-visual-smoke.png /tmp/nmr5-visual-smoke.log
+./check_runtime_log_macos.sh dist/macos/arm64/nmr5-rtu-bitbyte-cpp /tmp/nmr5-runtime-check.log
+./check_visual_smoke_macos.sh dist/macos/arm64/nmr5-rtu-bitbyte-cpp /tmp/nmr5-visual-smoke.png /tmp/nmr5-visual-smoke.log
 ```
 
 Expected outputs:
 
-- `dist/macos/<arch>/nmr5_rtu`
-- `dist/macos/<arch>/NMR5 RTU.app`
-- `dist/macos/<arch>/nmr5-rtu-<version>-macos-<arch>.zip`
-- `dist/macos/<arch>/nmr5-rtu-<version>-macos-<arch>.dmg` when supported by `hdiutil`
+- `dist/macos/<arch>/nmr5-rtu-bitbyte-cpp`
+- `dist/macos/<arch>/NMR5 RTU BitByte (C++).app`
+- `dist/macos/<arch>/nmr5-rtu-bitbyte-cpp-<version>-macos-<arch>.zip`
+- `dist/macos/<arch>/nmr5-rtu-bitbyte-cpp-<version>-macos-<arch>.dmg` when supported by `hdiutil`
 
 ## Artix command set
 
@@ -89,7 +89,7 @@ Expected outputs:
 ./build_arch_amd64.sh
 ```
 
-Expected outputs: `nmr5_rtu`, `.zip` and installable `.tar.zst` in `dist/arch/<arch>/`.
+Expected outputs: `nmr5-rtu-bitbyte-cpp`, `.zip` and installable `.tar.zst` in `dist/arch/<arch>/`.
 
 ## Release gate
 

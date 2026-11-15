@@ -20,8 +20,8 @@ $RootDir = Split-Path -Parent $PSScriptRoot
 $InstallParent = Split-Path $InstallDir -Parent
 $StageRoot = Join-Path $InstallParent ".stage"
 $StageDir = Join-Path $StageRoot "package-$PID"
-$StageInstallDir = Join-Path $StageDir "nmr5_rtu"
-$BaseName = "nmr5-rtu-$Version-w11-$Arch"
+$StageInstallDir = Join-Path $StageDir "nmr5-rtu-bitbyte-cpp"
+$BaseName = "nmr5-rtu-bitbyte-cpp-$Version-w11-$Arch"
 $CMake = if ($env:CPP_CMAKE_CMD) { $env:CPP_CMAKE_CMD } else { "cmake" }
 
 try {
@@ -34,7 +34,7 @@ try {
     & $CMake --install $BuildDir --prefix $StageInstallDir --config Release
     if ($LASTEXITCODE) { throw "cmake install failed ($LASTEXITCODE)" }
 
-    $ExePath = Join-Path $StageInstallDir "bin\nmr5_rtu.exe"
+    $ExePath = Join-Path $StageInstallDir "bin\nmr5-rtu-bitbyte-cpp.exe"
     if (-not (Test-Path $ExePath)) {
         throw "Executable not found: $ExePath"
     }
@@ -69,9 +69,9 @@ try {
     Compress-Archive -Path (Join-Path $StageInstallDir "*") -DestinationPath $StageZipPath
 
     $StageSingleExe = Join-Path $StageDir "$BaseName.exe"
-    & (Join-Path $RootDir "tools\sfx\make_single_exe.ps1") -Zip $StageZipPath -CacheId "nmr5-rtu-cpp-$Version" `
-        -ExeRel "bin\nmr5_rtu.exe" -Launcher (Join-Path $RootDir "tools\sfx\bin\nmr5_sfx_launcher-$Arch.exe") -Out $StageSingleExe `
-        -VersionFrom (Join-Path $StageInstallDir "bin\nmr5_rtu.exe")
+    & (Join-Path $RootDir "tools\sfx\make_single_exe.ps1") -Zip $StageZipPath -CacheId "nmr5-rtu-bitbyte-cpp-$Version" `
+        -ExeRel "bin\nmr5-rtu-bitbyte-cpp.exe" -Launcher (Join-Path $RootDir "tools\sfx\bin\nmr5_sfx_launcher-$Arch.exe") -Out $StageSingleExe `
+        -VersionFrom (Join-Path $StageInstallDir "bin\nmr5-rtu-bitbyte-cpp.exe")
 
     # Installer (Program Files, Start menu shortcut, uninstaller) from the same app folder.
     $MakeNsis = Get-Command makensis.exe -ErrorAction SilentlyContinue

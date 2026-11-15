@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the self-contained Debian app folder (the NORMAL product): the install tree plus the Qt
-# libraries, plugins and QML modules it needs, bin/qt.conf and the nmr5_rtu launcher. Then checks that
+# libraries, plugins and QML modules it needs, bin/qt.conf and the nmr5-rtu-bitbyte-cpp launcher. Then checks that
 # the bundle resolves and loads only its own Qt.
 # Usage: bundle_debian.sh <install_dir> <bundle_dir>
 set -Eeuo pipefail
@@ -41,8 +41,8 @@ plugins=(
 
 # Prints "soname path" for every shared library the bundle's ELF files resolve; fails on "not found".
 bundle_ldd() {
-    find "$bundle_dir/bin/nmr5_rtu" "$bundle_dir/plugins" "$bundle_dir/qml" "$bundle_dir/lib" \
-        -type f \( -name '*.so' -o -name '*.so.*' -o -name nmr5_rtu \) -print0 |
+    find "$bundle_dir/bin/nmr5-rtu-bitbyte-cpp" "$bundle_dir/plugins" "$bundle_dir/qml" "$bundle_dir/lib" \
+        -type f \( -name '*.so' -o -name '*.so.*' -o -name nmr5-rtu-bitbyte-cpp \) -print0 |
         xargs -0 ldd |
         awk '/not found/ { print "unresolved: " $0 > "/dev/stderr"; bad = 1 }
              $2 == "=>" && $3 ~ /^\// { print $1, $3 }
@@ -55,7 +55,7 @@ mkdir -p "$bundle_dir/lib"
 # Physical path: /proc/<pid>/maps and ldd print resolved paths.
 bundle_dir="$(cd "$bundle_dir" && pwd -P)"
 cp -a "$install_dir/." "$bundle_dir/"
-install -m 755 "$root_dir/tools/sfx/bundle_launcher.sh" "$bundle_dir/nmr5_rtu"
+install -m 755 "$root_dir/tools/sfx/bundle_launcher.sh" "$bundle_dir/nmr5-rtu-bitbyte-cpp"
 install -m 644 "$root_dir/tools/sfx/bundle_qt.conf" "$bundle_dir/bin/qt.conf"
 
 for plugin in "${plugins[@]}"; do
@@ -99,7 +99,7 @@ fi
 
 # Check 2 (runtime): start the bundled app in a clean environment and look at what it mapped. Any Qt
 # or ICU library, plugin or QML module from the system means the bundle is not self-contained.
-env -i HOME="$HOME" PATH=/usr/bin:/bin LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen "$bundle_dir/nmr5_rtu" &
+env -i HOME="$HOME" PATH=/usr/bin:/bin LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen "$bundle_dir/nmr5-rtu-bitbyte-cpp" &
 app_pid=$!
 sleep 4
 if ! kill -0 "$app_pid" 2>/dev/null; then

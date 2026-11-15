@@ -11,6 +11,12 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_
 
 project(NMR5RTU VERSION ${NMR5_VERSION} LANGUAGES CXX)
 
+# Names shared by the three NMR5 RTU apps (Java, Python, C++): the slug names every binary, package and
+# product file; the display name is what the user reads. tests/check_version.cmake pins both.
+set(NMR5_SLUG "nmr5-rtu-bitbyte-cpp")
+set(NMR5_DISPLAY_NAME "NMR5 RTU BitByte (C++)")
+set(NMR5_REPO_URL "https://github.com/mauriciomenon/NMR5_RTU_BitByte_Cpp")
+
 include(GNUInstallDirs)
 include(CTest)
 
@@ -111,8 +117,13 @@ if(APPLE)
 endif()
 
 # WIN32_EXECUTABLE: GUI subsystem on Windows, so no console window opens with the app.
-set_target_properties(nmr5_rtu PROPERTIES OUTPUT_NAME nmr5_rtu WIN32_EXECUTABLE TRUE)
-target_compile_definitions(nmr5_rtu PRIVATE NMR5_VERSION="${PROJECT_VERSION}")
+set_target_properties(nmr5_rtu PROPERTIES OUTPUT_NAME "${NMR5_SLUG}" WIN32_EXECUTABLE TRUE)
+target_compile_definitions(nmr5_rtu PRIVATE
+    NMR5_VERSION="${PROJECT_VERSION}"
+    NMR5_SLUG="${NMR5_SLUG}"
+    NMR5_DISPLAY_NAME="${NMR5_DISPLAY_NAME}"
+    NMR5_REPO_URL="${NMR5_REPO_URL}"
+)
 if(WIN32)
     # Same icon resource as the single-file launcher; Qt uses IDI_ICON1 as the window icon.
     target_sources(nmr5_rtu PRIVATE tools/sfx/app.rc)
@@ -158,22 +169,33 @@ install(TARGETS nmr5_rtu
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
 
+if(UNIX AND NOT APPLE)
+    # Menu entry and icon of the .deb (also harmless inside the app folders).
+    install(FILES tools/linux/${NMR5_SLUG}.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+    install(FILES tools/linux/${NMR5_SLUG}.png DESTINATION ${CMAKE_INSTALL_DATADIR}/pixmaps)
+endif()
+
+# The data folder keeps its old name: a user may have CSV overrides there (src/TableProvider.cpp).
 install(DIRECTORY data/
     DESTINATION ${CMAKE_INSTALL_DATADIR}/nmr5-rtu/data
     FILES_MATCHING PATTERN "*.csv"
 )
 
-set(CPACK_PACKAGE_NAME "nmr5-rtu")
+set(CPACK_PACKAGE_NAME "${NMR5_SLUG}")
 set(CPACK_PACKAGE_VENDOR "Mauricio Menon")
-set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "NMR5 RTU C++20 Qt interface")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "${NMR5_DISPLAY_NAME}: BitByte/PTNO conversion, analog calculator and RTU/cable tables of the NMR5 SCADA")
 set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
 # Products come only from the build shortcuts (build, tests, then packages); the .deb is made there with
 # cpack -G DEB. The built-in "package" target writes into the build tree, never into dist/.
 set(CPACK_GENERATOR "TGZ;ZIP")
-set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Mauricio Menon")
+set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Mauricio Menon <54405514+mauriciomenon@users.noreply.github.com>")
+# "nmr5-rtu" is the package name used up to 0.2.5: apt removes it when this one is installed.
+set(CPACK_DEBIAN_PACKAGE_CONFLICTS "nmr5-rtu")
+set(CPACK_DEBIAN_PACKAGE_REPLACES "nmr5-rtu")
+set(CPACK_DEBIAN_PACKAGE_PROVIDES "nmr5-rtu")
 set(CPACK_DEBIAN_PACKAGE_SECTION "utils")
 set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
-set(CPACK_DEBIAN_FILE_NAME "nmr5-rtu-${PROJECT_VERSION}-debian-${NMR5_DIST_ARCH}.deb")
+set(CPACK_DEBIAN_FILE_NAME "${NMR5_SLUG}-${PROJECT_VERSION}-debian-${NMR5_DIST_ARCH}.deb")
 # QML modules are loaded at runtime, so dpkg-shlibdeps cannot see them.
 set(CPACK_DEBIAN_PACKAGE_DEPENDS "qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-templates, qml6-module-qtqml-workerscript, qml6-module-qtquick-window")
 
