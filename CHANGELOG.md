@@ -2,6 +2,32 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `scripts/VERSION` (fonte unica).
 
+## 1.1.0 - 2026-11-15
+
+### Adicionado
+- Tabela "Canais e protocolos das UTRs" em janela propria, aberta so pelo menu `Tabelas > Canais e protocolos`:
+  UTR, Logic, canal, canal alternativo, endereco no canal, protocolo, tipo do canal, baud, IP e porta das 66
+  UTRs, da base SCADA NMR5 de 2026-07-14 (`RANGER_SORTU` + `RANGER_SOPCP`). Dados em
+  `data/rtu_channel_rows.csv`, gerados por `tools/gen_rtu_channel_table.py`.
+- Tabela "Localizacao das UTRs": linhas `SEMD1` (Logic 102, Link 68) e `SEMD3` (Logic 105, Link 72); os campos
+  de localizacao nao existem na base e aparecem como `-`. A tabela passa de 64 para 66 linhas.
+- Tabela de cabos: os grupos Laranja e Violeta (pares 17-20 ... 37-40) abrem e fecham. Um clique na linha do
+  grupo (ou Enter/Espaco com a linha selecionada) insere logo abaixo as 9 linhas dos condutores, um valor por
+  coluna, conforme o documento 6006-DC-7199-E (padrao de cores do grupo Rosa, pares e fios do grupo); outro
+  clique fecha. A primeira celula do grupo mostra a marca de fechado/aberto. Setas para cima/baixo mudam a
+  linha selecionada da tabela.
+- Teste `compiledTablesMatchCsv`: os CSV de `data/` e as tabelas compiladas em `src/TableData.cpp` tem de ser
+  iguais.
+
+### Alterado
+- Campos numericos (PTNO/BitByte, limites, ranges, valor, INT16, HEX16), mesma regra dos apps Java e Python:
+  espacos de qualquer tipo Unicode no inicio e no fim sao ignorados (tab, espaco sem quebra, U+3000 etc.);
+  depois disso valem so sinal `+`/`-` opcional e digitos ASCII `0-9`, mais ponto ou virgula decimal nos campos
+  decimais e, no HEX16, prefixo `0x` opcional e digitos hexadecimais ASCII. Digitos de outros alfabetos
+  (largura total, arabico-indicos, devanagari), espacos no meio, `_`, letras e sinal duplo sao recusados com a mensagem de erro do campo.
+- Campos decimais nao aceitam mais expoente (`1e3`); `.5` e `5.` continuam validos.
+- HEX16: `0x-1` (sinal depois do prefixo) passa a ser "Valor raw invalido"; `0x0x10` e `0x+ff` tambem.
+
 ## 1.0.0 - 2026-11-14
 
 Nota de atualizacao: o app passa a se chamar `NMR5 RTU BitByte (C++)` e todo binario, pacote e arquivo de release
