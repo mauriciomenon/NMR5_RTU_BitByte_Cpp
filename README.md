@@ -103,8 +103,12 @@ pacotes, sem passo manual. Cada atalho:
    falta e nao pode ser baixado sozinho, sai com codigo 3 e imprime o comando
    exato para copiar e colar. Nada e alterado fora do processo do script
    (PATH, registro e variaveis globais ficam como estao).
-3. Limpa `build/`, `build.stage.*/` e `dist/<os>/<arch>/`, compila em Release,
-   roda os testes, gera todos os pacotes e lista os produtos com tamanho.
+3. Recusa a arvore com alteracoes nao commitadas (codigo 2) e imprime o commit
+   usado, para o pacote corresponder exatamente a um commit.
+4. Limpa `build/` e `build.stage.*/`, compila em Release, roda os testes, gera
+   todos os pacotes numa pasta temporaria e so entao substitui
+   `dist/<os>/<arch>/` (uma falha mantem os produtos anteriores). Lista os
+   produtos com tamanho.
 
 Qualquer falha encerra com codigo diferente de zero.
 
@@ -147,8 +151,8 @@ Debian (ou `wsl -d Debian` no Windows):
 ```
 
 No WSL, rode num clone no disco do Linux (ex.: `~/src/`), nunca na pasta do
-Windows (`/mnt/c/...`, nem por link): o atalho recusa essa pasta e sai com
-codigo 2, porque misturaria `build`/`dist` com o build Windows e o `dpkg-deb`
+Windows (`/mnt/c/...`, nem por link): todos os scripts de build Linux recusam
+essa pasta e saem com codigo 2, porque misturaria `build`/`dist` com o build Windows e o `dpkg-deb`
 rejeita as permissoes 777 do disco do Windows.
 
 Bootstrap no Debian: todas as ferramentas vem do apt. O atalho confere os
@@ -168,7 +172,8 @@ Produtos:
     Qt dentro.
   - `nmr5-rtu-<versao>-debian-<arch>.zip`: a mesma pasta do `.run`, com o
     launcher `nmr5_rtu` na raiz, `bin/`, `lib/`, `plugins/`, `qml/` e `share/`.
-  - `nmr5-rtu-<versao>-debian-<arch>-thin`: so o binario, usa o Qt do sistema.
+  - `nmr5-rtu-<versao>-debian-<arch>-thin`: so o binario, usa o Qt do sistema
+    (sem RUNPATH: nunca carrega bibliotecas da pasta atual).
   - `nmr5-rtu-<versao>-debian-<arch>.deb`: variante do gerenciador de pacotes,
     com o Qt do sistema em `Depends`.
 - Arch/Artix: `nmr5_rtu`, `.zip` e `.tar.zst` (tarball com a arvore de
@@ -189,7 +194,7 @@ sistema) e o app e iniciado em modo offscreen com ambiente limpo para conferir
 em `/proc/<pid>/maps` que nenhum Qt do sistema foi carregado.
 
 Os scripts antigos continuam funcionando: `build_<os>.sh` / `build_w11.ps1`
-(mesmo build, sem conferir arquitetura e sem limpar `dist` antes) e
+(mesmo build, sem conferir arquitetura nem arvore limpa) e
 `build_run_<os>.sh` / `build_run_w11.ps1` (build e depois abre o app). Eles
 publicam em `dist/<os>/<arch>/` somente depois de build, testes e pacote
 concluidos.

@@ -13,7 +13,20 @@ Assert-HostArch -Expected $Arch
 # Bootstrap before cleaning: a missing tool must not cost the previous products.
 Initialize-Nmr5Toolchain -TargetArch $Arch
 
-$Stale = @(Join-Path $RootDir "build"; Join-Path $RootDir "dist\.stage"; Join-Path $RootDir "dist\w11\$Arch")
+# Release products come only from committed sources, so the printed commit names exactly what was packaged.
+if (Test-Path (Join-Path $RootDir ".git")) {
+    $Dirty = & git -C $RootDir status --porcelain --untracked-files=no
+    if ($LASTEXITCODE) { throw "git status failed ($LASTEXITCODE)" }
+    if ($Dirty) {
+        [Console]::Error.WriteLine("Uncommitted changes; commit or stash them before building release products:")
+        $Dirty | ForEach-Object { [Console]::Error.WriteLine($_) }
+        exit 2
+    }
+    Write-Output "Source: $(& git -C $RootDir describe --tags --always) ($(& git -C $RootDir rev-parse HEAD))"
+}
+
+# dist\w11\<arch> is replaced only after build, tests and packaging pass (Publish-Dist in build_w11.ps1).
+$Stale = @(Join-Path $RootDir "build"; Join-Path $RootDir "dist\.stage")
 $Stale += Get-ChildItem -Directory -Path $RootDir -Filter "build.stage.*" | ForEach-Object FullName
 foreach ($Path in $Stale) {
     if (Test-Path $Path) {

@@ -30,8 +30,7 @@ bundle_dir="$stage_dist_dir/nmr5_rtu"
     "$stage_dist_dir/$base_name.run"
 zip_app_dir "$bundle_dir" "$stage_dist_dir/$base_name.zip"
 # Thin product: the bare binary (QML and CSV tables compiled in); needs the Qt apt packages.
-cp "$stage_build_dir/nmr5_rtu" "$stage_dist_dir/$base_name-thin"
-chmod +x "$stage_dist_dir/$base_name-thin"
+copy_without_rpath "$cmake_cmd" "$stage_build_dir/nmr5_rtu" "$stage_dist_dir/$base_name-thin"
 # Package-manager product: the .deb keeps system Qt in Depends, apt installs the runtime.
 cpack --config "$stage_build_dir/CPackConfig.cmake" -G DEB -B "$stage_dist_dir"
 # Keep only final products in dist.

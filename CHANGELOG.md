@@ -2,6 +2,18 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `scripts/VERSION` (fonte unica).
 
+## Nao lancado
+
+### Corrigido
+- Debian `-thin` e `nmr5_rtu` do Arch: o binario saia com um RUNPATH provisorio do CMake que fazia o Linux
+  procurar bibliotecas na pasta atual (uma `libQt6*.so` plantada ali seria carregada); agora sai sem RUNPATH e
+  usa so o Qt do sistema.
+- Todos os scripts de build Linux (nao so os atalhos) recusam a pasta do Windows pelo WSL.
+- Uma falha de build ou de teste nao apaga mais os produtos anteriores de `dist/<os>/<arch>/`.
+
+### Alterado
+- Os atalhos `build_<os>_<arch>` recusam arvore com alteracoes nao commitadas e imprimem o commit usado.
+
 ## 0.2.4 - 2026-11-14
 
 ### Corrigido
