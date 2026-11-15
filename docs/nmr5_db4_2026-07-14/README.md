@@ -17,7 +17,7 @@ lida em modo somente leitura pelo provedor `Microsoft.ACE.OLEDB.16.0` em 2026-11
 
 ## Relacao com a tabela "Localizacao das UTRs" do app
 
-- Coluna `Logic` = `RANGER_SORTU.RTUNUM` (64 de 64 UTRs conferem).
-- Coluna `Link` = `RANGER_SORTU.PHYADD`, o endereco fisico da UTR no seu canal (63 de 64 conferem em 2026-11-13;
-  a divergencia era a UTR506-1).
+- Coluna `Logic` = `RANGER_SORTU.RTUNUM` (66 de 66 linhas conferem, incluindo SEMD1 e SEMD3).
+- Coluna `Link` = `RANGER_SORTU.PHYADD`, o endereco fisico da UTR no seu canal (63 de 64 conferiam em 2026-11-13;
+  a divergencia era a UTR506-1). SEMD1 e SEMD3, incluidas em 2026-11-15, conferem.
 - Os campos de localizacao (painel, local, unidade, cota, eixo) nao existem na base.

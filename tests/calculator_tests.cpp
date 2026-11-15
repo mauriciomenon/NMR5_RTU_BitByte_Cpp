@@ -57,6 +57,10 @@ private slots:
     void pointRoundTrip();
     void cableTableMatchesSourceDocument();
     void analogEdgeParityWithPython();
+    void inputGrammar();
+    void channelTable();
+    void compiledTablesMatchCsv();
+    void cableGroupsExpand();
 };
 
 void CalculatorTests::analogMeasuredInput()
@@ -482,9 +486,16 @@ void CalculatorTests::backendHugeRawInputIsFlagged()
 void CalculatorTests::tableDataFallbackComplete()
 {
     const QVariantList rtuRows = TableData::rtuRows();
-    QCOMPARE(rtuRows.size(), 64);
+    QCOMPARE(rtuRows.size(), 66);
     const QVariantMap lastRtu = rtuRows.last().toMap();
-    QCOMPARE(lastRtu.value(QStringLiteral("utr")).toString(), QStringLiteral("UTR670-2"));
+    QCOMPARE(lastRtu.value(QStringLiteral("utr")).toString(), QStringLiteral("SEMD3"));
+    QCOMPARE(lastRtu.value(QStringLiteral("logic")).toString(), QStringLiteral("105"));
+    QCOMPARE(lastRtu.value(QStringLiteral("link")).toString(), QStringLiteral("72"));
+    QCOMPARE(lastRtu.value(QStringLiteral("som")).toString(), QStringLiteral("-"));
+    const QVariantMap semd1 = rtuRows.at(64).toMap();
+    QCOMPARE(semd1.value(QStringLiteral("utr")).toString(), QStringLiteral("SEMD1"));
+    QCOMPARE(semd1.value(QStringLiteral("logic")).toString(), QStringLiteral("102"));
+    QCOMPARE(semd1.value(QStringLiteral("link")).toString(), QStringLiteral("68"));
 
     const QVariantList cableRows = TableData::cableRows();
     QCOMPARE(cableRows.size(), 42);
@@ -515,8 +526,9 @@ void CalculatorTests::analogEdgeParityWithPython()
     QCOMPARE(bottom.value(QStringLiteral("rawHex")).toString(), QStringLiteral("0x8000"));
 
     // A range that overflows double is an error, not inf in the result.
+    const QString huge = QLatin1Char('1') + QString(308, QLatin1Char('0')); // 1e308: the fields take no exponent
     const QVariantMap overflow = backend.calculateAnalog(
-        QStringLiteral("4"), QStringLiteral("20"), QStringLiteral("-1e308"), QStringLiteral("1e308"),
+        QStringLiteral("4"), QStringLiteral("20"), QLatin1Char('-') + huge, huge,
         QStringLiteral("5"), QStringLiteral("measured"));
     QVERIFY(!overflow.value(QStringLiteral("ok")).toBool());
 }
@@ -570,7 +582,7 @@ QVariantMap analogDefault(const QString& value, const QString& mode)
 void CalculatorTests::backendRejectsNegativeHex()
 {
     const QString rangeMessage = QStringLiteral("HEX16 deve estar entre 0x0000 e 0xffff.");
-    for (const char* text : {"-1", "-0x1", "0x-1", "-ffffffff", "-8000"}) {
+    for (const char* text : {"-1", "-0x1", "-ffffffff", "-8000"}) {
         const QVariantMap result = analogDefault(QString::fromLatin1(text), QStringLiteral("raw_hex16"));
         QVERIFY2(!result.value(QStringLiteral("ok")).toBool(), text);
         QCOMPARE(result.value(QStringLiteral("message")).toString(), rangeMessage);
@@ -790,6 +802,243 @@ void CalculatorTests::pointRoundTrip()
             QCOMPARE(reverse.value, ptno);
         }
     }
+}
+
+// Input grammar shared by the three apps (same table in the Java and Python repos): Unicode whitespace is
+// trimmed, then only an optional sign and ASCII digits are a number.
+void CalculatorTests::inputGrammar()
+{
+    struct Case {
+        const char16_t* text;
+        bool ok;
+        int value;
+    };
+    const Case cases[] = {
+        {u" 7 ", true, 7},
+        {u"\t+5\u00a0", true, 5},
+        {u"-0", true, 0},
+        {u"\u3000 9 \u3000", true, 9},
+        {u"\u20078\u202f\u001f", true, 8},
+        {u"\uff11\uff12", false, 0}, // fullwidth 12
+        {u"\u0663", false, 0}, // Arabic-Indic 3
+        {u"\u0969", false, 0}, // Devanagari 3
+        {u"1 2", false, 0},
+        {u"1\u00a02", false, 0},
+        {u"1_0", false, 0},
+        {u"++1", false, 0},
+        {u"+-1", false, 0},
+        {u"1x", false, 0},
+        {u"", false, 0},
+        {u" ", false, 0},
+        {u"\u3000", false, 0},
+    };
+    const AppBackend backend;
+    for (const Case& item : cases) {
+        const QString text = QString::fromUtf16(item.text);
+        const QByteArray label = text.toUtf8().toPercentEncoding();
+
+        // PTNO / BitByte field.
+        const PointResult point = PointCalculator::bitbyteFromPtno(text);
+        QVERIFY2(point.ok == item.ok, label.constData());
+        if (item.ok) {
+            QCOMPARE(point.value, item.value);
+        } else {
+            QCOMPARE(point.message, QStringLiteral("Entrada invalida"));
+        }
+        QCOMPARE(PointCalculator::ptnoFromBitbyte(text).message == QStringLiteral("Entrada invalida"), !item.ok);
+
+        // Analog fields: every decimal field, then the INT16 and HEX16 values.
+        const QStringList messages{
+            QStringLiteral("Limite inferior invalido"),
+            QStringLiteral("Limite superior invalido"),
+            QStringLiteral("Range inferior invalido"),
+            QStringLiteral("Range superior invalido"),
+            QStringLiteral("Valor medido invalido"),
+        };
+        for (qsizetype field = 0; field < messages.size(); ++field) {
+            QStringList args{
+                QStringLiteral("4"), QStringLiteral("20"), QStringLiteral("0"), QStringLiteral("10"), QStringLiteral("5")};
+            args[field] = text;
+            const QVariantMap result = backend.calculateAnalog(
+                args.at(0), args.at(1), args.at(2), args.at(3), args.at(4), QStringLiteral("measured"));
+            const QString message = result.value(QStringLiteral("message")).toString();
+            // A valid number can still fail a range rule (e.g. limit 0); only the parse error is checked.
+            QVERIFY2((message == messages.at(field)) == !item.ok, label.constData());
+        }
+        const QVariantMap measured = analogDefault(text, QStringLiteral("measured"));
+        if (item.ok) {
+            QVERIFY2(measured.value(QStringLiteral("ok")).toBool(), label.constData());
+            QCOMPARE(measured.value(QStringLiteral("measured")).toDouble(), static_cast<double>(item.value));
+        }
+        for (const char* mode : {"raw_int16", "raw_hex16"}) {
+            const QVariantMap raw = analogDefault(text, QString::fromLatin1(mode));
+            QVERIFY2(raw.value(QStringLiteral("ok")).toBool() == item.ok, label.constData());
+            if (item.ok) {
+                QCOMPARE(raw.value(QStringLiteral("rawInt")).toInt(), item.value);
+            } else {
+                QCOMPARE(raw.value(QStringLiteral("message")).toString(), QStringLiteral("Valor raw invalido"));
+            }
+        }
+    }
+
+    // Decimal and hex fields keep their separator, 0x prefix and hex letters; no exponent, "inf" or "nan".
+    for (const char16_t* text : {u"\u00a01,5\t", u" 1.5 ", u"+1.5", u"1.50"}) {
+        const QVariantMap result = analogDefault(QString::fromUtf16(text), QStringLiteral("measured"));
+        QVERIFY(result.value(QStringLiteral("ok")).toBool());
+        QCOMPARE(result.value(QStringLiteral("measured")).toDouble(), 1.5);
+    }
+    for (const char16_t* text : {u"1.5.2", u"1,5,2", u"1 ,5", u"\uff11.5", u"1\u066b5", u"1_0.5", u"--1.5", u"abc",
+             u"1e3", u"15e-1", u"inf", u"nan", u"0x10", u"."}) {
+        const QVariantMap result = analogDefault(QString::fromUtf16(text), QStringLiteral("measured"));
+        QVERIFY(!result.value(QStringLiteral("ok")).toBool());
+        QCOMPARE(result.value(QStringLiteral("message")).toString(), QStringLiteral("Valor medido invalido"));
+    }
+    const QVariantMap hex = analogDefault(QString::fromUtf16(u"\u3000 0x7FfF\u00a0"), QStringLiteral("raw_hex16"));
+    QVERIFY(hex.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(hex.value(QStringLiteral("rawInt")).toInt(), 32767);
+    const QVariantMap half = analogDefault(QStringLiteral(" +,5 "), QStringLiteral("measured"));
+    QCOMPARE(half.value(QStringLiteral("measured")).toDouble(), 0.5);
+    QCOMPARE(analogDefault(QStringLiteral(".5"), QStringLiteral("measured")).value(QStringLiteral("measured")).toDouble(), 0.5);
+    QCOMPARE(analogDefault(QStringLiteral("5."), QStringLiteral("measured")).value(QStringLiteral("measured")).toDouble(), 5.0);
+    QCOMPARE(analogDefault(QStringLiteral("+8000"), QStringLiteral("raw_hex16")).value(QStringLiteral("rawInt")).toInt(), -32768);
+    QCOMPARE(analogDefault(QStringLiteral("+0Xff"), QStringLiteral("raw_hex16")).value(QStringLiteral("rawInt")).toInt(), 255);
+    QCOMPARE(analogDefault(QStringLiteral("-0x0"), QStringLiteral("raw_hex16")).value(QStringLiteral("rawInt")).toInt(), 0);
+    for (const char16_t* text : {u"7f ff", u"7f_ff", u"\uff17f", u"0x", u"7g", u"\u0663", u"0x0x10", u"0x+ff", u"0x-1",
+             u"\uff46\uff46", u"0x\u0661", u"+-ff", u"x10"}) {
+        const QVariantMap result = analogDefault(QString::fromUtf16(text), QStringLiteral("raw_hex16"));
+        QVERIFY(!result.value(QStringLiteral("ok")).toBool());
+        QCOMPARE(result.value(QStringLiteral("message")).toString(), QStringLiteral("Valor raw invalido"));
+    }
+}
+
+void CalculatorTests::channelTable()
+{
+    const QVariantList rows = TableData::channelRows();
+    QCOMPARE(rows.size(), 66);
+    QCOMPARE(TableProvider().channelRows().size(), 66);
+
+    QHash<QString, QVariantMap> byUtr;
+    for (const QVariant& value : rows) {
+        const QVariantMap row = value.toMap();
+        byUtr.insert(row.value(QStringLiteral("utr")).toString(), row);
+    }
+    QCOMPARE(byUtr.size(), 66);
+    const auto cell = [&byUtr](const char* utr, const char* key) {
+        return byUtr.value(QString::fromLatin1(utr)).value(QString::fromLatin1(key)).toString();
+    };
+
+    QCOMPARE(cell("UTR501", "canal"), QStringLiteral("1"));
+    QCOMPARE(cell("UTR501", "canal_alternativo"), QStringLiteral("129"));
+    QCOMPARE(cell("UTR501", "endereco"), QStringLiteral("1"));
+    QCOMPARE(cell("UTR501", "protocolo"), QStringLiteral("IEC 60870-5-101"));
+    QCOMPARE(cell("UTR501", "tipo_canal"), QStringLiteral("PCI"));
+    QCOMPARE(cell("UTR501", "baud"), QStringLiteral("19200"));
+    QCOMPARE(cell("UTR501", "ip"), QString());
+
+    QCOMPARE(cell("UTR506", "canal"), QStringLiteral("73"));
+    QCOMPARE(cell("UTR506", "endereco"), QStringLiteral("1"));
+    QCOMPARE(cell("UTR506", "protocolo"), QStringLiteral("IEC 60870-5-104"));
+    QCOMPARE(cell("UTR506", "tipo_canal"), QStringLiteral("TCP"));
+    QCOMPARE(cell("UTR506", "baud"), QString());
+    QCOMPARE(cell("UTR506", "ip"), QStringLiteral("172.31.93.14"));
+    QCOMPARE(cell("UTR506", "porta"), QStringLiteral("2404"));
+
+    QCOMPARE(cell("UTR506-1", "ip"), QStringLiteral("172.31.93.56"));
+    QCOMPARE(cell("SEMD3", "logic"), QStringLiteral("105"));
+    QCOMPARE(cell("SEMD3", "canal"), QStringLiteral("71"));
+
+    // Same UTRs, in the same order, as the location table.
+    const QVariantList rtuRows = TableData::rtuRows();
+    for (qsizetype i = 0; i < rows.size(); ++i) {
+        QCOMPARE(rows.at(i).toMap().value(QStringLiteral("utr")), rtuRows.at(i).toMap().value(QStringLiteral("utr")));
+        QCOMPARE(rows.at(i).toMap().value(QStringLiteral("logic")), rtuRows.at(i).toMap().value(QStringLiteral("logic")));
+    }
+}
+
+// The CSV files (embedded in the app) and the compiled fallback in TableData.cpp must change together.
+void CalculatorTests::compiledTablesMatchCsv()
+{
+    const QString dataDir = QStringLiteral(NMR5_SOURCE_DIR "/data/");
+    QString error;
+    QCOMPARE(TableData::rtuRowsFromCsv(dataDir + QStringLiteral("rtu_rows.csv"), &error), TableData::rtuRows());
+    QCOMPARE(error, QString());
+    QCOMPARE(TableData::cableRowsFromCsv(dataDir + QStringLiteral("cable_rows.csv"), &error), TableData::cableRows());
+    QCOMPARE(error, QString());
+    QCOMPARE(
+        TableData::channelRowsFromCsv(dataDir + QStringLiteral("rtu_channel_rows.csv"), &error),
+        TableData::channelRows());
+    QCOMPARE(error, QString());
+}
+
+// The Laranja/Violeta group rows open into their 9 conductors (doc 6006-DC-7199-E).
+void CalculatorTests::cableGroupsExpand()
+{
+    const QStringList colors{
+        QStringLiteral("Azul/Preto"), QStringLiteral("Vermelho/Branco"), QStringLiteral("Cinza/Preto"),
+        QStringLiteral("Amarelo/Branco"), QStringLiteral("Verde/Preto"), QStringLiteral("Marrom/Branco"),
+        QStringLiteral("Preto/Preto"), QStringLiteral("Branco/Branco"), QStringLiteral("Ciano/-")};
+    QHash<QString, QVariantMap> byWire;
+    int groups = 0;
+    for (const QVariant& value : TableData::cableRows()) {
+        const QVariantMap group = value.toMap();
+        const QVariantList children = group.value(QStringLiteral("children")).toList();
+        const bool isGroup = group.value(QStringLiteral("fio")).toString().contains(QLatin1Char('-'));
+        QCOMPARE(!children.isEmpty(), isGroup);
+        QVERIFY(!group.contains(QStringLiteral("child")));
+        if (!isGroup) {
+            continue;
+        }
+        ++groups;
+        QCOMPARE(children.size(), 9);
+        const QStringList pares = group.value(QStringLiteral("par")).toString().split(QLatin1Char('-'));
+        const QStringList fios = group.value(QStringLiteral("fio")).toString().split(QLatin1Char('-'));
+        for (int i = 0; i < 9; ++i) {
+            const QVariantMap child = children.at(i).toMap();
+            const auto text = [&child](const char* key) { return child.value(QString::fromLatin1(key)).toString(); };
+            QVERIFY(child.value(QStringLiteral("child")).toBool());
+            QVERIFY(!child.contains(QStringLiteral("children")));
+            QCOMPARE(text("cor") + QLatin1Char('/') + text("pb"), colors.at(i));
+            QCOMPARE(text("par"), i < 8 ? QString::number(pares.first().toInt() + (i / 2)) : QStringLiteral("-"));
+            QCOMPARE(text("fio").size(), 2);
+            QCOMPARE(text("fio").toInt(), fios.first().toInt() + i);
+            QCOMPARE(text("anilha"), group.value(QStringLiteral("anilha")).toString());
+            QCOMPARE(text("corAnilha"), group.value(QStringLiteral("corAnilha")).toString());
+            byWire.insert(text("fio"), child);
+        }
+        // First and last conductor are the ends of the group's ranges.
+        QCOMPARE(children.first().toMap().value(QStringLiteral("fio")).toString(), fios.first());
+        QCOMPARE(children.last().toMap().value(QStringLiteral("fio")).toString(), fios.last());
+        QCOMPARE(children.at(7).toMap().value(QStringLiteral("par")).toString(), pares.last());
+    }
+    QCOMPARE(groups, 6);
+    QCOMPARE(byWire.size(), 54);
+
+    const QVariantMap wire95 = byWire.value(QStringLiteral("95"));
+    QCOMPARE(wire95.value(QStringLiteral("cor")).toString(), QStringLiteral("Verde"));
+    QCOMPARE(wire95.value(QStringLiteral("pb")).toString(), QStringLiteral("Preto"));
+    QCOMPARE(wire95.value(QStringLiteral("par")).toString(), QStringLiteral("35"));
+    QCOMPARE(wire95.value(QStringLiteral("anilha")).toString(), QStringLiteral("I"));
+    QCOMPARE(wire95.value(QStringLiteral("corAnilha")).toString(), QStringLiteral("Violeta"));
+    const QVariantMap wire09 = byWire.value(QStringLiteral("09"));
+    QCOMPARE(wire09.value(QStringLiteral("cor")).toString(), QStringLiteral("Ciano"));
+    QCOMPARE(wire09.value(QStringLiteral("par")).toString(), QStringLiteral("-"));
+    QCOMPARE(wire09.value(QStringLiteral("corAnilha")).toString(), QStringLiteral("Violeta"));
+
+    // Opening one group puts its 9 conductors, as rows of their own, right below it; closing removes them.
+    const QVariantList closed = TableData::cableRows();
+    QCOMPARE(closed.size(), 42);
+    const QString groupText = closed.at(36).toMap().value(QStringLiteral("text")).toString();
+    QCOMPARE(groupText, QStringLiteral("- - 17-20 51-59 i laranja"));
+    const TableProvider provider;
+    const QVariantList open = provider.expandedRows(closed, {{groupText, true}});
+    QCOMPARE(open.size(), 51);
+    QCOMPARE(open.mid(0, 37), closed.mid(0, 37));
+    QCOMPARE(open.mid(37, 9), closed.at(36).toMap().value(QStringLiteral("children")).toList());
+    QCOMPARE(open.at(37).toMap().value(QStringLiteral("fio")).toString(), QStringLiteral("51"));
+    QCOMPARE(open.at(45).toMap().value(QStringLiteral("cor")).toString(), QStringLiteral("Ciano"));
+    QCOMPARE(open.mid(46), closed.mid(37));
+    QCOMPARE(provider.expandedRows(closed, {{groupText, false}}).size(), 42);
+    QCOMPARE(provider.expandedRows(closed, {}), closed);
 }
 
 QTEST_APPLESS_MAIN(CalculatorTests)

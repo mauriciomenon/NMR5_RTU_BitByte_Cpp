@@ -47,6 +47,7 @@ set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 add_library(nmr5_calculators STATIC
     src/AnalogCalculator.cpp
     src/AnalogCalculator.h
+    src/InputText.h
     src/PointCalculator.cpp
     src/PointCalculator.h
 )
@@ -85,6 +86,7 @@ qt_add_resources(nmr5_rtu table_data
     FILES
         data/rtu_rows.csv
         data/cable_rows.csv
+        data/rtu_channel_rows.csv
 )
 
 qt_add_qml_module(nmr5_rtu
@@ -155,6 +157,9 @@ if(BUILD_TESTING)
             Qt6::Gui
             Qt6::Test
     )
+
+    # compiledTablesMatchCsv reads data/*.csv from the source tree.
+    target_compile_definitions(nmr5_calculator_tests PRIVATE NMR5_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 
     add_test(NAME nmr5_calculator_tests COMMAND nmr5_calculator_tests)
     if(WIN32)

@@ -1,6 +1,7 @@
 #include "AppBackend.h"
 
 #include "AnalogCalculator.h"
+#include "InputText.h"
 #include "PointCalculator.h"
 
 #include <cmath>
@@ -27,7 +28,10 @@ const QString rawHex16 = QStringLiteral("raw_hex16");
 
 double parseDecimal(const QString& value, bool* ok)
 {
-    QString text = value.trimmed();
+    QString text = InputText::clean(value, InputText::Decimal, ok);
+    if (!*ok) {
+        return 0.0;
+    }
     if (text.contains(QLatin1Char(',')) && !text.contains(QLatin1Char('.'))) {
         text.replace(QLatin1Char(','), QLatin1Char('.'));
     }
@@ -41,13 +45,29 @@ double parseDecimal(const QString& value, bool* ok)
 
 int parseHex16ToInt(const QString& value, bool* ok, QString* error)
 {
-    QString text = value.trimmed().toLower();
-    if (text.startsWith(QStringLiteral("0x"))) {
-        text = text.mid(2);
-    }
-    const qlonglong rawValue = text.toLongLong(ok, 16);
+    QString text = InputText::clean(value, InputText::Hex, ok).toLower();
     if (!*ok) {
         return 0;
+    }
+    // Grammar (same in the Java and Python apps): [+-] [0x] hex digits.
+    const bool negative = text.startsWith(QLatin1Char('-'));
+    if (negative || text.startsWith(QLatin1Char('+'))) {
+        text.remove(0, 1);
+    }
+    if (text.startsWith(QStringLiteral("0x"))) {
+        text.remove(0, 2);
+    }
+    // toLongLong would take a second sign or prefix here ("0x+ff", "0x0x10").
+    text = InputText::clean(text, QLatin1StringView("0123456789abcdef"), ok);
+    if (!*ok) {
+        return 0;
+    }
+    qlonglong rawValue = text.toLongLong(ok, 16);
+    if (!*ok) {
+        return 0;
+    }
+    if (negative) {
+        rawValue = -rawValue;
     }
     if (rawValue < 0 || rawValue > 0xFFFF) {
         *ok = false;
@@ -117,7 +137,8 @@ ParsedAnalogInput parseAnalogInput(
             : (hexError.isEmpty() ? QStringLiteral("Valor raw invalido") : hexError);
     } else if (inputMode == AnalogModeId::rawInt16) {
         parsed.mode = AnalogInputMode::RawInt16;
-        parsed.inputValue = static_cast<double>(value.toLongLong(&ok));
+        const QString text = InputText::clean(value, InputText::Integer, &ok);
+        parsed.inputValue = ok ? static_cast<double>(text.toLongLong(&ok)) : 0.0;
         parsed.error = ok ? QString() : QStringLiteral("Valor raw invalido");
     } else {
         parsed.error = QStringLiteral("Modo analogico invalido");

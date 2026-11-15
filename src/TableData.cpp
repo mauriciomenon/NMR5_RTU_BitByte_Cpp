@@ -46,7 +46,7 @@ QVariantMap makeCableRow(
     const QString text = QStringList{cor, pb, par, fio, anilha, corAnilha}
         .join(QStringLiteral(" "))
         .toLower();
-    return {
+    QVariantMap row{
         {QStringLiteral("cor"), cor},
         {QStringLiteral("pb"), pb},
         {QStringLiteral("par"), par},
@@ -55,6 +55,65 @@ QVariantMap makeCableRow(
         {QStringLiteral("corAnilha"), corAnilha},
         {QStringLiteral("text"), text},
     };
+
+    // A group row (Laranja/Violeta: pares "17-20", fios "51-59") stands for 9 conductors that repeat the
+    // Rosa pattern of doc 6006-DC-7199-E. They go in "children"; the table shows them when the row is
+    // expanded. The conductor rows have no range, so this does not recurse further.
+    static const char* const pattern[9][2] = {
+        {"Azul", "Preto"}, {"Vermelho", "Branco"}, {"Cinza", "Preto"}, {"Amarelo", "Branco"}, {"Verde", "Preto"},
+        {"Marrom", "Branco"}, {"Preto", "Preto"}, {"Branco", "Branco"}, {"Ciano", "-"},
+    };
+    const QStringList pares = par.split(QLatin1Char('-'));
+    const QStringList fios = fio.split(QLatin1Char('-'));
+    bool parOk = false;
+    bool fioOk = false;
+    const int firstPar = pares.first().toInt(&parOk);
+    const int firstFio = fios.first().toInt(&fioOk);
+    if (pares.size() == 2 && fios.size() == 2 && parOk && fioOk) {
+        QVariantList children;
+        for (int i = 0; i < 9; ++i) {
+            QVariantMap child = makeCableRow(
+                QLatin1String(pattern[i][0]),
+                QLatin1String(pattern[i][1]),
+                i < 8 ? QString::number(firstPar + (i / 2)) : QStringLiteral("-"),
+                QStringLiteral("%1").arg(firstFio + i, 2, 10, QLatin1Char('0')),
+                anilha,
+                corAnilha);
+            child.insert(QStringLiteral("child"), true);
+            children.append(child);
+        }
+        row.insert(QStringLiteral("children"), children);
+    }
+    return row;
+}
+
+// Row keys are the CSV column names of data/rtu_channel_rows.csv.
+const QStringList& channelColumns()
+{
+    static const QStringList columns{
+        QStringLiteral("utr"),
+        QStringLiteral("logic"),
+        QStringLiteral("canal"),
+        QStringLiteral("canal_alternativo"),
+        QStringLiteral("endereco"),
+        QStringLiteral("protocolo"),
+        QStringLiteral("tipo_canal"),
+        QStringLiteral("baud"),
+        QStringLiteral("ip"),
+        QStringLiteral("porta"),
+    };
+    return columns;
+}
+
+QVariantMap makeChannelRow(const QStringList& fields)
+{
+    const QStringList& columns = channelColumns();
+    Q_ASSERT(fields.size() == columns.size());
+    QVariantMap row{{QStringLiteral("text"), fields.join(QStringLiteral(" ")).toLower()}};
+    for (qsizetype i = 0; i < columns.size(); ++i) {
+        row.insert(columns.at(i), fields.at(i));
+    }
+    return row;
 }
 
 QStringList splitCsvLine(const QString& line)
@@ -218,6 +277,9 @@ QVariantList TableData::rtuRows()
         makeRtuRow("UTR670-1", "T75A05", "82", "64", "Casa de Forca", "U9A", "131", "C-D"),
         makeRtuRow("UTR570-1", "T75A03", "84", "70", "Casa de Forca", "U9A", "131", "C-D"),
         makeRtuRow("UTR670-2", "T75A06", "87", "71", "Casa de Forca", "U10", "131", "C-D"),
+        // Not in the location documents: only Logic and Link come from the SCADA database.
+        makeRtuRow("SEMD1", "-", "102", "68", "-", "-", "-", "-"),
+        makeRtuRow("SEMD3", "-", "105", "72", "-", "-", "-", "-"),
     };
 }
 
@@ -269,6 +331,78 @@ QVariantList TableData::cableRows()
     };
 }
 
+QVariantList TableData::channelRows()
+{
+    return {
+        makeChannelRow({"UTR501", "1", "1", "129", "1", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR502", "2", "2", "130", "2", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR503", "3", "3", "131", "3", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR504", "4", "4", "132", "4", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR505", "5", "5", "133", "5", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR506", "6", "73", "201", "1", "IEC 60870-5-104", "TCP", "", "172.31.93.14", "2404"}),
+        makeChannelRow({"UTR507", "7", "7", "135", "7", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR508", "8", "8", "136", "8", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR509", "9", "9", "137", "9", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR610", "10", "10", "138", "10", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR611", "11", "11", "139", "11", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR612", "12", "12", "140", "12", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR613", "13", "13", "141", "13", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR614", "14", "14", "142", "14", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR615", "15", "15", "143", "15", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR616", "16", "16", "144", "16", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR617", "17", "17", "145", "17", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR618", "18", "18", "146", "18", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR520", "20", "19", "147", "19", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR520-1", "21", "20", "148", "20", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR521", "22", "21", "149", "21", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR522", "23", "22", "150", "22", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR620", "24", "23", "151", "23", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR621", "25", "24", "152", "24", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR622", "26", "25", "153", "25", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR622-1", "27", "26", "154", "26", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR530", "30", "27", "155", "27", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR531", "31", "28", "156", "28", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR532", "32", "29", "157", "29", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR533", "33", "30", "158", "30", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR534", "34", "31", "159", "31", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR534-1", "35", "36", "164", "32", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR630", "36", "37", "165", "33", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR631", "37", "38", "166", "34", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR632", "38", "39", "167", "35", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR633", "39", "40", "168", "36", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR634", "40", "41", "169", "37", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR540", "41", "42", "170", "38", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR541", "42", "43", "171", "39", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR640", "43", "44", "172", "40", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR641", "44", "45", "173", "41", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR501-1", "51", "46", "174", "43", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR502-1", "52", "47", "175", "44", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR503-1", "53", "48", "176", "45", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR504-1", "54", "49", "177", "46", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR505-1", "55", "50", "178", "47", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR506-1", "56", "74", "202", "1", "IEC 60870-5-104", "TCP", "", "172.31.93.56", "2404"}),
+        makeChannelRow({"UTR507-1", "57", "52", "180", "49", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR508-1", "58", "53", "181", "50", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR509-1", "59", "54", "182", "51", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR610-1", "60", "55", "183", "52", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR611-1", "61", "56", "184", "53", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR612-1", "62", "57", "185", "54", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR613-1", "63", "58", "186", "55", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR614-1", "64", "59", "187", "56", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR615-1", "65", "60", "188", "57", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR616-1", "66", "61", "189", "58", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR617-1", "67", "62", "190", "59", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR618-1", "68", "63", "191", "60", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR550", "80", "64", "192", "62", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR570-2", "81", "65", "193", "63", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR670-1", "82", "66", "194", "64", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR570-1", "84", "34", "162", "70", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"UTR670-2", "87", "35", "163", "71", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"SEMD1", "102", "67", "195", "68", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+        makeChannelRow({"SEMD3", "105", "71", "199", "72", "IEC 60870-5-101", "PCI", "19200", "", ""}),
+    };
+}
+
 QVariantList TableData::rtuRowsFromCsv(const QString& filePath, QString* error)
 {
     static const QStringList expectedHeader{
@@ -313,4 +447,22 @@ QVariantList TableData::cableRowsFromCsv(const QString& filePath, QString* error
             fields.at(4),
             fields.at(5));
     }, error);
+}
+
+QVariantList TableData::channelRowsFromCsv(const QString& filePath, QString* error)
+{
+    return rowsFromCsv(filePath, channelColumns(), makeChannelRow, error);
+}
+
+QVariantList TableData::expandedRows(const QVariantList& rows, const QVariantMap& openGroups)
+{
+    QVariantList shown;
+    for (const QVariant& value : rows) {
+        shown.append(value);
+        const QVariantMap row = value.toMap();
+        if (openGroups.value(row.value(QStringLiteral("text")).toString()).toBool()) {
+            shown.append(row.value(QStringLiteral("children")).toList());
+        }
+    }
+    return shown;
 }

@@ -55,6 +55,7 @@ TableProvider::TableProvider(QObject* parent)
     : QObject(parent)
     , rtuRows_(TableData::rtuRows())
     , cableRows_(TableData::cableRows())
+    , channelRows_(TableData::channelRows())
 {
     rebuildSearchIndexes();
     refreshFilteredRows();
@@ -69,6 +70,11 @@ QVariantList TableProvider::rtuRows() const
 QVariantList TableProvider::cableRows() const
 {
     return cableRows_;
+}
+
+QVariantList TableProvider::channelRows() const
+{
+    return channelRows_;
 }
 
 QVariantList TableProvider::filteredRtuRows() const
@@ -126,6 +132,10 @@ void TableProvider::loadExternalRows()
         QStringLiteral("cable_rows.csv"),
         TableData::cableRowsFromCsv,
         TableData::cableRows);
+    channelRows_ = loadRows(
+        QStringLiteral("rtu_channel_rows.csv"),
+        TableData::channelRowsFromCsv,
+        TableData::channelRows);
     rebuildSearchIndexes();
     refreshFilteredRows();
     emit rowsChanged();
@@ -163,4 +173,9 @@ QVariantList TableProvider::filterRows(
         }
     }
     return filtered;
+}
+
+QVariantList TableProvider::expandedRows(const QVariantList& rows, const QVariantMap& openGroups) const
+{
+    return TableData::expandedRows(rows, openGroups);
 }

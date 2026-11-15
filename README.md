@@ -263,9 +263,10 @@ a mao nos outros casos:
 | Tabela | Fonte | Verificacao |
 |---|---|---|
 | Codigo e cores dos cabos de UTRs (`data/cable_rows.csv`, `src/TableData.cpp`) | Documento Itaipu `6006-DC-7199-E R1`, "Tabla de correspondencia para diagramas de interconexiones - cables para TADMIC y SCADA", copia em `docs/6006-DC-7199-E_R1.pdf` | Teste `cableTableMatchesSourceDocument` fixa as linhas agrupadas do documento; em 2026-11-13 o fio do grupo II Laranja foi corrigido de 61-99 para 61-69 |
-| Localizacao das UTRs (`data/rtu_rows.csv`, `src/TableData.cpp`) | Configuracao do SCADA NMR5 (UTRs e seus canais/enlaces de comunicacao); nao ha documento publicado | Logic = `RTUNUM` e Link = `PHYADD` conferidos com a base NMR5 de 2026-07-14 nas UTRs IEC 60870-5-101; UTR506 e UTR506-1 usam IEC 60870-5-104 e mantem o Link historico, com observacao abaixo da tabela |
+| Localizacao das UTRs (`data/rtu_rows.csv`, `src/TableData.cpp`) | Configuracao do SCADA NMR5 (UTRs e seus canais/enlaces de comunicacao); nao ha documento publicado | Logic = `RTUNUM` e Link = `PHYADD` conferidos com a base NMR5 de 2026-07-14 nas UTRs IEC 60870-5-101; UTR506 e UTR506-1 usam IEC 60870-5-104 e mantem o Link historico, com observacao abaixo da tabela; SEMD1 e SEMD3 tem so Logic e Link (da base), os demais campos ficam `-` |
+| Canais e protocolos das UTRs (`data/rtu_channel_rows.csv`, `src/TableData.cpp`) | Base SCADA NMR5 de 2026-07-14, `RANGER_SORTU` + `RANGER_SOPCP` (copia em `docs/nmr5_db4_2026-07-14/`); gerado por `uv run --no-project python tools/gen_rtu_channel_table.py` | Teste `channelTable` fixa 66 linhas e os valores de UTR501, UTR506, UTR506-1 e SEMD3 |
 
-O CSV e o `TableData.cpp` precisam mudar juntos. Ao alterar uma tabela, cite a fonte aqui e atualize o teste.
+O CSV e o `TableData.cpp` precisam mudar juntos (o teste `compiledTablesMatchCsv` falha se divergirem). Ao alterar uma tabela, cite a fonte aqui e atualize o teste.
 
 ## Requisitos para compilar
 
@@ -368,6 +369,16 @@ no `PATH`; para um app que abre sozinho use o atalho de build.
   build Release e `ctest`, sem gerar pacote. `.gitlab-ci.yml` (nao executado
   hoje) roda o atalho `build_debian_amd64.sh` inteiro.
 
+## Tabelas
+
+A janela principal mostra "Localizacao das UTRs" (66 linhas, com SEMD1 e SEMD3 no fim) e a tabela de cabos.
+Na tabela de cabos, as linhas dos grupos Laranja e Violeta abrem com um clique (ou Enter/Espaco com a linha
+selecionada): as 9 linhas dos condutores do grupo aparecem logo abaixo, uma por fio; outro clique fecha.
+
+O menu `Tabelas > Canais e protocolos` abre, em janela propria, a tabela "Canais e protocolos das UTRs"
+(canal, canal alternativo, endereco no canal, protocolo, tipo do canal, baud, IP e porta de cada UTR). Ela nao
+aparece na janela principal.
+
 ## Temas
 
 O tema padrao e `Gruvbox`, com acento laranja e cores aprovadas do layout atual.
@@ -389,11 +400,13 @@ para trocar tema.
 - `src/AppBackend.*`: facade C++ exposta ao QML para conversao PTNO/BitByte e calculo analogico.
 - `src/AnalogCalculator.*`: regras analogicas Raw Counts BIAS/SCALE.
 - `src/PointCalculator.*`: regras de conversao PTNO/BitByte.
-- `src/TableData.*`: dados compilados das tabelas de UTRs e cabos.
+- `src/TableData.*`: dados compilados das tabelas de UTRs, canais/protocolos e cabos.
+- `src/InputText.h`: regra de entrada dos campos numericos (espacos Unicode nas pontas, so caracteres ASCII).
 - `src/TableProvider.*`: filtro e exposicao das tabelas para QML.
-- `qml/Main.qml`: interface QML com paineis de calculadora e tabelas.
+- `qml/Main.qml`: interface QML com paineis de calculadora e tabelas; janela "Canais e protocolos das UTRs" aberta pelo menu `Tabelas`.
+- `tools/gen_rtu_channel_table.py`: gera `data/rtu_channel_rows.csv` a partir de `docs/nmr5_db4_2026-07-14/` e `data/rtu_rows.csv`.
 - `qml/Theme.qml`: tokens de cor e selecao interna dos temas da interface.
-- `data/*.csv`: tabelas de UTRs e cabos, embutidas no executavel; um CSV externo valido na pasta de dados do app tem prioridade (ver `src/TableProvider.cpp`).
+- `data/*.csv`: tabelas de UTRs, canais/protocolos e cabos, embutidas no executavel; um CSV externo valido na pasta de dados do app tem prioridade (ver `src/TableProvider.cpp`).
 - `CMakeLists.txt`: projeto Qt 6 com QML module, testes e CPack.
 - `build_<os>_<arch>.*`: atalhos de build por sistema e arquitetura.
 - `scripts/VERSION`: versao unica do projeto.

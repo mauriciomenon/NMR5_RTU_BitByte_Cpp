@@ -17,6 +17,8 @@ ColumnLayout {
     property int selectedRow: -1
     property int selectedColumn: -1
     property string selectedText: ""
+    property var expandedGroups: ({})
+    readonly property var displayed: displayRows()
     spacing: 8
 
     onWidthsChanged: recalculateColumnWidths()
@@ -96,6 +98,39 @@ ColumnLayout {
             return direction * leftKey.value.localeCompare(rightKey.value)
         })
         return nextRows
+    }
+
+    // Rows shown: a row with "children" (cable groups) is followed by them, as table rows, while it is open.
+    function displayRows() {
+        var sorted = sortedRows()
+        for (var i = 0; i < sorted.length; i += 1) {
+            sorted[i].rowLabel = String(i + 1)
+        }
+        return tables.expandedRows(sorted, expandedGroups)
+    }
+
+    function toggleGroup(row) {
+        if (!row || !row.children) {
+            return
+        }
+        var next = Object.assign({}, expandedGroups)
+        next[row.text] = !next[row.text]
+        // A new model sends the list back to the top; keep the group row where the user clicked it.
+        var position = listView.contentY
+        expandedGroups = next
+        listView.contentY = position
+    }
+
+    function selectRow(rowIndex) {
+        var row = displayed[rowIndex]
+        if (!row) {
+            return
+        }
+        selectedRow = rowIndex
+        selectedColumn = Math.max(0, selectedColumn)
+        var value = row[keys[selectedColumn]]
+        selectedText = value === undefined ? "" : String(value)
+        listView.positionViewAtIndex(rowIndex, ListView.Contain)
     }
 
     function clearSelection() {
@@ -190,8 +225,23 @@ ColumnLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
-                model: panel.sortedRows()
+                model: panel.displayed
                 focus: true
+                activeFocusOnTab: true
+
+                Keys.onPressed: function(event) {
+                    var down = event.key === Qt.Key_Down
+                    if (down || event.key === Qt.Key_Up) {
+                        panel.selectRow(Math.max(0, Math.min(panel.displayed.length - 1, panel.selectedRow + (down ? 1 : -1))))
+                        event.accepted = true
+                    } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
+                        var row = panel.displayed[panel.selectedRow]
+                        if (row && row.children) {
+                            panel.toggleGroup(row)
+                            event.accepted = true
+                        }
+                    }
+                }
 
                 Shortcut {
                     sequences: [StandardKey.Copy]
@@ -207,6 +257,19 @@ ColumnLayout {
                     width: ListView.view.width
                     height: 28
 
+                    // A group row (cable table) opens its conductor rows: the whole row is the control.
+                    readonly property bool isGroup: !!modelData.children
+                    readonly property bool isOpen: isGroup && !!panel.expandedGroups[modelData.text]
+                    ToolTip.visible: rowHover.hovered
+                    ToolTip.delay: 600
+                    ToolTip.text: "Clique (ou Enter/Espaco) para abrir ou fechar os 9 condutores do grupo"
+
+                    HoverHandler {
+                        id: rowHover
+                        enabled: rowDelegate.isGroup
+                        cursorShape: Qt.PointingHandCursor
+                    }
+
                     Rectangle {
                         width: panel.indexWidth
                         height: 28
@@ -215,7 +278,7 @@ ColumnLayout {
 
                         Text {
                             anchors.centerIn: parent
-                            text: index + 1
+                            text: rowDelegate.modelData.child ? "" : rowDelegate.modelData.rowLabel
                             color: Theme.colors.text
                             font.pixelSize: 10
                             font.bold: true
@@ -235,6 +298,8 @@ ColumnLayout {
                             height: 28
                             color: panel.selectedRow === rowDelegate.index && panel.selectedColumn === columnIndex
                                 ? Theme.colors.activeBg
+                                : rowHover.hovered ? Theme.colors.tableHeaderBg
+                                : rowDelegate.modelData.child ? Theme.colors.readOnlyBg
                                 : (rowDelegate.index % 2 === 0) ? Theme.colors.rowEven : Theme.colors.rowOdd
 
                             Text {
@@ -242,7 +307,9 @@ ColumnLayout {
                                 anchors.leftMargin: 6
                                 anchors.rightMargin: 4
                                 verticalAlignment: Text.AlignVCenter
-                                text: parent.cellText
+                                // First cell: group mark, or indent of a conductor row under it.
+                                text: (parent.columnIndex !== 0 ? "" : rowDelegate.isGroup ? (rowDelegate.isOpen ? "\u25be " : "\u25b8 ")
+                                    : rowDelegate.modelData.child ? "   " : "") + parent.cellText
                                 color: panel.selectedRow === rowDelegate.index && panel.selectedColumn === parent.columnIndex
                                     ? Theme.colors.activeText
                                     : Theme.colors.text
@@ -256,12 +323,14 @@ ColumnLayout {
                             MouseArea {
                                 anchors.fill: parent
                                 acceptedButtons: Qt.LeftButton | Qt.RightButton
-                                onClicked: {
+                                onClicked: function(mouse) {
                                     panel.selectedRow = rowDelegate.index
                                     panel.selectedColumn = parent.columnIndex
                                     panel.selectedText = parent.cellText
                                     listView.forceActiveFocus()
-                                    if (mouse.button === Qt.RightButton) {
+                                    if (mouse.button === Qt.LeftButton) {
+                                        panel.toggleGroup(rowDelegate.modelData)
+                                    } else {
                                         panel.copySelection()
                                     }
                                 }

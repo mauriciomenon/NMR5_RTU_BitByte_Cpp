@@ -102,6 +102,31 @@ ApplicationWindow {
         }
     }
 
+    // Channel/protocol table: opened only from the menu "Tabelas", never part of the main layout.
+    ApplicationWindow {
+        id: channelWindow
+        objectName: "channelWindow"
+        width: 980
+        height: 700
+        minimumWidth: 760
+        minimumHeight: 320
+        visible: false
+        title: "Canais e protocolos das UTRs"
+        color: Theme.colors.window
+        palette: root.palette
+
+        DataPanel {
+            anchors.fill: parent
+            anchors.margins: 12
+            title: "Canais e protocolos das UTRs"
+            note: "Fonte: base SCADA NMR5 de 2026-07-14 (RANGER_SORTU + RANGER_SOPCP). Tipo do canal como na base: PCI = canal serial, TCP = canal de rede. Baud so em canal serial; IP e porta so em canal TCP."
+            headers: ["UTR", "Logic", "Canal", "Canal alternativo", "Endereco no canal", "Protocolo", "Tipo do canal", "Baud", "IP", "Porta"]
+            keys: ["utr", "logic", "canal", "canal_alternativo", "endereco", "protocolo", "tipo_canal", "baud", "ip", "porta"]
+            widths: [72, 44, 46, 96, 104, 112, 82, 52, 96, 48]
+            rows: tables.channelRows
+        }
+    }
+
     menuBar: MenuBar {
         Menu {
             title: "NMR5 RTU"
@@ -150,6 +175,17 @@ ApplicationWindow {
             Action {
                 text: "Sobre"
                 onTriggered: aboutDialog.open()
+            }
+        }
+        Menu {
+            title: "Tabelas"
+            Action {
+                text: "Canais e protocolos"
+                onTriggered: {
+                    channelWindow.show()
+                    channelWindow.raise()
+                    channelWindow.requestActivate()
+                }
             }
         }
     }

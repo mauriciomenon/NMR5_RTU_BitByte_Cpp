@@ -1,5 +1,7 @@
 #include "PointCalculator.h"
 
+#include "InputText.h"
+
 namespace {
 
 constexpr int kSostatPtnoMin = 0;
@@ -33,7 +35,11 @@ constexpr int kPseudoBitbyteMax = 8192;
 
 int PointCalculator::parseInteger(const QString& value, bool* ok)
 {
-    const int parsed = value.trimmed().toInt(ok);
+    const QString text = InputText::clean(value, InputText::Integer, ok);
+    if (!*ok) {
+        return -1;
+    }
+    const int parsed = text.toInt(ok);
     return *ok ? parsed : -1;
 }
 
