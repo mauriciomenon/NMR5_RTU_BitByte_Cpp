@@ -11,6 +11,7 @@ ColumnLayout {
     property var widths: []
     property var rows: []
     property int indexWidth: 28
+    property string groupMarkKey: ""
     property var columnWidths: []
     property int sortColumn: -1
     property bool sortAscending: true
@@ -307,9 +308,9 @@ ColumnLayout {
                                 anchors.leftMargin: 6
                                 anchors.rightMargin: 4
                                 verticalAlignment: Text.AlignVCenter
-                                // First cell: group mark, or indent of a conductor row under it.
-                                text: (parent.columnIndex !== 0 ? "" : rowDelegate.isGroup ? (rowDelegate.isOpen ? "\u25be " : "\u25b8 ")
-                                    : rowDelegate.modelData.child ? "   " : "") + parent.cellText
+                                // The open/closed mark of a group row sits on the cell of groupMarkKey (the pair range).
+                                text: (rowDelegate.isGroup && parent.columnKey === panel.groupMarkKey
+                                    ? (rowDelegate.isOpen ? "\u25be " : "\u25b8 ") : "") + parent.cellText
                                 color: panel.selectedRow === rowDelegate.index && panel.selectedColumn === parent.columnIndex
                                     ? Theme.colors.activeText
                                     : Theme.colors.text

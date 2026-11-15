@@ -1039,6 +1039,24 @@ void CalculatorTests::cableGroupsExpand()
     QCOMPARE(open.mid(46), closed.mid(37));
     QCOMPARE(provider.expandedRows(closed, {{groupText, false}}).size(), 42);
     QCOMPARE(provider.expandedRows(closed, {}), closed);
+
+    // Last group (pares 37-40, fios 01-09): its rows are appended after it, wires zero-padded.
+    const QString lastText = closed.last().toMap().value(QStringLiteral("text")).toString();
+    QCOMPARE(lastText, QStringLiteral("- - 37-40 01-09 ii violeta"));
+    const QVariantList lastOpen = provider.expandedRows(closed, {{lastText, true}});
+    QCOMPARE(lastOpen.size(), 51);
+    const QVariantMap firstWire = lastOpen.at(42).toMap();
+    QCOMPARE(firstWire.value(QStringLiteral("cor")).toString(), QStringLiteral("Azul"));
+    QCOMPARE(firstWire.value(QStringLiteral("pb")).toString(), QStringLiteral("Preto"));
+    QCOMPARE(firstWire.value(QStringLiteral("par")).toString(), QStringLiteral("37"));
+    QCOMPARE(firstWire.value(QStringLiteral("fio")).toString(), QStringLiteral("01"));
+    const QVariantMap lastWire = lastOpen.at(50).toMap();
+    QCOMPARE(lastWire.value(QStringLiteral("cor")).toString(), QStringLiteral("Ciano"));
+    QCOMPARE(lastWire.value(QStringLiteral("par")).toString(), QStringLiteral("-"));
+    QCOMPARE(lastWire.value(QStringLiteral("fio")).toString(), QStringLiteral("09"));
+    QCOMPARE(lastOpen.at(49).toMap().value(QStringLiteral("par")).toString(), QStringLiteral("40"));
+    // Both groups open: 42 + 2 x 9.
+    QCOMPARE(provider.expandedRows(closed, {{groupText, true}, {lastText, true}}).size(), 60);
 }
 
 QTEST_APPLESS_MAIN(CalculatorTests)

@@ -14,7 +14,7 @@ Formato: secoes por versao, mais recente primeiro. Versao: `scripts/VERSION` (fo
 - Tabela de cabos: os grupos Laranja e Violeta (pares 17-20 ... 37-40) abrem e fecham. Um clique na linha do
   grupo (ou Enter/Espaco com a linha selecionada) insere logo abaixo as 9 linhas dos condutores, um valor por
   coluna, conforme o documento 6006-DC-7199-E (padrao de cores do grupo Rosa, pares e fios do grupo); outro
-  clique fecha. A primeira celula do grupo mostra a marca de fechado/aberto. Setas para cima/baixo mudam a
+  clique fecha. A marca de fechado/aberto fica na celula do numero dos pares (`> 37-40`). Setas para cima/baixo mudam a
   linha selecionada da tabela.
 - Teste `compiledTablesMatchCsv`: os CSV de `data/` e as tabelas compiladas em `src/TableData.cpp` tem de ser
   iguais.

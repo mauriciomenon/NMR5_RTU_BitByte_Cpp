@@ -568,8 +568,10 @@ ApplicationWindow {
                     title: "Codigo e Cores dos Cabos de UTRs (6006-DC-7199-E R1)"
                     headers: ["Cor", "P&B", "Par", "Fio", "Anilha", "Cor an."]
                     keys: ["cor", "pb", "par", "fio", "anilha", "corAnilha"]
-                    widths: [76, 60, 38, 38, 46, 64]
+                    // Par is wide enough for the group mark plus a range ("> 37-40").
+                    widths: [68, 56, 56, 38, 44, 60]
                     rows: tables.filteredCableRows
+                    groupMarkKey: "par"
                 }
             }
         }
