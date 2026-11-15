@@ -151,7 +151,8 @@ configure_build_and_test() {
     local cmake_cmd="$1"
     "$cmake_cmd" -S "$root_dir" -B "$stage_build_dir" -G "${NMR5_CMAKE_GENERATOR:-Ninja}" -DCMAKE_BUILD_TYPE=Release
     "$cmake_cmd" --build "$stage_build_dir"
-    ctest --test-dir "$stage_build_dir" --output-on-failure
+    # --no-tests=error: a build that registered no tests must not pass as tested.
+    ctest --test-dir "$stage_build_dir" --output-on-failure --no-tests=error
 }
 
 # Zip the contents of an app dir with paths relative to it (no stage path inside the zip).

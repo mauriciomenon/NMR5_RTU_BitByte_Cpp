@@ -69,7 +69,7 @@ build. Ultima validacao: 2026-11-13.
 | Visual Studio | 2026, versao principal 18 (validado com 18.12.0 Community), carga C++ | Compilador e linker MSVC | `tools/versions.env` chave `W11_VS_MAJOR`, conferido com `vswhere` | Visual Studio Installer. O atalho imprime a linha `winget` se faltar. |
 | MSVC | toolset minimo 14.51, o dos runners do GitHub (validado no PC com 14.52.37025, `cl` 19.52.37029) | Compilar app, testes e launcher | `tools/versions.env` chave `W11_MSVC_TOOLSET_MIN` | Visual Studio Installer. |
 | Windows SDK | 10.0.28000.0 | Cabecalhos e `rc.exe` | sistema (impresso no log do build) | Visual Studio Installer. |
-| Runtime VC++ no pacote | o do toolset MSVC do build (14.52.37025) | DLLs ao lado do `nmr5_rtu.exe` | `scripts/package_w11.ps1` (copia de `VCToolsRedistDir`) | Acompanha o Visual Studio. |
+| Runtime VC++ no pacote | o redist mais novo do Visual Studio do build (hoje 14.52.37029) | DLLs ao lado do `nmr5_rtu.exe` | `scripts/package_w11.ps1` (pasta mais nova em `VC\Redist\MSVC`) | Acompanha o Visual Studio. |
 | Qt (Windows) | 6.12.0 `msvc2022_64` / `msvc2022_arm64` | Bibliotecas Qt, `windeployqt` | `tools/versions.env` chave `W11_QT_VERSION`, pasta em `$env:QT_ROOT` | Instalar o novo kit pelo Qt Online Installer (exige conta Qt, nao da para baixar sozinho) e trocar a versao no manifesto. |
 | CMake (Windows) | 4.5.0 | Configurar, build, instalar, `ctest` | `tools/versions.env` chave `W11_CMAKE_VERSION` mais URL e SHA-256 por arquitetura | Trocar versao, URL e SHA-256 (arquivo `cmake-<versao>-SHA-256.txt` da Kitware). |
 | Ninja (Windows) | 1.13.2 | Gerador de build | `tools/versions.env` chave `W11_NINJA_VERSION` mais URL e SHA-256 por arquitetura | Trocar versao, URL e SHA-256 (calculado do zip oficial, o projeto nao publica checksum). |
@@ -212,7 +212,8 @@ so roda verificacoes leves e nenhum workflow gera pacote.
    `gh release create v<versao> --notes-file <notas>`; as notas saem da secao
    da versao no `CHANGELOG.md`.
 3. Anexe os produtos de cada maquina:
-   `gh release upload v<versao> dist/<os>/<arch>/* --clobber`.
+   `gh release upload v<versao> dist/<os>/<arch>/*-<versao>* --clobber` (so os
+   produtos; a pasta `nmr5_rtu` do Windows nao vai).
 4. O app do macOS nao e assinado com Developer ID nem notarizado, e os
    executaveis do Windows nao tem assinatura digital.
 
@@ -264,7 +265,7 @@ O CSV e o `TableData.cpp` precisam mudar juntos. Ao alterar uma tabela, cite a f
 
 ### Windows 11
 
-- Visual Studio 2022 ou mais novo (Community ou Build Tools) com a carga
+- Visual Studio 2026 (versao 18, `W11_VS_MAJOR` do manifesto; Community ou Build Tools) com a carga
   "Desenvolvimento para desktop com C++": MSVC, Windows 11 SDK. Para arm64,
   tambem as ferramentas MSVC ARM64.
 - Qt 6.12.0 pelo Qt Online Installer: kit `MSVC 2022 64-bit` (ou

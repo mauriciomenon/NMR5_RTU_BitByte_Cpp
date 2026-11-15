@@ -56,7 +56,8 @@ try {
     if ($LASTEXITCODE) { throw "cmake configure failed ($LASTEXITCODE)" }
     & $CMake --build $StageBuildDir --config Release
     if ($LASTEXITCODE) { throw "cmake build failed ($LASTEXITCODE)" }
-    & ctest --test-dir $StageBuildDir --output-on-failure -C Release
+    # --no-tests=error: a build that registered no tests must not pass as tested.
+    & ctest --test-dir $StageBuildDir --output-on-failure --no-tests=error -C Release
     if ($LASTEXITCODE) { throw "ctest failed ($LASTEXITCODE)" }
 
     # App folder (Qt + VC++ runtime), zip and single-file exe.

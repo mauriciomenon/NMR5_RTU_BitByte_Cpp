@@ -34,5 +34,7 @@ foreach ($Path in $Stale) {
     }
 }
 
+$global:LASTEXITCODE = 0
 & (Join-Path $PSScriptRoot "build_w11.ps1")
-exit 0
+# build_w11.ps1 can end with exit 2/3 (bootstrap) instead of throwing; pass that code on.
+exit $LASTEXITCODE

@@ -10,9 +10,14 @@ Formato: secoes por versao, mais recente primeiro. Versao: `scripts/VERSION` (fo
   usa so o Qt do sistema.
 - Todos os scripts de build Linux (nao so os atalhos) recusam a pasta do Windows pelo WSL.
 - Uma falha de build ou de teste nao apaga mais os produtos anteriores de `dist/<os>/<arch>/`.
+- Windows, exe unico: ao limpar uma extracao incompleta, o launcher chamava `cmd.exe` sem caminho e o Windows o
+  procurava primeiro na pasta do exe (ex.: Downloads); agora usa o `cmd.exe` de System32.
+- `build_w11_<arch>.ps1` devolvia 0 mesmo quando o build saia com codigo 2/3 (ferramenta faltando).
+- `.run` e `.tar.zst`: arquivos gravados como root (uid/gid 0), nao com o usuario que fez o build.
 
 ### Alterado
 - Os atalhos `build_<os>_<arch>` recusam arvore com alteracoes nao commitadas e imprimem o commit usado.
+- `ctest` falha se nenhum teste estiver registrado (`--no-tests=error`).
 
 ## 0.2.4 - 2026-11-14
 
