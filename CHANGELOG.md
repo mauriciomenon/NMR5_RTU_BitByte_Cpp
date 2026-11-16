@@ -2,7 +2,7 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `scripts/VERSION` (fonte unica).
 
-## 1.3.1 - 2026-11-15
+## 1.3.1 - 2026-11-16
 
 Versao de correcao.
 
