@@ -2,6 +2,23 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `scripts/VERSION` (fonte unica).
 
+## 1.3.1 - 2026-11-15
+
+Versao de correcao.
+
+### Corrigido
+- A janela principal nao cabia em telas menores: num notebook 1920x1080 com escala 125% (padrao do Windows) ou
+  numa tela 1366x768 ela abria mais alta que a area util e a altura minima (820) nao deixava diminuir; o fim
+  da calculadora (mA, BIAS, SCALE, linha de status) e as observacoes abaixo das tabelas ficavam fora da tela.
+  Agora largura, altura e tamanho minimo param na area util da tela e a coluna das calculadoras ganha barra de
+  rolagem quando a janela e mais baixa que ela. Em tela grande a 100% o tamanho e o mesmo da 1.3.0. Teste novo
+  `nmr5_window_tests` (abre o `Main.qml` numa tela offscreen pequena).
+
+### Documentacao
+- README reorganizado para quem recebe o programa: link da release, qual arquivo escolher, requisitos (admin so
+  para o instalador), uso de cada tela e menu, CSV externo, versoes testadas e limitacoes conhecidas. Link do
+  GitLab corrigido (`nmr5_rtu_bitbyte_cpp`).
+
 ## 1.3.0 - 2026-11-15
 
 Paridade com os apps Java 7.4.0 e Python 1.3.0.
