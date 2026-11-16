@@ -13,6 +13,12 @@ Versao: scripts/VERSION (fonte unica).
   "Source: <tag>-<n>-g<commit>": esse e o commit que esta dentro do pacote, e "Build: <N> (<AAAA-MM-DD>)":
   N = git rev-list --count HEAD e a data UTC, gravados no binario e mostrados em Ajuda > Sobre.
 - Sem build cruzado: cada pacote e gerado no proprio sistema/arquitetura.
+- Windows, clone em pasta muito funda: o makensis (instalador) nao abre caminhos com mais de 260 caracteres.
+  Mapeie a pasta numa letra curta e rode de la:  subst N: <pasta do clone>  ;  cd N:\  ;  .\build_w11_amd64.ps1
+  ;  depois  subst N: /D. Os produtos ficam no mesmo dist\ (e a mesma pasta).
+- Testes (rodam dentro do build): nmr5_version_check (versao e nomes iguais em todo lugar),
+  nmr5_calculator_tests (calculos, tabelas, pesquisa, copia) e nmr5_window_tests (janela principal numa tela
+  pequena, plataforma offscreen: nao abre janela na tela).
 - Debian pelo WSL: SEMPRE num clone no disco do Linux (ex.: ~/src/NMR5_RTU_BitByte_Cpp). Na pasta do
   Windows (/mnt/c/..., ou ~/git, que e um link para ela) todos os scripts Linux recusam (codigo 2).
 - Arch: feito no proprio Arch, independente do Debian.

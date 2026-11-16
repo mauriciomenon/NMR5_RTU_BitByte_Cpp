@@ -1,61 +1,189 @@
 # NMR5 RTU BitByte (C++)
 
-Conversao BitByte/PTNO, calculadora analogica, UTRs e cabos do SCADA NMR5, em C++20 com Qt 6 QML.
-
-Nomes: o app aparece como `NMR5 RTU BitByte (C++)` (janela, Sobre, menu
-Iniciar, instalador) e todo binario, pacote e arquivo de release comeca com
-`nmr5-rtu-bitbyte-cpp`. Ate a 0.2.5 os nomes eram `NMR5 RTU`, `nmr5_rtu` e
-`nmr5-rtu`; o instalador do Windows e o `.deb` substituem a instalacao antiga.
+Ferramenta de apoio ao SCADA NMR5: converte PTNO <-> BitByte, calcula pontos analogicos (Raw Counts,
+BIAS/SCALE, INT16/HEX16) e mostra as tabelas de localizacao das UTRs, de cores dos cabos e de canais e
+protocolos das UTRs. Feita em C++20 com Qt 6 (QML). Existe a mesma ferramenta em Java
+(`NMR5_RTU_BitByte_Java`) e em Python (`NMR5_RTU_BitByte_Python`), com as mesmas telas e os mesmos resultados.
 
 Versao atual: `1.3.1`
 
-Este repositorio foi separado, com historico, da pasta `cpp/` do repositorio
-`Hitachi_NMR5_bibyte_java2qt6_port` (hoje `NMR5_RTU_BitByte_Python`) em
-2026-11-13. Ele e independente: todos os
-comandos rodam a partir da raiz deste repositorio. A mesma familia de apps
-existe em Java (`NMR5_RTU_BitByte_Java`) e em Python PyQt6
-(`NMR5_RTU_BitByte_Python`).
+- Codigo e releases: <https://github.com/mauriciomenon/NMR5_RTU_BitByte_Cpp>
+- Espelho GitLab: <https://gitlab.com/mauricio.menon/nmr5_rtu_bitbyte_cpp>
 
-Remotos: `origin` busca do GitHub e publica nos dois.
+## Como baixar
 
-- GitHub: <https://github.com/mauriciomenon/NMR5_RTU_BitByte_Cpp>
-- GitLab: <https://gitlab.com/mauricio.menon/hitachi_nmr5_bibyte_cpp>
+Pagina de downloads: <https://github.com/mauriciomenon/NMR5_RTU_BitByte_Cpp/releases> (a release mais nova fica
+no topo; os arquivos estao em "Assets"). `<versao>` abaixo e a versao atual e `<arch>` e `amd64` (PC comum).
 
-## Downloads prontos
+### Qual arquivo escolher (Windows 11)
 
-Baixe o arquivo do seu sistema na pagina de releases. `<versao>` e a versao
-atual acima e `<arch>` e `amd64` (PC comum) ou `arm64`. O produto NORMAL leva
-dentro o runtime de que precisa (Qt incluso): e so abrir. O produto `-thin` e
-o `.deb` usam o Qt do sistema.
-
-| Sistema | O que abrir | Runtime necessario |
+| Situacao | Arquivo | Como usar |
 | --- | --- | --- |
-| Windows 11 | `nmr5-rtu-bitbyte-cpp-<versao>-w11-<arch>.exe`: arquivo unico, duplo clique. | Nenhum. Qt e runtime VC++ vao dentro. |
-| Windows 11 (instalador) | `nmr5-rtu-bitbyte-cpp-<versao>-w11-<arch>-installer.exe`: instala em `Arquivos de Programas`, cria atalho no menu Iniciar e desinstalador. | Nenhum. Qt e runtime VC++ vao dentro. |
-| Windows 11 (alternativa) | `nmr5-rtu-bitbyte-cpp-<versao>-w11-<arch>.zip`: extrair tudo e abrir `bin\nmr5-rtu-bitbyte-cpp.exe`. | Nenhum. |
-| Debian 13 (normal) | `nmr5-rtu-bitbyte-cpp-<versao>-debian-<arch>.run`: arquivo unico, `chmod +x` e executar. | Nenhum. Qt 6 vai dentro. |
-| Debian 13 (normal, pasta) | `nmr5-rtu-bitbyte-cpp-<versao>-debian-<arch>.zip`: extrair tudo e executar `./nmr5-rtu-bitbyte-cpp` na raiz da pasta. | Nenhum. Qt 6 vai dentro. |
-| Debian 13 (gerenciador de pacotes) | `nmr5-rtu-bitbyte-cpp-<versao>-debian-<arch>.deb`: `sudo apt install ./nmr5-rtu-bitbyte-cpp-<versao>-debian-<arch>.deb` e depois `nmr5-rtu-bitbyte-cpp`. | O apt instala o Qt 6 do sistema sozinho. |
-| Debian 13 (thin) | `nmr5-rtu-bitbyte-cpp-<versao>-debian-<arch>-thin`: so o binario, `chmod +x` e executar. | Pacotes Qt 6 do apt, ver [Runtimes](#runtimes). |
-| Arch/Artix | `nmr5-rtu-bitbyte-cpp-<versao>-arch-<arch>.tar.zst` ou `.zip`. | `qt6-base` e `qt6-declarative` do pacman. |
-| macOS 26 | `nmr5-rtu-bitbyte-cpp-<versao>-macos-<arch>.dmg` ou `.zip` com `NMR5 RTU BitByte (C++).app` (`arm64` = Apple Silicon, `amd64` = Intel). Sem assinatura Developer ID nem notarizacao: na primeira vez abra com botao direito > Abrir. | Nenhum. Qt vai dentro do app. |
+| Uso normal, sem ser administrador do PC | `nmr5-rtu-bitbyte-cpp-<versao>-w11-amd64.exe` | Arquivo unico: salvar em qualquer pasta e dar duplo clique. Nao instala nada e nao pede administrador. |
+| Quer atalho no menu Iniciar e desinstalador | `nmr5-rtu-bitbyte-cpp-<versao>-w11-amd64-installer.exe` | Instalador: pede administrador, instala em `C:\Program Files\NMR5 RTU BitByte (C++)\`, cria o atalho `NMR5 RTU BitByte (C++)` no menu Iniciar. Atualiza uma versao anterior sozinho. Desinstalar em Configuracoes > Apps. |
+| Quer a pasta do app (pendrive, editar CSV) | `nmr5-rtu-bitbyte-cpp-<versao>-w11-amd64.zip` | Extrair tudo e abrir `bin\nmr5-rtu-bitbyte-cpp.exe`. Nao pede administrador. |
 
-Notas:
+Os tres levam tudo o que o app precisa (Qt e runtime VC++); nao e preciso instalar mais nada.
 
-- O exe unico do Windows extrai o app uma vez para
-  `%LOCALAPPDATA%\NMR5_RTU_cache` e abre direto nas proximas vezes. Nao abre
-  janela de console. Detalhes em [tools/sfx/README.md](tools/sfx/README.md).
-- O `.run` do Debian extrai o app uma vez para `~/.cache/nmr5_rtu` e abre
-  direto nas proximas vezes. Ele leva o Qt 6.8.2, o ICU e as demais bibliotecas
-  que o Qt carrega. Ficam por conta do sistema so os componentes de base que
-  todo desktop Linux ja tem: glibc, libstdc++, OpenGL/EGL, X11/Wayland e
-  fontconfig/freetype (lista em [Runtimes](#runtimes)). Foi gerado no Debian
-  13 e precisa de um sistema com glibc igual ou mais nova (Debian 13, Ubuntu
-  25.04 ou mais novos).
-- Se o Windows reclamar de `VCRUNTIME140.dll` ao usar o zip, instale o
-  instalador da pasta `runtimes/`.
-- Os pacotes sao gerados no proprio sistema alvo. Uma release pode nao ter
-  todos os sistemas. Veja [VALIDATION_MATRIX.md](VALIDATION_MATRIX.md).
+- O exe unico, na primeira vez, extrai o app (cerca de 120 MB) para `%LOCALAPPDATA%\NMR5_RTU_cache` e leva
+  alguns segundos para abrir; nas proximas vezes abre direto. Versoes antigas desse cache sao apagadas sozinhas.
+  Para liberar o espaco, apague a pasta `NMR5_RTU_cache` (ela volta na proxima execucao).
+- Os executaveis nao tem assinatura digital. Se o Windows mostrar "O Windows protegeu o computador", clique em
+  `Mais informacoes` > `Executar assim mesmo`.
+- Funciona a partir de qualquer pasta, inclusive com espaco ou acento no nome.
+- Se o app do zip reclamar de `VCRUNTIME140.dll`, rode o instalador do runtime da pasta `runtimes/` deste
+  repositorio (plano B, normalmente nao e preciso).
+
+### Outros sistemas
+
+| Sistema | Arquivo | Como usar |
+| --- | --- | --- |
+| Debian 13 | `nmr5-rtu-bitbyte-cpp-<versao>-debian-amd64.run` | Arquivo unico com o Qt dentro: `chmod +x` e executar. Extrai uma vez para `~/.cache/nmr5_rtu`. |
+| Debian 13 (pasta) | `nmr5-rtu-bitbyte-cpp-<versao>-debian-amd64.zip` | Extrair tudo e executar `./nmr5-rtu-bitbyte-cpp` na raiz da pasta. |
+| Debian 13 (apt) | `nmr5-rtu-bitbyte-cpp-<versao>-debian-amd64.deb` | `sudo apt install ./nmr5-rtu-bitbyte-cpp-<versao>-debian-amd64.deb` e depois `nmr5-rtu-bitbyte-cpp` (o apt instala o Qt 6 do sistema). |
+| Debian 13 (so o binario) | `nmr5-rtu-bitbyte-cpp-<versao>-debian-amd64-thin` | Usa o Qt 6 do apt (lista em [Runtimes](#runtimes)). |
+
+O `.run` e o `.zip` do Debian foram gerados no Debian 13 e precisam de glibc igual ou mais nova (Debian 13,
+Ubuntu 25.04 ou mais novos). Do sistema eles usam so a base de todo desktop (glibc, libstdc++, OpenGL/EGL,
+X11/Wayland, fontconfig/freetype). Os scripts de build tambem geram pacotes para macOS, Arch/Artix e arm64,
+mas eles nao estao na release (ver [VALIDATION_MATRIX.md](VALIDATION_MATRIX.md)).
+
+## Requisitos
+
+- Windows 11 de 64 bits (`amd64`); Windows 10 de 64 bits deve funcionar, mas nao foi testado. Sem administrador: exe unico ou zip. Com administrador: instalador.
+- Tela: a janela nunca abre maior que a area util da tela. Em telas menores (notebook com escala 125% ou 150%,
+  1366x768) a coluna das calculadoras ganha barra de rolagem e as tabelas rolam para o lado.
+- Debian 13 com ambiente grafico (X11 ou Wayland).
+
+## Como usar
+
+Menus da janela principal:
+
+| Menu | O que faz |
+| --- | --- |
+| `NMR5 RTU > Limpar filtros/calculos` | Limpa o PTNO/BitByte, volta a calculadora para 4-20 mA, 0-10, `Medido`, valor 5 e limpa a pesquisa. |
+| `Editar` | `Copiar valor`, `Copiar linha`, `Copiar linha com cabecalho` e `Selecionar tudo` da ultima tabela em que se clicou. |
+| `Tabelas > Canais e protocolos` | Abre a janela da tabela de canais e protocolos das UTRs. |
+| `Configuracoes > Tema` | Escolhe o tema: Gruvbox (padrao), Escuro, Claro, Cinza, Azul, Dracula. Fica gravado para a proxima vez. A bolinha colorida ao lado do botao `Ir` passa para o proximo tema. |
+| `Ajuda > Sobre` | Nome, versao, numero e data do build, funcao, versoes de Qt e C++, autor e endereco do codigo. |
+
+### Conversao de Pontos SCADA (PTNO <-> BitByte)
+
+Digite o numero no campo `Digite PTNO ou BitByte` e clique em `BitByte` (o numero digitado e um PTNO) ou em
+`PTNO` (o numero digitado e um BitByte). O resultado aparece logo abaixo; `x` limpa o campo.
+
+| PTNO | BitByte | Observacao |
+| --- | --- | --- |
+| 0 a 2047 | o mesmo numero | Mostra `(SOSTAT)`: calculadora para SOSTAT; para pontos analogicos veja a SOANLG. |
+| 10000 a 11023 | 0 a 2046 (pares) | 2WAY sem timestamp. No sentido BitByte -> PTNO mostra `(2WAY sem timestamp)`. |
+| 15000 a 16023 | 2048 a 4094 (pares) | 2WAY com timestamp. |
+| 25000 a 25063 | 4608 a 4727 | 4WAY com timestamp, blocos de 8 pontos a cada 16 BitBytes (4608-4615, 4624-4631, ...). |
+| 36000 a 36063 | 5632 a 5751 | Latch com timestamp, blocos de 8 a cada 16. |
+| 36088 a 36095 | 5808 a 5815 | Latch com timestamp. |
+| 0 | 7000 a 8192 | BitByte de PseudoPoint: o PTNO e sempre 0 (`PseudoPoint retorna PTNO 0`). |
+
+Fora dessas faixas (BitByte impar, buracos entre blocos) aparece `Entrada fora dos intervalos validos`; texto,
+numero negativo ou campo vazio dao `Entrada invalida`. Espacos nas pontas sao ignorados.
+
+### Conversao Raw Counts - Bias/Scale (calculadora analogica)
+
+1. `Valores de corrente do transdutor (mA)`: `Lim. inferior` e `Lim. superior` (ex.: 4 e 20). Os botoes
+   `0-20 mA` e `4-20 mA` preenchem tudo com um exemplo e calculam.
+2. `Escala do equipamento`: `Range inf` e `Range sup`, a faixa de engenharia do equipamento (ex.: 0 e 10).
+3. `Entrada`: o que vai ser digitado em `Valor`:
+   - `Medido`: valor de engenharia;
+   - `mA`: corrente;
+   - `INT16`: contagem bruta de -32768 a 32767;
+   - `HEX16`: a mesma contagem em hexadecimal, `0000` a `ffff` (com ou sem `0x`; acima de `7fff` e negativa).
+4. `Calcular` (ou Enter no campo `Valor`). Ao mudar limites, faixa ou tipo de entrada, clique de novo em
+   `Calcular`: o resultado so muda quando se calcula.
+
+`Resultado` mostra `Hexa` e `INT16` (contagem bruta, 32767 = limite superior de corrente), `Decimal` (valor
+medido), `mA`, `BIAS` e `SCALE` (para cadastrar o ponto) e a linha de status
+`<mA> mA | <%> range | <%> raw`. Com corrente fora dos limites do transdutor ou contagem fora de 0 a 32767 a
+linha comeca com `FORA ESCALA` e fica em destaque; se a contagem nao cabe em 16 bits, `Hexa` e `INT16` mostram
+`--`. Decimais com virgula ou ponto (`3,5` ou `3.5`; nao use separador de milhar). Valores com 6 algarismos
+significativos. Erros de digitacao aparecem na linha de status (ex.: `Range inf: valor numerico invalido.`).
+
+### Tabelas
+
+- Janela principal: `Localizacao das UTRs` (66 UTRs, com SEMD1 e SEMD3 no fim; a observacao abaixo dela explica
+  o protocolo das UTR506 e UTR506-1) e `Codigo e Cores dos Cabos de UTRs` (documento 6006-DC-7199-E R1).
+  As linhas dos grupos Laranja e Violeta da tabela de cabos abrem e fecham os 9 condutores do grupo com um
+  clique (ou Enter/Espaco com a linha selecionada).
+- `Tabelas > Canais e protocolos`: janela propria com UTR, Logic, canal, canal alternativo, endereco no canal,
+  protocolo (IEC 60870-5-101 ou IEC 60870-5-104), tipo do canal, baud, IP e porta, da base SCADA NMR5 de
+  2026-07-14.
+- Pesquisa: `Pesquisar nas tabelas` (janela principal, vale para UTRs e cabos) e `Pesquisar` (janela de canais)
+  filtram enquanto se digita, em todas as colunas, sem diferenciar maiusculas, minusculas e acentos (`forca`
+  acha `Força`). `Filtro ativo` mostra o texto; `Limpar` (ou o `x` da janela de canais) volta tudo. Um grupo de
+  cabos aparece quando o texto esta em um dos seus condutores.
+- Ordenar: clique no titulo da coluna (de novo inverte). Numeros sao ordenados como numeros.
+- Selecionar: clique em uma celula; Ctrl+clique soma ou tira uma linha; Shift+clique ou Shift+seta seleciona um
+  intervalo; Ctrl+A seleciona tudo. Um clique no botao com o nome da tabela leva o teclado para ela.
+- Copiar: clique direito (ou tecla Menu, Shift+F10, ou menu `Editar`): `Copiar valor`, `Copiar linha` (valores
+  separados por TAB: colados no Excel, cada um cai numa coluna), `Copiar linha com cabecalho`, `Selecionar
+  tudo`. Ctrl+C copia o valor da celula (com varias linhas selecionadas, as linhas); Ctrl+Shift+C copia as
+  linhas; duplo clique copia o valor.
+- Cada coluna tem a largura do seu maior texto; nada e cortado. Janela estreita: a tabela rola para o lado.
+
+### Tabelas em CSV externo (opcional)
+
+As tres tabelas vem embutidas no programa. Para usar uma versao editada sem recompilar, edite o CSV na pasta do
+app; ele tem prioridade sobre a tabela embutida:
+
+| Produto | Pasta dos CSV |
+| --- | --- |
+| zip | `share\nmr5-rtu\data\` (ja vem com os tres arquivos) |
+| instalador | `C:\Program Files\NMR5 RTU BitByte (C++)\share\nmr5-rtu\data\` (editar exige administrador; a reinstalacao sobrescreve) |
+| exe unico | nao use: o cache e extraido de novo quando um arquivo muda e a edicao se perde. Use o zip. |
+
+Arquivos: `rtu_rows.csv`, `cable_rows.csv`, `rtu_channel_rows.csv`. UTF-8, separador virgula, mesma primeira
+linha (cabecalho) e mesmo numero de colunas do arquivo original; aspas duplas para valores com virgula (ex.:
+`"127,6"`). Se o arquivo estiver invalido (cabecalho diferente, linha com colunas a mais ou a menos, vazio) o
+app usa a tabela embutida, sem aviso na tela. Feche e abra o app depois de editar.
+
+## Versoes testadas
+
+| Item | Testado |
+| --- | --- |
+| 1.3.1 (2026-11-15) | Windows 11 Pro 10.0.26300 amd64, Qt 6.12.0, MSVC 19.52, tela 1920x1200: exe unico de release aberto de uma pasta com espaco e acento, sem administrador; janela a 100% igual a 1.3.0 e, com escala 140% (equivale a um notebook 1920x1080 a 125%), janela dentro da tela e calculadora com rolagem. Debian 13 (WSL): build, testes e conferencia do pacote; nao aberto em tela. |
+| 1.3.0 (2026-11-15) | Mesmo Windows: conversoes PTNO/BitByte nos limites das faixas, calculadora (modo `Medido` e mensagens de erro pela tela; `mA`, `INT16` e `HEX16` pelos testes automaticos), os 6 temas, Sobre, pesquisa, grupos de cabos, copia pelo menu `Editar`, janela de canais, duas aberturas ao mesmo tempo do exe unico. Instalador (2026-11-15): atualizacao a partir da 1.2.0 instalada, app aberto da pasta instalada, desinstalacao removeu pasta, registro e atalho. |
+| Runtime | O app leva Qt 6.12.0 e o runtime VC++ 14.52 (Windows) ou Qt 6.8.2 (Debian 13). |
+
+O instalador da 1.3.1 e o mesmo script NSIS da 1.3.0 (so o app dentro mudou); o teste de instalacao com
+administrador foi feito na 1.3.0.
+
+## Limitacoes conhecidas
+
+- Executaveis sem assinatura digital (aviso do SmartScreen na primeira vez).
+- O instalador pede administrador; sem ele, use o exe unico ou o zip.
+- A data do build no `Sobre` e em UTC (um build feito a noite no Brasil aparece com a data do dia seguinte).
+- O resultado da calculadora analogica so e recalculado em `Calcular` ou Enter no campo `Valor`; Enter no campo
+  de PTNO/BitByte nao converte (use os botoes).
+- Nao ha tema "do sistema": o tema e escolhido em `Configuracoes > Tema` (igual nos apps Java e Python).
+- CSV externo invalido e ignorado sem aviso (ver acima).
+- Debian: gerado e testado sem tela (offscreen) no WSL; macOS, Arch e arm64 nao fazem parte desta release.
+
+## Gerar o build e limpar
+
+Resumo (detalhes em [README-BUILD.txt](README-BUILD.txt)): na raiz do repositorio, com a arvore commitada,
+`powershell -NoProfile -ExecutionPolicy Bypass -File .\build_w11_amd64.ps1` gera em `dist\w11\amd64\` o exe
+unico, o instalador e o zip; `pwsh -NoProfile -File .\build_debian_amd64_wsl.ps1` (ou `./build_debian_amd64.sh`
+no Debian) gera `dist/debian/amd64/`. `.\clean.ps1` (ou `./clean.sh`) apaga as pastas de trabalho e
+`.\clean.ps1 -Dist` tambem os produtos.
+
+Nomes: o app aparece como `NMR5 RTU BitByte (C++)` (janela, Sobre, menu Iniciar, instalador) e todo binario,
+pacote e arquivo de release comeca com `nmr5-rtu-bitbyte-cpp`. Ate a 0.2.5 os nomes eram `NMR5 RTU`,
+`nmr5_rtu` e `nmr5-rtu`; o instalador do Windows e o `.deb` substituem a instalacao antiga.
+
+Historico: este repositorio foi separado, com historico, da pasta `cpp/` do repositorio
+`Hitachi_NMR5_bibyte_java2qt6_port` (hoje `NMR5_RTU_BitByte_Python`) em 2026-11-13 e e independente: todos os
+comandos rodam a partir da raiz dele. Remotos: `origin` busca do GitHub e publica no GitHub e no GitLab.
+
+## Para quem compila
+
+As secoes a seguir sao para quem gera o build ou altera o codigo.
 
 ## Ferramentas e versoes
 
@@ -65,7 +193,7 @@ um unico arquivo: [tools/versions.env](tools/versions.env) (formato
 edite esse arquivo e a linha correspondente da tabela abaixo. O teste
 `nmr5_version_check` falha se a tabela, os arquivos de CI e o manifesto
 divergirem. "sistema" significa que vale o que estiver instalado na maquina de
-build. Ultima validacao: 2026-11-13.
+build. Ultima validacao: 2026-11-15.
 
 | Ferramenta | Versao | Usado para | Onde esta fixado | Como atualizar |
 | --- | --- | --- | --- | --- |
@@ -356,7 +484,8 @@ no `PATH`; para um app que abre sozinho use o atalho de build.
 
 ## Validacao local
 
-- `ctest --test-dir build --output-on-failure`: testes QtTest dos calculos e
+- `ctest --test-dir build --output-on-failure`: testes QtTest dos calculos e das tabelas
+  (`nmr5_calculator_tests`), da janela numa tela pequena (`nmr5_window_tests`, offscreen) e
   `nmr5_version_check` (versao unica em `scripts/VERSION`).
 - `./scripts/variants/check_runtime_log_macos.sh`: procura erros comuns no log de inicializacao
   QML (macOS).
@@ -368,56 +497,15 @@ no `PATH`; para um app que abre sozinho use o atalho de build.
   build Release e `ctest`, sem gerar pacote. `.gitlab-ci.yml` (nao executado
   hoje) roda o atalho `build_debian_amd64.sh` inteiro.
 
-## Tabelas
+## Temas (desenvolvimento)
 
-A janela principal mostra "Localizacao das UTRs" (66 linhas, com SEMD1 e SEMD3 no fim) e a tabela de cabos.
-Na tabela de cabos, as linhas dos grupos Laranja e Violeta abrem com um clique (ou Enter/Espaco com a linha
-selecionada): as 9 linhas dos condutores do grupo aparecem logo abaixo, uma por fio; outro clique fecha.
+Os temas ficam em `qml/Theme.qml` (mesmos nomes e ordem nos apps Java, Python e C++). O escolhido fica gravado
+em QSettings `NMR5` / `NMR5 RTU`, chave `theme` (no Windows `HKEY_CURRENT_USER\Software\NMR5\NMR5 RTU`).
+Novos temas devem alterar somente tokens de cor em `qml/Theme.qml`. Nao use variavel de ambiente, flags de
+linha de comando ou ajustes de largura/altura para trocar tema.
 
-O menu `Tabelas > Canais e protocolos` abre, em janela propria, a tabela "Canais e protocolos das UTRs"
-(canal, canal alternativo, endereco no canal, protocolo, tipo do canal, baud, IP e porta de cada UTR). Ela nao
-aparece na janela principal.
-
-Copia e pesquisa, iguais nas tres tabelas:
-
-- Clique direito em uma celula (ou tecla Menu, ou o menu `Editar` da janela): `Copiar valor`, `Copiar linha`
-  (valores separados por TAB, cola em colunas no Excel), `Copiar linha com cabecalho` e `Selecionar tudo`.
-  Ctrl+C copia o valor da celula; com mais de uma linha selecionada, copia as linhas.
-- Ctrl+clique soma ou tira uma linha da selecao; Shift+clique ou Shift+seta seleciona um intervalo; Ctrl+A
-  seleciona tudo. Na janela principal o menu `Editar` vale para a tabela em que foi feita a ultima selecao.
-- `Pesquisar nas tabelas` (janela principal) filtra as tabelas de UTRs e de cabos enquanto se digita (Enter e
-  `Ir` continuam valendo); `Pesquisar` (janela de canais, botao `x` limpa) tambem. As duas procuram o texto em
-  todas as colunas, sem diferenciar maiusculas de minusculas nem acentos (`forca` acha `Força`). Um grupo de cabos tambem aparece quando o texto esta em um dos seus condutores.
-- O texto copiado e montado em `TableData::rowsText` e o filtro em `TableData::filteredRows` (testes
-  `copiedRowsText`, `searchCoversEveryColumn` e `searchIgnoresAccents`).
-- Ctrl+Shift+C copia as linhas selecionadas; a tecla Menu ou Shift+F10 abre o menu de copia na linha
-  selecionada. Um clique no titulo de uma tabela leva o foco do teclado para ela e volta a primeira linha.
-- Cada coluna tem a largura do seu maior texto (titulo ou valor), nada e cortado; com a janela estreita a
-  tabela rola para o lado.
-
-## Temas
-
-O tema padrao e `Gruvbox`, com acento laranja e cores aprovadas do layout atual.
-Os temas ficam no menu `Configuracoes > Tema`, com os mesmos nomes nos apps Java, Python e C++:
-
-- `Gruvbox` (padrao)
-- `Escuro`
-- `Claro`
-- `Cinza`
-- `Azul`
-- `Dracula`
-
-O tema escolhido fica gravado (QSettings `NMR5` / `NMR5 RTU`, chave `theme`; no Windows em
-`HKEY_CURRENT_USER\Software\NMR5\NMR5 RTU`) e volta na proxima execucao. A bolinha ao lado de `Ir` continua
-trocando para o proximo tema.
-
-O `Sobre` fica em `Ajuda > Sobre`: nome, `Versao <x.y.z> - build <N> (<AAAA-MM-DD>)` (N =
-`git rev-list --count HEAD` e data UTC do build oficial, gravados no binario pelo CMake; fora dos atalhos de
-build aparece `build dev`), funcao, versoes de Qt e C++, autor e codigo.
-
-Novos temas devem alterar somente tokens de cor em `qml/Theme.qml`. Nao use
-variavel de ambiente, flags de linha de comando ou ajustes de largura/altura
-para trocar tema.
+O `Sobre` mostra `Versao <x.y.z> - build <N> (<AAAA-MM-DD>)`: N = `git rev-list --count HEAD` e a data UTC do
+build oficial, gravados no binario pelo CMake; fora dos atalhos de build aparece `build dev`.
 
 ## Conteudo
 
@@ -445,6 +533,7 @@ para trocar tema.
 - `.github/workflows/ci.yml`: verificacoes leves do GitHub (sem pacote).
 - `runtimes/`: instaladores de runtime.
 - `tests/calculator_tests.cpp`: testes QtTest dos calculos principais.
+- `tests/window_tests.cpp`: teste QtTest da janela principal numa tela pequena (offscreen).
 - `tests/check_version.cmake`: teste de consistencia da versao.
 - `layout_baselines/`: snapshots de layouts QML aprovados.
 - `TECHNICAL_RISKS.md`, `VALIDATION_MATRIX.md`: riscos conhecidos e o que foi validado.
