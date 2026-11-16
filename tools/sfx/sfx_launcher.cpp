@@ -2,8 +2,8 @@
 // Layout at end of file: [zip][config utf8 "cacheId|exeRelPath"][u32 configLen][u64 zipLen][8-byte magic].
 // First run extracts the zip once to %LOCALAPPDATA%\NMR5_RTU_cache\<cacheId>, later runs just start the app.
 // Before reuse, every file of the zip must exist there with its zip size, else the folder is extracted again.
-// After the app starts, other extractions of the same app and variant, and caches with the old app names,
-// are removed unless still in use (removeOldExtractions).
+// After the app starts, older extractions of the same app and variant (other versions) and cache dirs with the
+// old app names are removed unless still in use.
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -11,7 +11,6 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
-#include <cwchar>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -160,54 +159,42 @@ bool extractedTreeMatches(const std::wstring& exe, uint64_t zipStart, uint64_t z
     return true;
 }
 
-// Prefix of a cache dir name: the name without its final "-<version>-<sha12>"
-// ("nmr5-rtu-bitbyte-java-min" for "nmr5-rtu-bitbyte-java-min-7.4.0-0123456789ab"). Empty if there is none.
-std::wstring cachePrefix(const std::wstring& name) {
-    const size_t sha = name.rfind(L'-');
-    if (sha == std::wstring::npos || sha == 0) return L"";
-    const size_t version = name.rfind(L'-', sha - 1);
-    if (version == std::wstring::npos || version == 0) return L"";
-    return name.substr(0, version);
-}
-
-// Old app names (before nmr5-rtu-bitbyte-*): nmr5-rtu-* (nmr5-rtu-pyqt-* included) and BitByte-*.
-bool oldAppName(const std::wstring& name) {
-    const auto starts = [&name](const wchar_t* prefix) {
-        return CompareStringOrdinal(name.c_str(), static_cast<int>(std::min(name.size(), std::wcslen(prefix))),
-                                    prefix, -1, TRUE) == CSTR_EQUAL;
-    };
-    return (starts(L"nmr5-rtu-") && !starts(L"nmr5-rtu-bitbyte-")) || starts(L"BitByte-");
-}
-
-// Removes other extractions of the same app and variant: <cache>\<prefix>* whose own prefix is exactly ours
-// (so a minimal and a full variant never remove each other), plus caches with the old app names. A folder
-// whose app is running cannot be renamed (its files are open), so it is kept; the current folder,
-// in-progress extractions (".tmp-") and links are never touched.
-void removeOldExtractions(const std::wstring& cacheRoot, const std::wstring& cacheId) {
-    const std::wstring prefix = cachePrefix(cacheId);
-    if (prefix.empty()) return;
+// Removes the cache dirs <cacheRoot>\<pattern> except cacheId and names starting with keepPrefix. A folder whose
+// app is running cannot be renamed (its files are open), so it is kept; in-progress extractions (".tmp-") and
+// links are never touched.
+void removeMatching(const std::wstring& cacheRoot, const std::wstring& pattern, const std::wstring& cacheId,
+                    const std::wstring& keepPrefix) {
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((cacheRoot + L"\\" + pattern).c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
     std::vector<std::wstring> old;
-    for (const std::wstring& pattern : {prefix + L"-*", std::wstring(L"nmr5-rtu-*"), std::wstring(L"BitByte-*")}) {
-        WIN32_FIND_DATAW fd;
-        HANDLE h = FindFirstFileW((cacheRoot + L"\\" + pattern).c_str(), &fd);
-        if (h == INVALID_HANDLE_VALUE) continue;
-        do {
-            const std::wstring name = fd.cFileName;
-            const bool plainDir = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
-                                  !(fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT);
-            const bool ours = CompareStringOrdinal(cachePrefix(name).c_str(), -1, prefix.c_str(), -1, TRUE) == CSTR_EQUAL;
-            if (plainDir && (ours || oldAppName(name)) && name != cacheId && name.find(L".tmp-") == std::wstring::npos &&
-                std::find(old.begin(), old.end(), name) == old.end()) {
-                old.push_back(name);
-            }
-        } while (FindNextFileW(h, &fd));
-        FindClose(h);
-    }
+    do {
+        const std::wstring name = fd.cFileName;
+        const bool plainDir = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+                              !(fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT);
+        const bool kept = !keepPrefix.empty() && name.compare(0, keepPrefix.size(), keepPrefix) == 0;
+        if (plainDir && !kept && name != cacheId && name.find(L".tmp-") == std::wstring::npos) old.push_back(name);
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
     for (const auto& name : old) {
         const std::wstring from = cacheRoot + L"\\" + name;
         const std::wstring to = from + L".tmp-old-" + std::to_wstring(GetCurrentProcessId());
         if (MoveFileExW(from.c_str(), to.c_str(), 0)) removeTree(to);
     }
+}
+
+// Removes other extractions of the same app and variant: <prefix>* where prefix is cacheId without its final
+// "-<version>-<sha12>" (e.g. "nmr5-rtu-bitbyte-java-minimo" for "nmr5-rtu-bitbyte-java-minimo-7.4.0-<sha12>"),
+// so two variants never remove each other. Also removes the dirs left by the names used before the rename
+// (nmr5-rtu-*, which covers nmr5-rtu-pyqt-*, and BitByte-*), but never a current nmr5-rtu-bitbyte-* dir of
+// another app.
+void removeOldExtractions(const std::wstring& cacheRoot, const std::wstring& cacheId) {
+    const size_t sha = cacheId.rfind(L'-');
+    const size_t version = (sha == std::wstring::npos || sha == 0) ? std::wstring::npos : cacheId.rfind(L'-', sha - 1);
+    if (version == std::wstring::npos || version == 0) return;
+    removeMatching(cacheRoot, cacheId.substr(0, version) + L"*", cacheId, L"");
+    removeMatching(cacheRoot, L"nmr5-rtu-*", cacheId, L"nmr5-rtu-bitbyte-");
+    removeMatching(cacheRoot, L"BitByte-*", cacheId, L"");
 }
 
 }  // namespace

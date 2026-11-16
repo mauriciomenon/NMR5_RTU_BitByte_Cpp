@@ -37,9 +37,10 @@ Paridade com os apps Java 7.4.0 e Python 1.3.0.
   (campos `Limite inferior`, `Limite superior`, `Range inf`, `Range sup`, `Valor`),
   `<campo>: valor deve ser um numero finito.`, `INT16 deve ser um inteiro entre -32768 e 32767.`,
   `HEX16 deve estar entre 0x0000 e 0xffff.`, `Modo analogico invalido.` e `INT16: resultado fora da faixa numerica.`
-- Exe unico do Windows (`tools/sfx/sfx_launcher.cpp`, igual nos tres repositorios): a limpeza do cache apaga so
-  as extracoes do mesmo app e variante (prefixo = `cacheId` sem `-<versao>-<sha12>`, comparado exatamente) e
-  tambem os caches com os nomes antigos (`nmr5-rtu-*`, `BitByte-*`) que nao estejam em uso.
+- Exe unico do Windows (`tools/sfx/sfx_launcher.cpp`, identico nos tres repositorios): a limpeza do cache apaga
+  `<cache>\<prefixo>*`, com prefixo = `cacheId` sem o trecho final `-<versao>-<sha12>` (o mesmo app e variante),
+  e tambem os caches com os nomes antigos (`nmr5-rtu-*`, nunca um `nmr5-rtu-bitbyte-*` de outro app, e
+  `BitByte-*`) que nao estejam em uso.
 - Raiz do repositorio so com um atalho por sistema/arquitetura e `clean.*`. As cascas `build_<os>.sh`,
   `build_w11.ps1`, `build_run_*` foram apagadas (os scripts reais estao em `scripts/`); `build_run_*` e as
   conferencias do macOS foram para `scripts/variants/`.
