@@ -27,6 +27,9 @@ public:
         const QString& rangeSup,
         const QString& value,
         const QString& inputMode) const;
+    // Theme chosen in Configuracoes > Tema, kept in QSettings ("gruvbox" until one is chosen).
+    Q_INVOKABLE QString savedTheme() const;
+    Q_INVOKABLE void saveTheme(const QString& name) const;
 
 private:
     [[nodiscard]] static QVariantMap makeError(const QString& message);

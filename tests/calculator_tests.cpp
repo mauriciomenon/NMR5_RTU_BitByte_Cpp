@@ -63,6 +63,8 @@ private slots:
     void cableGroupsExpand();
     void searchCoversEveryColumn();
     void copiedRowsText();
+    void analogDisplayText();
+    void searchIgnoresAccents();
 };
 
 void CalculatorTests::analogMeasuredInput()
@@ -146,7 +148,7 @@ void CalculatorTests::backendAnalogModeIds()
         QStringLiteral("5"),
         QStringLiteral("Medido"));
     QVERIFY(!invalid.value(QStringLiteral("ok")).toBool());
-    QCOMPARE(invalid.value(QStringLiteral("message")).toString(), QStringLiteral("Modo analogico invalido"));
+    QCOMPARE(invalid.value(QStringLiteral("message")).toString(), QStringLiteral("Modo analogico invalido."));
 }
 
 void CalculatorTests::analogRawBoundaries()
@@ -269,7 +271,7 @@ void CalculatorTests::backendRejectsHexAboveFfff()
         QStringLiteral("abc"),
         QStringLiteral("raw_int16"));
     QVERIFY(!badInt.value(QStringLiteral("ok")).toBool());
-    QCOMPARE(badInt.value(QStringLiteral("message")).toString(), QStringLiteral("Valor raw invalido"));
+    QCOMPARE(badInt.value(QStringLiteral("message")).toString(), QStringLiteral("INT16 deve ser um inteiro entre -32768 e 32767."));
 }
 
 void CalculatorTests::pointBoundaryCases()
@@ -461,7 +463,7 @@ void CalculatorTests::backendHugeRawInputIsFlagged()
     QVERIFY(!hugeInt.value(QStringLiteral("ok")).toBool());
     QCOMPARE(
         hugeInt.value(QStringLiteral("message")).toString(),
-        QStringLiteral("Valor raw deve ser inteiro entre -32768 e 32767"));
+        QStringLiteral("INT16 deve ser um inteiro entre -32768 e 32767."));
 
     const QVariantMap hugeHex = backend.calculateAnalog(
         QStringLiteral("4"),
@@ -606,7 +608,7 @@ void CalculatorTests::backendRejectsNegativeHex()
 
 void CalculatorTests::backendInt16Range()
 {
-    const QString rangeMessage = QStringLiteral("Valor raw deve ser inteiro entre -32768 e 32767");
+    const QString rangeMessage = QStringLiteral("INT16 deve ser um inteiro entre -32768 e 32767.");
     for (const char* text : {"32768", "-32769", "65535", "-3000000000"}) {
         const QVariantMap result = analogDefault(QString::fromLatin1(text), QStringLiteral("raw_int16"));
         QVERIFY2(!result.value(QStringLiteral("ok")).toBool(), text);
@@ -634,11 +636,11 @@ void CalculatorTests::backendRejectsNonFinite()
 {
     const AppBackend backend;
     const QStringList messages{
-        QStringLiteral("Limite inferior invalido"),
-        QStringLiteral("Limite superior invalido"),
-        QStringLiteral("Range inferior invalido"),
-        QStringLiteral("Range superior invalido"),
-        QStringLiteral("Valor medido invalido"),
+        QStringLiteral("Limite inferior: valor numerico invalido."),
+        QStringLiteral("Limite superior: valor numerico invalido."),
+        QStringLiteral("Range inf: valor numerico invalido."),
+        QStringLiteral("Range sup: valor numerico invalido."),
+        QStringLiteral("Valor: valor numerico invalido."),
     };
     for (const char* text : {"inf", "-inf", "+inf", "nan", "INF", "NaN"}) {
         for (qsizetype field = 0; field < messages.size(); ++field) {
@@ -654,7 +656,7 @@ void CalculatorTests::backendRejectsNonFinite()
 
     const QVariantMap current = analogDefault(QStringLiteral("inf"), QStringLiteral("current_ma"));
     QVERIFY(!current.value(QStringLiteral("ok")).toBool());
-    QCOMPARE(current.value(QStringLiteral("message")).toString(), QStringLiteral("Valor mA invalido"));
+    QCOMPARE(current.value(QStringLiteral("message")).toString(), QStringLiteral("Valor: valor numerico invalido."));
 }
 
 void CalculatorTests::analogRawRoundTrip()
@@ -851,11 +853,11 @@ void CalculatorTests::inputGrammar()
 
         // Analog fields: every decimal field, then the INT16 and HEX16 values.
         const QStringList messages{
-            QStringLiteral("Limite inferior invalido"),
-            QStringLiteral("Limite superior invalido"),
-            QStringLiteral("Range inferior invalido"),
-            QStringLiteral("Range superior invalido"),
-            QStringLiteral("Valor medido invalido"),
+            QStringLiteral("Limite inferior: valor numerico invalido."),
+            QStringLiteral("Limite superior: valor numerico invalido."),
+            QStringLiteral("Range inf: valor numerico invalido."),
+            QStringLiteral("Range sup: valor numerico invalido."),
+            QStringLiteral("Valor: valor numerico invalido."),
         };
         for (qsizetype field = 0; field < messages.size(); ++field) {
             QStringList args{
@@ -878,7 +880,8 @@ void CalculatorTests::inputGrammar()
             if (item.ok) {
                 QCOMPARE(raw.value(QStringLiteral("rawInt")).toInt(), item.value);
             } else {
-                QCOMPARE(raw.value(QStringLiteral("message")).toString(), QStringLiteral("Valor raw invalido"));
+                QCOMPARE(raw.value(QStringLiteral("message")).toString(),
+                    QString::fromLatin1(mode) == QStringLiteral("raw_int16") ? QStringLiteral("INT16 deve ser um inteiro entre -32768 e 32767.") : QStringLiteral("HEX16 deve estar entre 0x0000 e 0xffff."));
             }
         }
     }
@@ -893,7 +896,7 @@ void CalculatorTests::inputGrammar()
              u"1e3", u"15e-1", u"inf", u"nan", u"0x10", u"."}) {
         const QVariantMap result = analogDefault(QString::fromUtf16(text), QStringLiteral("measured"));
         QVERIFY(!result.value(QStringLiteral("ok")).toBool());
-        QCOMPARE(result.value(QStringLiteral("message")).toString(), QStringLiteral("Valor medido invalido"));
+        QCOMPARE(result.value(QStringLiteral("message")).toString(), QStringLiteral("Valor: valor numerico invalido."));
     }
     const QVariantMap hex = analogDefault(QString::fromUtf16(u"\u3000 0x7FfF\u00a0"), QStringLiteral("raw_hex16"));
     QVERIFY(hex.value(QStringLiteral("ok")).toBool());
@@ -909,7 +912,7 @@ void CalculatorTests::inputGrammar()
              u"\uff46\uff46", u"0x\u0661", u"+-ff", u"x10"}) {
         const QVariantMap result = analogDefault(QString::fromUtf16(text), QStringLiteral("raw_hex16"));
         QVERIFY(!result.value(QStringLiteral("ok")).toBool());
-        QCOMPARE(result.value(QStringLiteral("message")).toString(), QStringLiteral("Valor raw invalido"));
+        QCOMPARE(result.value(QStringLiteral("message")).toString(), QStringLiteral("HEX16 deve estar entre 0x0000 e 0xffff."));
     }
 }
 
@@ -1132,6 +1135,47 @@ void CalculatorTests::copiedRowsText()
 
     QCOMPARE(TableData::rowsText({}, keys), QString());
     QCOMPARE(TableData::rowsText({}, keys, headers), QStringLiteral("UTR\tSOM\tLogic"));
+}
+
+void CalculatorTests::analogDisplayText()
+{
+    // Values with 6 significant digits ("%.6g") and the status line of the Java and Python apps.
+    const QVariantMap normal = analogDefault(QStringLiteral("5"), QStringLiteral("measured"));
+    QCOMPARE(normal.value(QStringLiteral("currentText")).toString(), QStringLiteral("12"));
+    QCOMPARE(normal.value(QStringLiteral("biasText")).toString(), QStringLiteral("-2.5"));
+    QCOMPARE(normal.value(QStringLiteral("scaleText")).toString(), QStringLiteral("12.5"));
+    QCOMPARE(normal.value(QStringLiteral("status")).toString(), QStringLiteral("12 mA | 50.0% range | 60.0% raw"));
+    const QVariantMap third = analogDefault(QStringLiteral("3.333333333"), QStringLiteral("measured"));
+    QCOMPARE(third.value(QStringLiteral("measuredText")).toString(), QStringLiteral("3.33333"));
+    QCOMPARE(third.value(QStringLiteral("currentText")).toString(), QStringLiteral("9.33333"));
+    QCOMPARE(AppBackend().calculateAnalog(QStringLiteral("4"), QStringLiteral("20"), QStringLiteral("0"),
+                 QStringLiteral("1000000"), QStringLiteral("123456"), QStringLiteral("measured"))
+                 .value(QStringLiteral("scaleText")).toString(),
+        QStringLiteral("1.25e+06"));
+
+    // Out of scale: the status starts with "FORA ESCALA | ".
+    const QVariantMap high = analogDefault(QStringLiteral("11"), QStringLiteral("measured"));
+    QVERIFY(high.value(QStringLiteral("outOfScale")).toBool());
+    QCOMPARE(high.value(QStringLiteral("status")).toString(),
+        QStringLiteral("FORA ESCALA | 21.6 mA | 110.0% range | 108.0% raw"));
+
+    // A number too big for a double is "not finite", as in Python and Java.
+    const QVariantMap huge = AppBackend().calculateAnalog(QStringLiteral("1") + QString(400, QLatin1Char('0')),
+        QStringLiteral("20"), QStringLiteral("0"), QStringLiteral("10"), QStringLiteral("5"), QStringLiteral("measured"));
+    QCOMPARE(huge.value(QStringLiteral("message")).toString(),
+        QStringLiteral("Limite inferior: valor deve ser um numero finito."));
+}
+
+void CalculatorTests::searchIgnoresAccents()
+{
+    QCOMPARE(TableData::searchKey(QStringLiteral("Força ÁREA Conexão")), QStringLiteral("forca area conexao"));
+    // The data has "Casa de Forca": typed with or without the cedilla it finds the same rows.
+    const QVariantList plain = TableData::filteredRows(TableData::rtuRows(), QStringLiteral("forca"));
+    QVERIFY(!plain.isEmpty());
+    QCOMPARE(TableData::filteredRows(TableData::rtuRows(), QStringLiteral("Força")), plain);
+    TableProvider provider;
+    provider.setSearchText(QStringLiteral("FORÇA"));
+    QCOMPARE(provider.filteredRtuRows(), plain);
 }
 
 QTEST_APPLESS_MAIN(CalculatorTests)

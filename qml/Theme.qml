@@ -170,33 +170,20 @@ QtObject {
         activeText: "#f1fa8c"
     })
 
+    // Menu Configuracoes > Tema: same order and names in the Java, Python and C++ apps.
+    readonly property var themes: [
+        { name: "gruvbox", label: "Gruvbox" },
+        { name: "dark", label: "Escuro" },
+        { name: "light", label: "Claro" },
+        { name: "gray", label: "Cinza" },
+        { name: "blue", label: "Azul" },
+        { name: "dracula", label: "Dracula" }
+    ]
+
+    // An unknown name (an old or edited setting) falls back to the default, Gruvbox.
     function setTheme(name) {
-        if (name === "light") {
-            colors = light
-            currentName = name
-            return
-        }
-        if (name === "gray") {
-            colors = gray
-            currentName = name
-            return
-        }
-        if (name === "blue") {
-            colors = blue
-            currentName = name
-            return
-        }
-        if (name === "gruvbox") {
-            colors = gruvbox
-            currentName = name
-            return
-        }
-        if (name === "dracula") {
-            colors = dracula
-            currentName = name
-            return
-        }
-        colors = dark
-        currentName = "dark"
+        var known = themes.some(function(entry) { return entry.name === name })
+        currentName = known ? name : "gruvbox"
+        colors = theme[currentName]
     }
 }

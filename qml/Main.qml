@@ -4,8 +4,10 @@ import QtQuick.Layouts
 
 ApplicationWindow {
     id: root
-    width: 1170
-    height: 900
+    // Room for the calculators and both tables at their content width; narrower, the tables scroll sideways.
+    width: Math.max(1170, 312 + 8 + 20 + 24 + rtuPanel.naturalWidth + cablePanel.naturalWidth)
+    // Tall enough for the whole calculator column (and the notes under the tables) at the first start.
+    height: Math.max(900, calcColumn.implicitHeight + 16 + (menuBar ? menuBar.implicitHeight : 0))
     minimumWidth: 980
     minimumHeight: 820
     visible: true
@@ -32,9 +34,11 @@ ApplicationWindow {
     // Table of the main window that the menu "Editar" copies from: the last one the user selected in.
     property var activePanel: null
     property var analogModeOptions: backend.analogModeOptions()
-    readonly property var themeOrder: ["gruvbox", "dark", "light", "gray", "blue", "dracula"]
 
-    Component.onCompleted: resetAll()
+    Component.onCompleted: {
+        Theme.setTheme(backend.savedTheme())
+        resetAll()
+    }
 
     Dialog {
         id: aboutDialog
@@ -47,10 +51,11 @@ ApplicationWindow {
         contentItem: Rectangle {
             color: Theme.colors.window
             implicitWidth: 380
-            implicitHeight: 330
+            implicitHeight: aboutColumn.implicitHeight + 32
             radius: 6
 
             ColumnLayout {
+                id: aboutColumn
                 anchors.fill: parent
                 anchors.margins: 16
                 spacing: 8
@@ -62,26 +67,21 @@ ApplicationWindow {
                     font.pixelSize: 16
                     font.bold: true
                 }
+                // Same order and wording in the Java, Python and C++ apps.
                 Text {
                     Layout.fillWidth: true
-                    text: "Versao " + aboutAppVersion
+                    text: "Versao " + aboutAppVersion + " - " + aboutBuild
                     color: Theme.colors.text
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: "Conversao BitByte/PTNO, calculo analogico (Raw Counts BIAS/SCALE) e localizacao de UTRs e cabos do SCADA NMR5 (Itaipu)."
-                    color: Theme.colors.text
-                    wrapMode: Text.Wrap
-                }
-                Text {
-                    Layout.fillWidth: true
-                    text: "Linguagem: " + aboutCppStandard + ", Qt " + aboutQtVersion + " (QML)"
+                    text: "Conversao BitByte/PTNO, calculadora analogica, UTRs e cabos do SCADA NMR5."
                     color: Theme.colors.text
                     wrapMode: Text.Wrap
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: "Build: " + aboutBuildTools
+                    text: "Qt " + aboutQtVersion + " (QML), " + aboutCppStandard
                     color: Theme.colors.text
                     wrapMode: Text.Wrap
                 }
@@ -108,7 +108,8 @@ ApplicationWindow {
     ApplicationWindow {
         id: channelWindow
         objectName: "channelWindow"
-        width: 980
+        // Wide enough for every column at its content width (IP included); a narrower window scrolls sideways.
+        width: Math.max(980, channelPanel.naturalWidth + 24)
         height: 700
         minimumWidth: 760
         minimumHeight: 320
@@ -123,15 +124,30 @@ ApplicationWindow {
             }
         }
 
-        TextField {
-            id: channelSearch
+        RowLayout {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.margins: 12
             height: 34
-            placeholderText: "Pesquisar"
-            Accessible.name: "Pesquisar"
+
+            TextField {
+                id: channelSearch
+                Layout.fillWidth: true
+                Layout.preferredHeight: 34
+                placeholderText: "Pesquisar"
+                Accessible.name: "Pesquisar"
+            }
+            Button {
+                Layout.preferredWidth: 34
+                Layout.preferredHeight: 34
+                text: "x"
+                Accessible.name: "Limpar pesquisa"
+                ToolTip.text: "Limpar pesquisa"
+                ToolTip.visible: hovered
+                ToolTip.delay: 400
+                onClicked: channelSearch.clear()
+            }
         }
 
         DataPanel {
@@ -143,9 +159,9 @@ ApplicationWindow {
             note: "Fonte: base SCADA NMR5 de 2026-07-14 (RANGER_SORTU + RANGER_SOPCP). Tipo do canal como na base: PCI = canal serial, TCP = canal de rede. Baud so em canal serial; IP e porta so em canal TCP."
             headers: ["UTR", "Logic", "Canal", "Canal alternativo", "Endereco no canal", "Protocolo", "Tipo do canal", "Baud", "IP", "Porta"]
             keys: ["utr", "logic", "canal", "canal_alternativo", "endereco", "protocolo", "tipo_canal", "baud", "ip", "porta"]
-            widths: [72, 44, 46, 96, 104, 112, 82, 52, 96, 48]
             // Filters as the user types, in every column; the main window search does not reach this table.
             rows: tables.filteredRows(tables.channelRows, channelSearch.text)
+            sizeRows: tables.channelRows
         }
     }
 
@@ -153,50 +169,8 @@ ApplicationWindow {
         Menu {
             title: "NMR5 RTU"
             Action {
-                text: "Escuro"
-                checkable: true
-                checked: Theme.currentName === "dark"
-                onTriggered: Theme.setTheme("dark")
-            }
-            Action {
-                text: "Claro"
-                checkable: true
-                checked: Theme.currentName === "light"
-                onTriggered: Theme.setTheme("light")
-            }
-            Action {
-                text: "Cinza"
-                checkable: true
-                checked: Theme.currentName === "gray"
-                onTriggered: Theme.setTheme("gray")
-            }
-            Action {
-                text: "Azul"
-                checkable: true
-                checked: Theme.currentName === "blue"
-                onTriggered: Theme.setTheme("blue")
-            }
-            Action {
-                text: "Gruvbox"
-                checkable: true
-                checked: Theme.currentName === "gruvbox"
-                onTriggered: Theme.setTheme("gruvbox")
-            }
-            Action {
-                text: "Dracula"
-                checkable: true
-                checked: Theme.currentName === "dracula"
-                onTriggered: Theme.setTheme("dracula")
-            }
-            MenuSeparator {}
-            Action {
                 text: "Limpar filtros/calculos"
                 onTriggered: resetAll()
-            }
-            MenuSeparator {}
-            Action {
-                text: "Sobre"
-                onTriggered: aboutDialog.open()
             }
         }
         CopyMenu {
@@ -211,6 +185,36 @@ ApplicationWindow {
                     channelWindow.raise()
                     channelWindow.requestActivate()
                 }
+            }
+        }
+        Menu {
+            title: "Configuracoes"
+            Menu {
+                id: themeMenu
+                title: "Tema"
+                Instantiator {
+                    model: Theme.themes
+                    delegate: Action {
+                        required property var modelData
+                        text: modelData.label
+                        checkable: true
+                        checked: Theme.currentName === modelData.name
+                        onTriggered: {
+                            root.applyTheme(modelData.name)
+                            // A click on the checked item would uncheck it and end the binding.
+                            checked = Qt.binding(function() { return Theme.currentName === modelData.name })
+                        }
+                    }
+                    onObjectAdded: function(index, object) { themeMenu.insertAction(index, object) }
+                    onObjectRemoved: function(index, object) { themeMenu.removeAction(object) }
+                }
+            }
+        }
+        Menu {
+            title: "Ajuda"
+            Action {
+                text: "Sobre"
+                onTriggered: aboutDialog.open()
             }
         }
     }
@@ -233,17 +237,24 @@ ApplicationWindow {
         calculateAnalog()
     }
 
-    function cycleTheme() {
-        var currentIndex = themeOrder.indexOf(Theme.currentName)
-        var nextIndex = currentIndex < 0 ? 0 : (currentIndex + 1) % themeOrder.length
-        Theme.setTheme(themeOrder[nextIndex])
+    // Applies a theme and keeps it for the next run.
+    function applyTheme(name) {
+        Theme.setTheme(name)
+        backend.saveTheme(Theme.currentName)
     }
 
+    function cycleTheme() {
+        var names = Theme.themes.map(function(entry) { return entry.name })
+        applyTheme(names[(names.indexOf(Theme.currentName) + 1) % names.length])
+    }
+
+    // The preset values are measured values, so the input goes back to "Medido" (as in Java and Python).
     function applyPreset(low, high, rLow, rHigh, measured) {
         limInf = low
         limSup = high
         rangeInf = rLow
         rangeSup = rHigh
+        analogMode = backend.analogModeMeasured
         analogValue = measured
         calculateAnalog()
     }
@@ -275,6 +286,7 @@ ApplicationWindow {
         spacing: 8
 
         ColumnLayout {
+            id: calcColumn
             Layout.preferredWidth: 312
             Layout.maximumWidth: 312
             Layout.fillHeight: true
@@ -383,12 +395,12 @@ ApplicationWindow {
                         RowLayout {
                             spacing: 10
                             FieldLabel { text: "Lim. inferior" }
-                            CalcField { text: limInf; onTextEdited: limInf = text }
+                            CalcField { text: limInf; onTextChanged: limInf = text }
                         }
                         RowLayout {
                             spacing: 10
                             FieldLabel { text: "Lim. superior" }
-                            CalcField { text: limSup; onTextEdited: limSup = text }
+                            CalcField { text: limSup; onTextChanged: limSup = text }
                         }
                         RowLayout {
                             spacing: 10
@@ -416,12 +428,12 @@ ApplicationWindow {
                         RowLayout {
                             spacing: 10
                             FieldLabel { text: "Range inf" }
-                            CalcField { text: rangeInf; onTextEdited: rangeInf = text }
+                            CalcField { text: rangeInf; onTextChanged: rangeInf = text }
                         }
                         RowLayout {
                             spacing: 10
                             FieldLabel { text: "Range sup" }
-                            CalcField { text: rangeSup; onTextEdited: rangeSup = text }
+                            CalcField { text: rangeSup; onTextChanged: rangeSup = text }
                         }
                         RowLayout {
                             spacing: 10
@@ -440,7 +452,7 @@ ApplicationWindow {
                             FieldLabel { text: "Valor" }
                             CalcField {
                                 text: analogValue
-                                onTextEdited: analogValue = text
+                                onTextChanged: analogValue = text
                                 onAccepted: calculateAnalog()
                             }
                         }
@@ -466,27 +478,27 @@ ApplicationWindow {
                         spacing: 3
                         ResultRow { label: "Hexa"; value: analogResult.ok ? analogResult.rawHex : "--" }
                         ResultRow { label: "INT16"; value: analogResult.ok && analogResult.rawHex !== "--" ? analogResult.rawInt : "--" }
-                        ResultRow { label: "Decimal"; value: analogResult.ok ? analogResult.measured : "--" }
-                        ResultRow { label: "mA"; value: analogResult.ok ? analogResult.current : "--" }
-                        ResultRow { label: "BIAS"; value: analogResult.ok ? analogResult.bias : "--" }
-                        ResultRow { label: "SCALE"; value: analogResult.ok ? analogResult.scale : "--" }
-                        TextField {
+                        ResultRow { label: "Decimal"; value: analogResult.ok ? analogResult.measuredText : "--" }
+                        ResultRow { label: "mA"; value: analogResult.ok ? analogResult.currentText : "--" }
+                        ResultRow { label: "BIAS"; value: analogResult.ok ? analogResult.biasText : "--" }
+                        ResultRow { label: "SCALE"; value: analogResult.ok ? analogResult.scaleText : "--" }
+                        // Two lines, so "FORA ESCALA | ..." and the long error messages are never cut.
+                        TextArea {
                             Layout.fillWidth: false
                             Layout.preferredWidth: 226
-                            Layout.preferredHeight: 30
+                            Layout.preferredHeight: 44
                             Layout.topMargin: 5
                             readOnly: true
                             selectByMouse: true
+                            wrapMode: TextEdit.Wrap
                             horizontalAlignment: Text.AlignRight
+                            verticalAlignment: Text.AlignVCenter
                             leftPadding: 8
                             rightPadding: 8
+                            topPadding: 4
+                            bottomPadding: 4
                             font.pixelSize: 12
-                            text: analogResult.ok
-                                ? Number(analogResult.current).toPrecision(4)
-                                    + " mA | " + Number(analogResult.rangePercent).toFixed(1)
-                                    + "% range | " + Number(analogResult.rawPercent).toFixed(1)
-                                    + "% raw"
-                                : (analogResult.message || "")
+                            text: analogResult.ok ? analogResult.status : (analogResult.message || "")
                             color: analogResult.outOfScale ? Theme.colors.warning : Theme.colors.summaryText
                             background: Rectangle { color: Theme.colors.labelBg }
                         }
@@ -519,7 +531,11 @@ ApplicationWindow {
                     placeholderText: "Pesquisar nas tabelas"
                     Accessible.name: "Pesquisar"
                     text: searchDraft
-                    onTextChanged: searchDraft = text
+                    // Filters as the user types; Enter and "Ir" still work.
+                    onTextChanged: {
+                        searchDraft = text
+                        tables.searchText = text
+                    }
                     onAccepted: tables.searchText = searchDraft
                 }
                 Button {
@@ -579,27 +595,27 @@ ApplicationWindow {
                     id: rtuPanel
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Layout.preferredWidth: 3
                     title: "Localizacao das UTRs"
                     // The two IEC 104 units keep their historic Link values (owner decision 2026-11-13).
                     note: "Obs.: UTR506 e UTR506-1 agora usam o protocolo IEC 60870-5-104 (TCP); os valores de Link mantidos sao os do enlace anterior. As demais UTRs usam IEC 60870-5-101."
                     headers: ["UTR", "SOM", "Logic", "Link", "Localizacao", "Unidade", "Cota [m]", "Eixo"]
                     keys: ["utr", "som", "logic", "link", "localizacao", "unidade", "cota", "eixo"]
-                    widths: [84, 74, 40, 38, 126, 58, 54, 42]
+                    Layout.preferredWidth: naturalWidth
                     rows: tables.filteredRtuRows
+                    sizeRows: tables.rtuRows
                     onActivated: root.activePanel = rtuPanel
                 }
                 DataPanel {
                     id: cablePanel
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Layout.preferredWidth: 2
                     title: "Codigo e Cores dos Cabos de UTRs (6006-DC-7199-E R1)"
                     headers: ["Cor", "P&B", "Par", "Fio", "Anilha", "Cor an."]
                     keys: ["cor", "pb", "par", "fio", "anilha", "corAnilha"]
-                    // Par is wide enough for the group mark plus a range ("> 37-40").
-                    widths: [68, 56, 56, 38, 44, 60]
+                    Layout.preferredWidth: naturalWidth
+                    note: "Grupos Laranja e Violeta: clique na linha (ou Enter/Espaco) abre e fecha os 9 condutores."
                     rows: tables.filteredCableRows
+                    sizeRows: tables.cableRows
                     onActivated: root.activePanel = cablePanel
                     groupMarkKey: "par"
                 }

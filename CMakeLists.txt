@@ -121,7 +121,17 @@ endif()
 
 # WIN32_EXECUTABLE: GUI subsystem on Windows, so no console window opens with the app.
 set_target_properties(nmr5_rtu PROPERTIES OUTPUT_NAME "${NMR5_SLUG}" WIN32_EXECUTABLE TRUE)
+# Build number and date of the Sobre dialog: the official build shortcuts export NMR5_BUILD_NUMBER
+# (git rev-list --count HEAD) and NMR5_BUILD_DATE (UTC, AAAA-MM-DD); any other build shows "build dev".
+set(NMR5_BUILD_NUMBER "$ENV{NMR5_BUILD_NUMBER}")
+set(NMR5_BUILD_DATE "$ENV{NMR5_BUILD_DATE}")
+if(NOT NMR5_BUILD_NUMBER MATCHES "^[0-9]+$" OR NOT NMR5_BUILD_DATE MATCHES "^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$")
+    set(NMR5_BUILD_NUMBER "")
+    set(NMR5_BUILD_DATE "")
+endif()
 target_compile_definitions(nmr5_rtu PRIVATE
+    NMR5_BUILD_NUMBER="${NMR5_BUILD_NUMBER}"
+    NMR5_BUILD_DATE="${NMR5_BUILD_DATE}"
     NMR5_VERSION="${PROJECT_VERSION}"
     NMR5_SLUG="${NMR5_SLUG}"
     NMR5_DISPLAY_NAME="${NMR5_DISPLAY_NAME}"

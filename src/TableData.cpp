@@ -469,14 +469,22 @@ QVariantList TableData::expandedRows(const QVariantList& rows, const QVariantMap
     return shown;
 }
 
+QString TableData::searchKey(const QString& text)
+{
+    // NFD splits "c" + cedilla, "a" + tilde...; dropping the combining marks leaves the base letters.
+    QString folded = text.normalized(QString::NormalizationForm_D);
+    folded.removeIf([](QChar ch) { return ch.category() == QChar::Mark_NonSpacing; });
+    return folded.toLower();
+}
+
 QVariantList TableData::filteredRows(const QVariantList& rows, const QString& search)
 {
-    const QString needle = search.trimmed().toLower();
+    const QString needle = searchKey(search.trimmed());
     if (needle.isEmpty()) {
         return rows;
     }
     const auto hasText = [&needle](const QVariant& value) {
-        return value.toMap().value(QStringLiteral("text")).toString().contains(needle);
+        return searchKey(value.toMap().value(QStringLiteral("text")).toString()).contains(needle);
     };
     QVariantList filtered;
     for (const QVariant& value : rows) {

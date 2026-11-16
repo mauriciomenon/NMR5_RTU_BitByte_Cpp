@@ -8,11 +8,19 @@ ColumnLayout {
     property string note: ""
     property var headers: []
     property var keys: []
-    property var widths: []
     property var rows: []
+    // Rows the column widths are measured on; the windows pass every row, so a search keeps the widths.
+    property var sizeRows: rows
     property int indexWidth: 28
     property string groupMarkKey: ""
-    property var columnWidths: []
+    // Each column is as wide as its widest text (title or any cell, conductor rows included), so nothing is
+    // cut; spare width is shared out in proportion. A narrower panel scrolls sideways instead of cutting.
+    readonly property var naturalWidths: measureColumns()
+    readonly property int naturalWidth: indexWidth + naturalWidths.reduce(function(a, b) { return a + b }, 0)
+        + scrollBarWidth
+    readonly property var columnWidths: fitColumns(naturalWidths, tableFrame.width)
+    readonly property int tableWidth: indexWidth + columnWidths.reduce(function(a, b) { return a + b }, 0)
+    readonly property int scrollBarWidth: 10
     property int sortColumn: -1
     property bool sortAscending: true
     property int selectedRow: -1
@@ -28,36 +36,53 @@ ColumnLayout {
     readonly property var displayed: displayRows()
     spacing: 8
 
-    onWidthsChanged: recalculateColumnWidths()
-    Component.onCompleted: recalculateColumnWidths()
+    FontMetrics {
+        id: cellMetrics
+        font.pixelSize: 12
+    }
 
-    function recalculateColumnWidths() {
-        if (typeof tableFrame === "undefined") {
-            return
+    FontMetrics {
+        id: headerMetrics
+        font.pixelSize: 10
+        font.bold: true
+    }
+
+    function measureColumns() {
+        var all = []
+        for (var r = 0; r < (sizeRows ? sizeRows.length : 0); r += 1) {
+            all.push(sizeRows[r])
+            all = all.concat(sizeRows[r].children || [])
         }
-
-        var total = 0
-        for (var i = 0; i < widths.length; i += 1) {
-            total += Number(widths[i])
-        }
-
-        var nextWidths = []
-        var used = 0
-        var available = Math.max(0, tableFrame.width - indexWidth)
-
-        for (var columnIndex = 0; columnIndex < widths.length; columnIndex += 1) {
-            if (total <= 0) {
-                nextWidths.push(0)
-            } else if (columnIndex === widths.length - 1) {
-                nextWidths.push(Math.max(0, available - used))
-            } else {
-                var calculatedWidth = Math.max(0, Math.floor(available * Number(widths[columnIndex]) / total))
-                nextWidths.push(calculatedWidth)
-                used += calculatedWidth
+        // The cell text has 6 + 4 px of margin; a few more keep it off the cell border.
+        var padding = 16
+        return keys.map(function(key, column) {
+            // Room for the sort mark (" ^") in the title and the open/closed mark of a group row.
+            var widest = headerMetrics.advanceWidth(headers[column] + " ^")
+            var mark = key === groupMarkKey ? cellMetrics.advanceWidth("▾ ") : 0
+            for (var i = 0; i < all.length; i += 1) {
+                var value = all[i][key]
+                if (value !== undefined) {
+                    widest = Math.max(widest, cellMetrics.advanceWidth(String(value)) + (all[i].children ? mark : 0))
+                }
             }
-        }
+            return Math.ceil(widest) + padding
+        })
+    }
 
-        columnWidths = nextWidths
+    function fitColumns(natural, frameWidth) {
+        var total = natural.reduce(function(a, b) { return a + b }, 0)
+        var spare = Math.floor(frameWidth - indexWidth - scrollBarWidth - total)
+        if (spare <= 0 || total <= 0) {
+            return natural
+        }
+        var used = 0
+        var fitted = natural.map(function(width) {
+            var extra = Math.floor(spare * width / total)
+            used += extra
+            return width + extra
+        })
+        fitted[fitted.length - 1] += spare - used
+        return fitted
     }
 
     function columnPixelWidth(columnIndex) {
@@ -229,10 +254,16 @@ ColumnLayout {
         target: panel
     }
 
+    // Title of the table; a click takes the keyboard focus to it and goes back to its first row.
     Button {
         text: parent.title
         Layout.fillWidth: true
         Layout.preferredHeight: 28
+        onClicked: {
+            listView.forceActiveFocus()
+            listView.positionViewAtBeginning()
+            listView.contentX = listView.originX
+        }
     }
 
     Rectangle {
@@ -241,52 +272,56 @@ ColumnLayout {
         Layout.fillHeight: true
         color: Theme.colors.tableBg
         border.color: Theme.colors.tableBorder
-        onWidthChanged: panel.recalculateColumnWidths()
 
         ColumnLayout {
             anchors.fill: parent
             spacing: 0
 
-            Row {
+            Item {
                 Layout.fillWidth: true
-                height: 32
+                Layout.preferredHeight: 32
+                clip: true
 
-                Rectangle {
-                    width: panel.indexWidth
-                    height: parent.height
-                    color: Theme.colors.tableHeaderBg
-                    border.color: Theme.colors.tableHeaderBorder
-                }
+                // Scrolls sideways with the rows.
+                Row {
+                    x: listView.originX - listView.contentX
+                    height: 32
 
-                Repeater {
-                    model: headers.length
                     Rectangle {
-                        property int columnIndex: index
-                        width: panel.columnPixelWidth(index)
-                        height: 32
+                        width: panel.indexWidth
+                        height: parent.height
                         color: Theme.colors.tableHeaderBg
                         border.color: Theme.colors.tableHeaderBorder
+                    }
 
-                        Text {
-                            anchors.fill: parent
-                            anchors.leftMargin: 4
-                            anchors.rightMargin: 4
-                            text: headers[index] + (panel.sortColumn === index ? (panel.sortAscending ? " ^" : " v") : "")
-                            color: Theme.colors.text
-                            font.pixelSize: 10
-                            minimumPixelSize: 8
-                            fontSizeMode: Text.HorizontalFit
-                            font.bold: true
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                            elide: Text.ElideNone
-                            clip: true
-                        }
+                    Repeater {
+                        model: headers.length
+                        Rectangle {
+                            property int columnIndex: index
+                            width: panel.columnPixelWidth(index)
+                            height: 32
+                            color: Theme.colors.tableHeaderBg
+                            border.color: Theme.colors.tableHeaderBorder
 
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: panel.toggleSort(parent.columnIndex)
+                            Text {
+                                anchors.fill: parent
+                                anchors.leftMargin: 4
+                                anchors.rightMargin: 4
+                                text: headers[index] + (panel.sortColumn === index ? (panel.sortAscending ? " ^" : " v") : "")
+                                color: Theme.colors.text
+                                font.pixelSize: 10
+                                font.bold: true
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                                elide: Text.ElideNone
+                                clip: true
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: panel.toggleSort(parent.columnIndex)
+                            }
                         }
                     }
                 }
@@ -300,6 +335,10 @@ ColumnLayout {
                 model: panel.displayed
                 focus: true
                 activeFocusOnTab: true
+                // Wider than the view only when the panel is narrower than the columns: then it scrolls sideways.
+                contentWidth: Math.max(width, panel.tableWidth + panel.scrollBarWidth)
+                flickableDirection: contentWidth > width + 1 ? Flickable.HorizontalAndVerticalFlick : Flickable.VerticalFlick
+                boundsBehavior: Flickable.StopAtBounds
 
                 Keys.onPressed: function(event) {
                     var down = event.key === Qt.Key_Down
@@ -309,8 +348,19 @@ ColumnLayout {
                             panel.selectedColumn,
                             (event.modifiers & Qt.ShiftModifier) ? "range" : "one")
                         event.accepted = true
-                    } else if (event.key === Qt.Key_Menu) {
-                        contextMenu.popup(listView)
+                    } else if (event.key === Qt.Key_Menu
+                        || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
+                        // Menu key or Shift+F10: the copy menu, next to the selected row.
+                        var rowItem = listView.itemAtIndex(panel.selectedRow)
+                        if (rowItem) {
+                            contextMenu.popup(rowItem, 0, rowItem.height)
+                        } else {
+                            contextMenu.popup(listView)
+                        }
+                        event.accepted = true
+                    } else if (event.key === Qt.Key_C
+                        && (event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier)) {
+                        panel.copyRows(false)
                         event.accepted = true
                     } else if (event.matches(StandardKey.SelectAll)) {
                         panel.selectAll()
@@ -335,7 +385,7 @@ ColumnLayout {
                     id: rowDelegate
                     required property int index
                     required property var modelData
-                    width: ListView.view.width
+                    width: Math.max(ListView.view.width, panel.tableWidth)
                     height: 28
 
                     // A group row (cable table) opens its conductor rows: the whole row is the control.
@@ -403,8 +453,6 @@ ColumnLayout {
                                     ? (rowDelegate.isOpen ? "\u25be " : "\u25b8 ") : "") + parent.cellText
                                 color: parent.rowSelected ? Theme.colors.activeText : Theme.colors.text
                                 font.pixelSize: 12
-                                minimumPixelSize: 9
-                                fontSizeMode: Text.HorizontalFit
                                 elide: Text.ElideNone
                                 clip: true
                             }
@@ -446,16 +494,34 @@ ColumnLayout {
                         color: Theme.colors.tableBg
                     }
                 }
+
+                ScrollBar.horizontal: ScrollBar {
+                    // Only when the columns are wider than the panel (a 1 px rounding is not "wider").
+                    policy: listView.contentWidth > listView.width + 1 ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+                    height: 8
+                    contentItem: Rectangle {
+                        implicitHeight: 6
+                        radius: 3
+                        color: Theme.colors.scrollbar
+                    }
+                }
             }
         }
     }
 
-    Label {
-        objectName: "tableNote"
+    // The wrapped note gets its height from its own width, so the layout keeps room for every line.
+    Item {
         visible: panel.note.length > 0
-        text: panel.note
-        wrapMode: Text.WordWrap
-        color: Theme.colors.text
         Layout.fillWidth: true
+        Layout.preferredHeight: noteLabel.contentHeight
+
+        Label {
+            id: noteLabel
+            objectName: "tableNote"
+            width: parent.width
+            text: panel.note
+            wrapMode: Text.WordWrap
+            color: Theme.colors.text
+        }
     }
 }

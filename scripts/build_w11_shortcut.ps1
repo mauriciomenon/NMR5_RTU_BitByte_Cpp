@@ -23,6 +23,10 @@ if (Test-Path (Join-Path $RootDir ".git")) {
         exit 2
     }
     Write-Output "Source: $(& git -C $RootDir describe --tags --always) ($(& git -C $RootDir rev-parse HEAD))"
+    # Build number and date shown in Sobre (read by CMakeLists.txt); only official builds set them.
+    $env:NMR5_BUILD_NUMBER = (& git -C $RootDir rev-list --count HEAD).Trim()
+    $env:NMR5_BUILD_DATE = [DateTime]::UtcNow.ToString("yyyy-MM-dd")
+    Write-Output "Build: $env:NMR5_BUILD_NUMBER ($env:NMR5_BUILD_DATE)"
 }
 
 # dist\w11\<arch> is replaced only after build, tests and packaging pass (Publish-Dist in build_w11.ps1).

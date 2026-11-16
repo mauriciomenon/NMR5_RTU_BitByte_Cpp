@@ -19,9 +19,12 @@ QString cppStandardLabel()
 #endif
 }
 
-QString buildToolsLabel()
+// "build <N> (<AAAA-MM-DD>)" from the official build (CMakeLists.txt), else "build dev".
+QString buildLabel()
 {
-    return QStringLiteral("CMake, Ninja/CTest, macdeployqt/windeployqt");
+    const QString number = QStringLiteral(NMR5_BUILD_NUMBER);
+    return number.isEmpty() ? QStringLiteral("build dev")
+                            : QStringLiteral("build %1 (%2)").arg(number, QStringLiteral(NMR5_BUILD_DATE));
 }
 
 } // namespace
@@ -52,7 +55,7 @@ int main(int argc, char* argv[])
     context->setContextProperty(QStringLiteral("aboutAppVersion"), QGuiApplication::applicationVersion());
     context->setContextProperty(QStringLiteral("aboutQtVersion"), QString::fromLatin1(qVersion()));
     context->setContextProperty(QStringLiteral("aboutCppStandard"), cppStandardLabel());
-    context->setContextProperty(QStringLiteral("aboutBuildTools"), buildToolsLabel());
+    context->setContextProperty(QStringLiteral("aboutBuild"), buildLabel());
     engine.loadFromModule(QStringLiteral("NMR5"), QStringLiteral("Main"));
 
     if (engine.rootObjects().isEmpty()) {

@@ -4,6 +4,8 @@
 #include "InputText.h"
 #include "PointCalculator.h"
 
+#include <QSettings>
+
 #include <cmath>
 
 namespace {
@@ -26,24 +28,32 @@ const QString rawInt16 = QStringLiteral("raw_int16");
 const QString rawHex16 = QStringLiteral("raw_hex16");
 } // namespace AnalogModeId
 
-double parseDecimal(const QString& value, bool* ok)
+// Messages of the Java and Python apps (same text in the three).
+const QString int16Message = QStringLiteral("INT16 deve ser um inteiro entre -32768 e 32767.");
+const QString hex16Message = QStringLiteral("HEX16 deve estar entre 0x0000 e 0xffff.");
+
+// On failure *ok is false and *error names the field: "<field>: valor numerico invalido." or, for a number
+// too big for a double ("1" and 400 zeros), "<field>: valor deve ser um numero finito.".
+double parseDecimal(const QString& value, const QString& field, bool* ok, QString* error)
 {
     QString text = InputText::clean(value, InputText::Decimal, ok);
-    if (!*ok) {
-        return 0.0;
+    double parsed = 0.0;
+    if (*ok) {
+        if (text.contains(QLatin1Char(',')) && !text.contains(QLatin1Char('.'))) {
+            text.replace(QLatin1Char(','), QLatin1Char('.'));
+        }
+        parsed = text.toDouble(ok);
     }
-    if (text.contains(QLatin1Char(',')) && !text.contains(QLatin1Char('.'))) {
-        text.replace(QLatin1Char(','), QLatin1Char('.'));
-    }
-    const double parsed = text.toDouble(ok);
-    // QString::toDouble accepts "inf" and "nan".
-    if (*ok && !std::isfinite(parsed)) {
+    if (std::isinf(parsed)) {
         *ok = false;
+        *error = field + QStringLiteral(": valor deve ser um numero finito.");
+    } else if (!*ok) {
+        *error = field + QStringLiteral(": valor numerico invalido.");
     }
     return parsed;
 }
 
-int parseHex16ToInt(const QString& value, bool* ok, QString* error)
+int parseHex16ToInt(const QString& value, bool* ok)
 {
     QString text = InputText::clean(value, InputText::Hex, ok).toLower();
     if (!*ok) {
@@ -71,7 +81,6 @@ int parseHex16ToInt(const QString& value, bool* ok, QString* error)
     }
     if (rawValue < 0 || rawValue > 0xFFFF) {
         *ok = false;
-        *error = QStringLiteral("HEX16 deve estar entre 0x0000 e 0xffff.");
         return 0;
     }
     if (rawValue > AnalogCalculator::RawMax) {
@@ -99,49 +108,35 @@ ParsedAnalogInput parseAnalogInput(
 {
     ParsedAnalogInput parsed;
     bool ok = false;
-    parsed.limInf = parseDecimal(limInf, &ok);
-    if (!ok) {
-        parsed.error = QStringLiteral("Limite inferior invalido");
-        return parsed;
+    // Field names as in the Java and Python apps.
+    parsed.limInf = parseDecimal(limInf, QStringLiteral("Limite inferior"), &ok, &parsed.error);
+    if (ok) {
+        parsed.limSup = parseDecimal(limSup, QStringLiteral("Limite superior"), &ok, &parsed.error);
     }
-    parsed.limSup = parseDecimal(limSup, &ok);
-    if (!ok) {
-        parsed.error = QStringLiteral("Limite superior invalido");
-        return parsed;
+    if (ok) {
+        parsed.rangeInf = parseDecimal(rangeInf, QStringLiteral("Range inf"), &ok, &parsed.error);
     }
-    parsed.rangeInf = parseDecimal(rangeInf, &ok);
-    if (!ok) {
-        parsed.error = QStringLiteral("Range inferior invalido");
-        return parsed;
+    if (ok) {
+        parsed.rangeSup = parseDecimal(rangeSup, QStringLiteral("Range sup"), &ok, &parsed.error);
     }
-    parsed.rangeSup = parseDecimal(rangeSup, &ok);
     if (!ok) {
-        parsed.error = QStringLiteral("Range superior invalido");
         return parsed;
     }
 
-    if (inputMode == AnalogModeId::measured) {
-        parsed.mode = AnalogInputMode::Measured;
-        parsed.inputValue = parseDecimal(value, &ok);
-        parsed.error = ok ? QString() : QStringLiteral("Valor medido invalido");
-    } else if (inputMode == AnalogModeId::currentMa) {
-        parsed.mode = AnalogInputMode::CurrentMa;
-        parsed.inputValue = parseDecimal(value, &ok);
-        parsed.error = ok ? QString() : QStringLiteral("Valor mA invalido");
+    if (inputMode == AnalogModeId::measured || inputMode == AnalogModeId::currentMa) {
+        parsed.mode = inputMode == AnalogModeId::measured ? AnalogInputMode::Measured : AnalogInputMode::CurrentMa;
+        parsed.inputValue = parseDecimal(value, QStringLiteral("Valor"), &ok, &parsed.error);
     } else if (inputMode == AnalogModeId::rawHex16) {
         parsed.mode = AnalogInputMode::RawHex16;
-        QString hexError;
-        parsed.inputValue = parseHex16ToInt(value, &ok, &hexError);
-        parsed.error = ok
-            ? QString()
-            : (hexError.isEmpty() ? QStringLiteral("Valor raw invalido") : hexError);
+        parsed.inputValue = parseHex16ToInt(value, &ok);
+        parsed.error = ok ? QString() : hex16Message;
     } else if (inputMode == AnalogModeId::rawInt16) {
         parsed.mode = AnalogInputMode::RawInt16;
         const QString text = InputText::clean(value, InputText::Integer, &ok);
         parsed.inputValue = ok ? static_cast<double>(text.toLongLong(&ok)) : 0.0;
-        parsed.error = ok ? QString() : QStringLiteral("Valor raw invalido");
+        parsed.error = ok ? QString() : int16Message;
     } else {
-        parsed.error = QStringLiteral("Modo analogico invalido");
+        parsed.error = QStringLiteral("Modo analogico invalido.");
         return parsed;
     }
     parsed.ok = ok;
@@ -228,8 +223,19 @@ QVariantMap AppBackend::calculateAnalog(
         return makeError(result.error);
     }
 
+    // Shown text, as in the Java and Python apps: "%.6g" for the values, "%.4g mA | %.1f% range | %.1f% raw"
+    // for the status line, with "FORA ESCALA | " in front when the reading is out of scale.
+    const auto g6 = [](double value) { return QString::number(value, 'g', 6); };
+    const QString status = QStringLiteral("%1 mA | %2% range | %3% raw")
+        .arg(QString::number(result.current, 'g', 4), QString::number(result.rangePercent, 'f', 1),
+            QString::number(result.rawPercent, 'f', 1));
     return {
         {QStringLiteral("ok"), true},
+        {QStringLiteral("measuredText"), g6(result.measured)},
+        {QStringLiteral("currentText"), g6(result.current)},
+        {QStringLiteral("biasText"), g6(result.bias)},
+        {QStringLiteral("scaleText"), g6(result.scale)},
+        {QStringLiteral("status"), result.outOfScale ? QStringLiteral("FORA ESCALA | ") + status : status},
         {QStringLiteral("measured"), result.measured},
         {QStringLiteral("current"), result.current},
         {QStringLiteral("bias"), result.bias},
@@ -240,4 +246,15 @@ QVariantMap AppBackend::calculateAnalog(
         {QStringLiteral("rawPercent"), result.rawPercent},
         {QStringLiteral("outOfScale"), result.outOfScale},
     };
+}
+
+QString AppBackend::savedTheme() const
+{
+    // QSettings names come from the application (NMR5 / NMR5 RTU, set in main.cpp).
+    return QSettings().value(QStringLiteral("theme"), QStringLiteral("gruvbox")).toString();
+}
+
+void AppBackend::saveTheme(const QString& name) const
+{
+    QSettings().setValue(QStringLiteral("theme"), name);
 }

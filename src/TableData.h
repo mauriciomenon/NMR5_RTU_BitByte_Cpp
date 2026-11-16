@@ -13,7 +13,9 @@ public:
     [[nodiscard]] static QVariantList channelRowsFromCsv(const QString& filePath, QString* error = nullptr);
     // Inserts the "children" of each group row whose "text" is true in openGroups right below that row.
     [[nodiscard]] static QVariantList expandedRows(const QVariantList& rows, const QVariantMap& openGroups);
-    // Rows with the search text in any column, ignoring case. A group row also stays when one of its
+    // Text as the search compares it: lower case and without accents ("Forca" finds "Força").
+    [[nodiscard]] static QString searchKey(const QString& text);
+    // Rows with the search text in any column, ignoring case and accents. A group row also stays when one of its
     // "children" has the text. An empty search keeps every row.
     [[nodiscard]] static QVariantList filteredRows(const QVariantList& rows, const QString& search);
     // Clipboard text of the rows: one line per row, the cells of "keys" joined by TAB (pastes into

@@ -38,7 +38,7 @@ AnalogResult AnalogCalculator::calculate(
         || inputMode == AnalogInputMode::RawHex16;
     // Negated form also rejects NaN before the cast to int below.
     if (rawInput && !(inputValue >= RawMin && inputValue <= RawMax && std::trunc(inputValue) == inputValue)) {
-        return errorResult(QStringLiteral("Valor raw deve ser inteiro entre -32768 e 32767"));
+        return errorResult(QStringLiteral("INT16 deve ser um inteiro entre -32768 e 32767."));
     }
 
     double measuredValue = 0.0;
@@ -69,7 +69,7 @@ AnalogResult AnalogCalculator::calculate(
         }
     }
     if (!std::isfinite(scaledRaw)) {
-        return errorResult(QStringLiteral("Valor raw fora do intervalo representavel"));
+        return errorResult(QStringLiteral("INT16: resultado fora da faixa numerica."));
     }
     // A typed raw is the result raw: recomputing it through doubles can lose one count.
     const int rawInt = rawInput
