@@ -2,7 +2,8 @@
 // Layout at end of file: [zip][config utf8 "cacheId|exeRelPath"][u32 configLen][u64 zipLen][8-byte magic].
 // First run extracts the zip once to %LOCALAPPDATA%\NMR5_RTU_cache\<cacheId>, later runs just start the app.
 // Before reuse, every file of the zip must exist there with its zip size, else the folder is extracted again.
-// After the app starts, older extractions of the same app (other versions) are removed unless still in use.
+// After the app starts, other extractions of the same app and variant, and caches with the old app names,
+// are removed unless still in use (removeOldExtractions).
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -10,6 +11,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <cwchar>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -158,26 +160,49 @@ bool extractedTreeMatches(const std::wstring& exe, uint64_t zipStart, uint64_t z
     return true;
 }
 
-// Removes other extractions of the same app: cache dirs named like cacheId up to its first "-<digit>"
-// (e.g. "nmr5-rtu-cpp-" for "nmr5-rtu-cpp-0.2.5-<hash>"). A folder whose app is running cannot be renamed
-// (its files are open), so it is kept; in-progress extractions (".tmp-") and links are never touched.
+// Prefix of a cache dir name: the name without its final "-<version>-<sha12>"
+// ("nmr5-rtu-bitbyte-java-min" for "nmr5-rtu-bitbyte-java-min-7.4.0-0123456789ab"). Empty if there is none.
+std::wstring cachePrefix(const std::wstring& name) {
+    const size_t sha = name.rfind(L'-');
+    if (sha == std::wstring::npos || sha == 0) return L"";
+    const size_t version = name.rfind(L'-', sha - 1);
+    if (version == std::wstring::npos || version == 0) return L"";
+    return name.substr(0, version);
+}
+
+// Old app names (before nmr5-rtu-bitbyte-*): nmr5-rtu-* (nmr5-rtu-pyqt-* included) and BitByte-*.
+bool oldAppName(const std::wstring& name) {
+    const auto starts = [&name](const wchar_t* prefix) {
+        return CompareStringOrdinal(name.c_str(), static_cast<int>(std::min(name.size(), std::wcslen(prefix))),
+                                    prefix, -1, TRUE) == CSTR_EQUAL;
+    };
+    return (starts(L"nmr5-rtu-") && !starts(L"nmr5-rtu-bitbyte-")) || starts(L"BitByte-");
+}
+
+// Removes other extractions of the same app and variant: <cache>\<prefix>* whose own prefix is exactly ours
+// (so a minimal and a full variant never remove each other), plus caches with the old app names. A folder
+// whose app is running cannot be renamed (its files are open), so it is kept; the current folder,
+// in-progress extractions (".tmp-") and links are never touched.
 void removeOldExtractions(const std::wstring& cacheRoot, const std::wstring& cacheId) {
-    size_t cut = std::wstring::npos;
-    for (size_t i = 0; i + 1 < cacheId.size(); ++i) {
-        if (cacheId[i] == L'-' && cacheId[i + 1] >= L'0' && cacheId[i + 1] <= L'9') { cut = i + 1; break; }
-    }
-    if (cut == std::wstring::npos) return;
-    WIN32_FIND_DATAW fd;
-    HANDLE h = FindFirstFileW((cacheRoot + L"\\" + cacheId.substr(0, cut) + L"*").c_str(), &fd);
-    if (h == INVALID_HANDLE_VALUE) return;
+    const std::wstring prefix = cachePrefix(cacheId);
+    if (prefix.empty()) return;
     std::vector<std::wstring> old;
-    do {
-        const std::wstring name = fd.cFileName;
-        const bool plainDir = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
-                              !(fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT);
-        if (plainDir && name != cacheId && name.find(L".tmp-") == std::wstring::npos) old.push_back(name);
-    } while (FindNextFileW(h, &fd));
-    FindClose(h);
+    for (const std::wstring& pattern : {prefix + L"-*", std::wstring(L"nmr5-rtu-*"), std::wstring(L"BitByte-*")}) {
+        WIN32_FIND_DATAW fd;
+        HANDLE h = FindFirstFileW((cacheRoot + L"\\" + pattern).c_str(), &fd);
+        if (h == INVALID_HANDLE_VALUE) continue;
+        do {
+            const std::wstring name = fd.cFileName;
+            const bool plainDir = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+                                  !(fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT);
+            const bool ours = CompareStringOrdinal(cachePrefix(name).c_str(), -1, prefix.c_str(), -1, TRUE) == CSTR_EQUAL;
+            if (plainDir && (ours || oldAppName(name)) && name != cacheId && name.find(L".tmp-") == std::wstring::npos &&
+                std::find(old.begin(), old.end(), name) == old.end()) {
+                old.push_back(name);
+            }
+        } while (FindNextFileW(h, &fd));
+        FindClose(h);
+    }
     for (const auto& name : old) {
         const std::wstring from = cacheRoot + L"\\" + name;
         const std::wstring to = from + L".tmp-old-" + std::to_wstring(GetCurrentProcessId());

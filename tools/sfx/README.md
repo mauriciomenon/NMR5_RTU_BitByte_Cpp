@@ -21,7 +21,12 @@ O exe unico e um launcher pequeno com o zip do app colado no final:
 
 Na primeira execucao o launcher extrai o zip com `C:\Windows\System32\tar.exe`
 para `%LOCALAPPDATA%\NMR5_RTU_cache\<cacheId>` e inicia o app. Nas seguintes ele
-so inicia o app. O launcher e GUI (nao abre console) e mostra uma caixa de erro
+so inicia o app. Depois de iniciar o app ele apaga as outras extracoes do mesmo app e variante:
+`<cache>\<prefixo>*` em que o prefixo e o `cacheId` sem o trecho final `-<versao>-<sha12>`, e so as pastas
+cujo prefixo e exatamente o mesmo (uma variante minima e uma completa nunca apagam uma a outra). Tambem apaga
+os caches com os nomes antigos (`nmr5-rtu-*`, que inclui `nmr5-rtu-pyqt-*`, e `BitByte-*`; nunca um
+`nmr5-rtu-bitbyte-*` de outro app). A pasta atual, pastas em uso (o app aberto impede renomear),
+extracoes em andamento (`.tmp-`) e links nunca sao apagados. O launcher e GUI (nao abre console) e mostra uma caixa de erro
 se algo falhar. Para liberar espaco, apague a pasta `NMR5_RTU_cache`; ela e
 recriada na proxima execucao.
 
