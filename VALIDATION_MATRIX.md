@@ -8,8 +8,8 @@ root.
 
 - `build_<os>_<arch>`: root shortcut. Checks host OS/arch, cleans, then build,
   tests and packaging.
-- `build_<os>`: same build, tests and packaging without the host check.
-- `build_run_<os>`: same as `build_<os>`, then starts the generated executable.
+- `scripts/build_<os>`: same build, tests and packaging without the host check.
+- `scripts/variants/build_run_<os>`: same as `scripts/build_<os>`, then starts the generated executable.
 - Final artifacts live under `dist/<os>/<arch>/`. `<version>` below is the
   content of `scripts/VERSION`.
 
@@ -72,8 +72,8 @@ condition.
 
 ```bash
 ./build_macos_arm64.sh
-./check_runtime_log_macos.sh dist/macos/arm64/nmr5-rtu-bitbyte-cpp /tmp/nmr5-runtime-check.log
-./check_visual_smoke_macos.sh dist/macos/arm64/nmr5-rtu-bitbyte-cpp /tmp/nmr5-visual-smoke.png /tmp/nmr5-visual-smoke.log
+./scripts/variants/check_runtime_log_macos.sh dist/macos/arm64/nmr5-rtu-bitbyte-cpp /tmp/nmr5-runtime-check.log
+./scripts/variants/check_visual_smoke_macos.sh dist/macos/arm64/nmr5-rtu-bitbyte-cpp /tmp/nmr5-visual-smoke.png /tmp/nmr5-visual-smoke.log
 ```
 
 Expected outputs:
@@ -100,5 +100,5 @@ Before treating a platform as release-ready, record:
 - Compiler and CMake generator.
 - Build, test and package command results.
 - Artifact path and size.
-- Runtime smoke result from either `check_runtime_log_macos.sh` or a platform-specific
+- Runtime smoke result from either `scripts/variants/check_runtime_log_macos.sh` or a platform-specific
   equivalent.
