@@ -173,9 +173,31 @@ if(BUILD_TESTING)
     target_compile_definitions(nmr5_calculator_tests PRIVATE NMR5_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 
     add_test(NAME nmr5_calculator_tests COMMAND nmr5_calculator_tests)
+
+    # Main window on a small screen (qml/Main.qml on the offscreen platform).
+    add_executable(nmr5_window_tests
+        src/TableData.cpp
+        src/TableData.h
+        src/TableProvider.cpp
+        src/TableProvider.h
+        tests/window_tests.cpp
+    )
+    target_link_libraries(nmr5_window_tests
+        PRIVATE
+            nmr5_backend
+            Qt6::Gui
+            Qt6::Qml
+            Qt6::Quick
+            Qt6::QuickControls2
+            Qt6::Test
+    )
+    # The test builds its own NMR5 module folder from qml/*.qml.
+    target_compile_definitions(nmr5_window_tests PRIVATE NMR5_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    add_test(NAME nmr5_window_tests COMMAND nmr5_window_tests)
+
     if(WIN32)
         # Load the Qt DLLs we linked against, not whichever Qt is first on PATH.
-        set_tests_properties(nmr5_calculator_tests PROPERTIES
+        set_tests_properties(nmr5_calculator_tests nmr5_window_tests PROPERTIES
             ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>")
     endif()
 endif()

@@ -4,12 +4,17 @@ import QtQuick.Layouts
 
 ApplicationWindow {
     id: root
+    // Work area of the screen, less room for the frame and title bar: on a laptop at 125-150% scale or at
+    // 1366x768 the window must still fit (the tables scroll sideways, the calculator column scrolls down).
+    // A screen not known yet (size 0) does not limit the window.
+    readonly property int fitWidth: Screen.width > 0 ? Math.min(Screen.desktopAvailableWidth, Screen.width) - 16 : 100000
+    readonly property int fitHeight: Screen.height > 0 ? Math.min(Screen.desktopAvailableHeight, Screen.height) - 40 : 100000
     // Room for the calculators and both tables at their content width; narrower, the tables scroll sideways.
-    width: Math.max(1170, 312 + 8 + 20 + 24 + rtuPanel.naturalWidth + cablePanel.naturalWidth)
+    width: Math.min(fitWidth, Math.max(1170, 312 + 8 + 20 + 24 + rtuPanel.naturalWidth + cablePanel.naturalWidth))
     // Tall enough for the whole calculator column (and the notes under the tables) at the first start.
-    height: Math.max(900, calcColumn.implicitHeight + 16 + (menuBar ? menuBar.implicitHeight : 0))
-    minimumWidth: 980
-    minimumHeight: 820
+    height: Math.min(fitHeight, Math.max(900, calcColumn.implicitHeight + 16 + (menuBar ? menuBar.implicitHeight : 0)))
+    minimumWidth: Math.min(fitWidth, 980)
+    minimumHeight: Math.min(fitHeight, 820)
     visible: true
     title: Qt.application.displayName
     color: Theme.colors.window
@@ -285,229 +290,251 @@ ApplicationWindow {
         anchors.bottomMargin: 8
         spacing: 8
 
-        ColumnLayout {
-            id: calcColumn
+        // The calculator column scrolls when the window is shorter than it (small or scaled screens).
+        Flickable {
+            id: calcScroll
+            objectName: "calcScroll"
             Layout.preferredWidth: 312
             Layout.maximumWidth: 312
             Layout.fillHeight: true
-            Layout.alignment: Qt.AlignTop
-            spacing: 8
-
-            Text {
-                Layout.preferredWidth: 300
-                Layout.alignment: Qt.AlignHCenter
-                text: "Conversao de Pontos SCADA"
-                color: Theme.colors.text
-                font.pixelSize: 16
-                font.bold: true
-                horizontalAlignment: Text.AlignHCenter
+            contentWidth: width
+            contentHeight: calcColumn.implicitHeight
+            interactive: contentHeight > height
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            // Same look as the table scroll bars (DataPanel.qml).
+            ScrollBar.vertical: ScrollBar {
+                width: 8
+                policy: calcScroll.interactive ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+                contentItem: Rectangle {
+                    implicitWidth: 6
+                    radius: 3
+                    color: Theme.colors.scrollbar
+                }
             }
 
             ColumnLayout {
-                Layout.preferredWidth: 300
-                Layout.maximumWidth: 300
+                id: calcColumn
+                width: calcScroll.width
                 spacing: 8
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    TextField {
-                        id: pointField
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 34
-                        placeholderText: "Digite PTNO ou BitByte"
-                        text: root.pointInput
-                        onTextChanged: root.pointInput = text
-                    }
-                    Button {
-                        Layout.preferredWidth: 34
-                        Layout.preferredHeight: 34
-                        text: "x"
-                        onClicked: {
-                            pointInput = ""
-                            pointResult = "Resultado"
-                        }
-                    }
-                }
-
-                TextField {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 28
-                    readOnly: true
-                    selectByMouse: true
-                    text: pointResult
-                    color: Theme.colors.mutedText
-                    font.pixelSize: 12
-                    verticalAlignment: Text.AlignVCenter
-                    leftPadding: 12
-                    rightPadding: 12
-                    background: Rectangle {
-                        color: Theme.colors.readOnlyBg
-                        border.color: Theme.colors.readOnlyBorder
-                        radius: 4
-                    }
-                }
-
-                RowLayout {
+                Text {
+                    Layout.preferredWidth: 300
                     Layout.alignment: Qt.AlignHCenter
-                    spacing: 16
-                    Button {
-                        text: "BitByte"
-                        Layout.preferredWidth: 96
-                        Layout.preferredHeight: 28
-                        onClicked: convertPoint(true)
-                    }
-                    Button {
-                        text: "PTNO"
-                        Layout.preferredWidth: 96
-                        Layout.preferredHeight: 28
-                        onClicked: convertPoint(false)
-                    }
-                }
-            }
-
-            Text {
-                Layout.preferredWidth: 300
-                Layout.alignment: Qt.AlignHCenter
-                text: "Conversao Raw Counts - Bias/Scale"
-                color: Theme.colors.text
-                font.pixelSize: 16
-                font.bold: true
-                horizontalAlignment: Text.AlignHCenter
-                Layout.topMargin: 12
-            }
-
-            ColumnLayout {
-                Layout.preferredWidth: 300
-                Layout.maximumWidth: 300
-                spacing: 8
-
-                SectionBox {
-                    title: "Valores de corrente do transdutor (mA)"
-                    implicitHeight: currentForm.implicitHeight + 54
-                    ColumnLayout {
-                        id: currentForm
-                        anchors.left: parent.left
-                        anchors.top: parent.top
-                        anchors.leftMargin: 12
-                        anchors.topMargin: 18
-                        width: parent.width - 24
-                        spacing: 8
-                        RowLayout {
-                            spacing: 10
-                            FieldLabel { text: "Lim. inferior" }
-                            CalcField { text: limInf; onTextChanged: limInf = text }
-                        }
-                        RowLayout {
-                            spacing: 10
-                            FieldLabel { text: "Lim. superior" }
-                            CalcField { text: limSup; onTextChanged: limSup = text }
-                        }
-                        RowLayout {
-                            spacing: 10
-                            FieldLabel { text: "Faixas:" }
-                            RowLayout {
-                                spacing: 4
-                                Button { text: "0-20 mA"; Layout.preferredWidth: 68; font.pixelSize: 10; onClicked: applyPreset("0", "20", "0", "20", "10") }
-                                Button { text: "4-20 mA"; Layout.preferredWidth: 68; font.pixelSize: 10; onClicked: applyPreset("4", "20", "0", "10", "5") }
-                            }
-                        }
-                    }
+                    text: "Conversao de Pontos SCADA"
+                    color: Theme.colors.text
+                    font.pixelSize: 16
+                    font.bold: true
+                    horizontalAlignment: Text.AlignHCenter
                 }
 
-                SectionBox {
-                    title: "Escala do equipamento"
-                    implicitHeight: scaleForm.implicitHeight + 54
-                    ColumnLayout {
-                        id: scaleForm
-                        anchors.left: parent.left
-                        anchors.top: parent.top
-                        anchors.leftMargin: 12
-                        anchors.topMargin: 18
-                        width: parent.width - 24
-                        spacing: 8
-                        RowLayout {
-                            spacing: 10
-                            FieldLabel { text: "Range inf" }
-                            CalcField { text: rangeInf; onTextChanged: rangeInf = text }
-                        }
-                        RowLayout {
-                            spacing: 10
-                            FieldLabel { text: "Range sup" }
-                            CalcField { text: rangeSup; onTextChanged: rangeSup = text }
-                        }
-                        RowLayout {
-                            spacing: 10
-                            FieldLabel { text: "Entrada" }
-                            ComboBox {
-                                Layout.preferredWidth: 132
-                                Layout.preferredHeight: 30
-                                model: analogModeOptions
-                                textRole: "label"
-                                currentIndex: analogModeIndex()
-                                onActivated: analogMode = analogModeOptions[index].mode
-                            }
-                        }
-                        RowLayout {
-                            spacing: 10
-                            FieldLabel { text: "Valor" }
-                            CalcField {
-                                text: analogValue
-                                onTextChanged: analogValue = text
-                                onAccepted: calculateAnalog()
-                            }
+                ColumnLayout {
+                    Layout.preferredWidth: 300
+                    Layout.maximumWidth: 300
+                    spacing: 8
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        TextField {
+                            id: pointField
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 34
+                            placeholderText: "Digite PTNO ou BitByte"
+                            text: root.pointInput
+                            onTextChanged: root.pointInput = text
                         }
                         Button {
-                            text: "Calcular"
-                            Layout.alignment: Qt.AlignHCenter
-                            Layout.preferredWidth: 84
+                            Layout.preferredWidth: 34
+                            Layout.preferredHeight: 34
+                            text: "x"
+                            onClicked: {
+                                pointInput = ""
+                                pointResult = "Resultado"
+                            }
+                        }
+                    }
+
+                    TextField {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 28
+                        readOnly: true
+                        selectByMouse: true
+                        text: pointResult
+                        color: Theme.colors.mutedText
+                        font.pixelSize: 12
+                        verticalAlignment: Text.AlignVCenter
+                        leftPadding: 12
+                        rightPadding: 12
+                        background: Rectangle {
+                            color: Theme.colors.readOnlyBg
+                            border.color: Theme.colors.readOnlyBorder
+                            radius: 4
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.alignment: Qt.AlignHCenter
+                        spacing: 16
+                        Button {
+                            text: "BitByte"
+                            Layout.preferredWidth: 96
                             Layout.preferredHeight: 28
-                            onClicked: calculateAnalog()
+                            onClicked: convertPoint(true)
+                        }
+                        Button {
+                            text: "PTNO"
+                            Layout.preferredWidth: 96
+                            Layout.preferredHeight: 28
+                            onClicked: convertPoint(false)
                         }
                     }
                 }
 
-                SectionBox {
-                    id: resultSection
-                    title: "Resultado"
-                    implicitHeight: resultContent.implicitHeight + 38
-                    ColumnLayout {
-                        id: resultContent
-                        x: 10
-                        y: 10
-                        width: parent.width - 20
-                        spacing: 3
-                        ResultRow { label: "Hexa"; value: analogResult.ok ? analogResult.rawHex : "--" }
-                        ResultRow { label: "INT16"; value: analogResult.ok && analogResult.rawHex !== "--" ? analogResult.rawInt : "--" }
-                        ResultRow { label: "Decimal"; value: analogResult.ok ? analogResult.measuredText : "--" }
-                        ResultRow { label: "mA"; value: analogResult.ok ? analogResult.currentText : "--" }
-                        ResultRow { label: "BIAS"; value: analogResult.ok ? analogResult.biasText : "--" }
-                        ResultRow { label: "SCALE"; value: analogResult.ok ? analogResult.scaleText : "--" }
-                        // Two lines, so "FORA ESCALA | ..." and the long error messages are never cut.
-                        TextArea {
-                            Layout.fillWidth: false
-                            Layout.preferredWidth: 226
-                            Layout.preferredHeight: 44
-                            Layout.topMargin: 5
-                            readOnly: true
-                            selectByMouse: true
-                            wrapMode: TextEdit.Wrap
-                            horizontalAlignment: Text.AlignRight
-                            verticalAlignment: Text.AlignVCenter
-                            leftPadding: 8
-                            rightPadding: 8
-                            topPadding: 4
-                            bottomPadding: 4
-                            font.pixelSize: 12
-                            text: analogResult.ok ? analogResult.status : (analogResult.message || "")
-                            color: analogResult.outOfScale ? Theme.colors.warning : Theme.colors.summaryText
-                            background: Rectangle { color: Theme.colors.labelBg }
+                Text {
+                    Layout.preferredWidth: 300
+                    Layout.alignment: Qt.AlignHCenter
+                    text: "Conversao Raw Counts - Bias/Scale"
+                    color: Theme.colors.text
+                    font.pixelSize: 16
+                    font.bold: true
+                    horizontalAlignment: Text.AlignHCenter
+                    Layout.topMargin: 12
+                }
+
+                ColumnLayout {
+                    Layout.preferredWidth: 300
+                    Layout.maximumWidth: 300
+                    spacing: 8
+
+                    SectionBox {
+                        title: "Valores de corrente do transdutor (mA)"
+                        implicitHeight: currentForm.implicitHeight + 54
+                        ColumnLayout {
+                            id: currentForm
+                            anchors.left: parent.left
+                            anchors.top: parent.top
+                            anchors.leftMargin: 12
+                            anchors.topMargin: 18
+                            width: parent.width - 24
+                            spacing: 8
+                            RowLayout {
+                                spacing: 10
+                                FieldLabel { text: "Lim. inferior" }
+                                CalcField { text: limInf; onTextChanged: limInf = text }
+                            }
+                            RowLayout {
+                                spacing: 10
+                                FieldLabel { text: "Lim. superior" }
+                                CalcField { text: limSup; onTextChanged: limSup = text }
+                            }
+                            RowLayout {
+                                spacing: 10
+                                FieldLabel { text: "Faixas:" }
+                                RowLayout {
+                                    spacing: 4
+                                    Button { text: "0-20 mA"; Layout.preferredWidth: 68; font.pixelSize: 10; onClicked: applyPreset("0", "20", "0", "20", "10") }
+                                    Button { text: "4-20 mA"; Layout.preferredWidth: 68; font.pixelSize: 10; onClicked: applyPreset("4", "20", "0", "10", "5") }
+                                }
+                            }
+                        }
+                    }
+
+                    SectionBox {
+                        title: "Escala do equipamento"
+                        implicitHeight: scaleForm.implicitHeight + 54
+                        ColumnLayout {
+                            id: scaleForm
+                            anchors.left: parent.left
+                            anchors.top: parent.top
+                            anchors.leftMargin: 12
+                            anchors.topMargin: 18
+                            width: parent.width - 24
+                            spacing: 8
+                            RowLayout {
+                                spacing: 10
+                                FieldLabel { text: "Range inf" }
+                                CalcField { text: rangeInf; onTextChanged: rangeInf = text }
+                            }
+                            RowLayout {
+                                spacing: 10
+                                FieldLabel { text: "Range sup" }
+                                CalcField { text: rangeSup; onTextChanged: rangeSup = text }
+                            }
+                            RowLayout {
+                                spacing: 10
+                                FieldLabel { text: "Entrada" }
+                                ComboBox {
+                                    Layout.preferredWidth: 132
+                                    Layout.preferredHeight: 30
+                                    model: analogModeOptions
+                                    textRole: "label"
+                                    currentIndex: analogModeIndex()
+                                    onActivated: analogMode = analogModeOptions[index].mode
+                                }
+                            }
+                            RowLayout {
+                                spacing: 10
+                                FieldLabel { text: "Valor" }
+                                CalcField {
+                                    text: analogValue
+                                    onTextChanged: analogValue = text
+                                    onAccepted: calculateAnalog()
+                                }
+                            }
+                            Button {
+                                text: "Calcular"
+                                Layout.alignment: Qt.AlignHCenter
+                                Layout.preferredWidth: 84
+                                Layout.preferredHeight: 28
+                                onClicked: calculateAnalog()
+                            }
+                        }
+                    }
+
+                    SectionBox {
+                        id: resultSection
+                        title: "Resultado"
+                        implicitHeight: resultContent.implicitHeight + 38
+                        ColumnLayout {
+                            id: resultContent
+                            x: 10
+                            y: 10
+                            width: parent.width - 20
+                            spacing: 3
+                            ResultRow { label: "Hexa"; value: analogResult.ok ? analogResult.rawHex : "--" }
+                            ResultRow { label: "INT16"; value: analogResult.ok && analogResult.rawHex !== "--" ? analogResult.rawInt : "--" }
+                            ResultRow { label: "Decimal"; value: analogResult.ok ? analogResult.measuredText : "--" }
+                            ResultRow { label: "mA"; value: analogResult.ok ? analogResult.currentText : "--" }
+                            ResultRow { label: "BIAS"; value: analogResult.ok ? analogResult.biasText : "--" }
+                            ResultRow { label: "SCALE"; value: analogResult.ok ? analogResult.scaleText : "--" }
+                            // Two lines, so "FORA ESCALA | ..." and the long error messages are never cut.
+                            TextArea {
+                                Layout.fillWidth: false
+                                Layout.preferredWidth: 226
+                                Layout.preferredHeight: 44
+                                Layout.topMargin: 5
+                                readOnly: true
+                                selectByMouse: true
+                                wrapMode: TextEdit.Wrap
+                                horizontalAlignment: Text.AlignRight
+                                verticalAlignment: Text.AlignVCenter
+                                leftPadding: 8
+                                rightPadding: 8
+                                topPadding: 4
+                                bottomPadding: 4
+                                font.pixelSize: 12
+                                text: analogResult.ok ? analogResult.status : (analogResult.message || "")
+                                color: analogResult.outOfScale ? Theme.colors.warning : Theme.colors.summaryText
+                                background: Rectangle { color: Theme.colors.labelBg }
+                            }
                         }
                     }
                 }
-            }
 
-            Item {
-                Layout.fillHeight: true
+                // Keeps the bottom margin (and so the window height) of the approved layout.
+                Item {
+                    Layout.fillHeight: true
+                }
             }
         }
 
