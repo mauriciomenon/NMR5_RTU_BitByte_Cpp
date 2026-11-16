@@ -2,6 +2,48 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `scripts/VERSION` (fonte unica).
 
+## 1.3.0 - 2026-11-15
+
+Paridade com os apps Java 7.4.0 e Python 1.3.0.
+
+### Adicionado
+- Menu `Configuracoes > Tema` com os 6 temas, mesmos nomes e ordem nos tres apps: Gruvbox (padrao), Escuro,
+  Claro, Cinza, Azul e Dracula. O tema escolhido fica gravado (QSettings) e volta na proxima execucao; a
+  bolinha ao lado de `Ir` continua trocando de tema e tambem grava.
+- Menu `Ajuda > Sobre`. O Sobre mostra, nesta ordem: nome, `Versao 1.3.0 - build <N> (<AAAA-MM-DD>)`, a funcao
+  em uma linha, Qt e C++, autor e codigo. N e a data (UTC) sao gravados no binario pelos atalhos de build
+  (`git rev-list --count HEAD`); fora deles aparece `build dev`.
+- Pesquisa da janela principal filtra enquanto se digita (Enter e `Ir` continuam valendo).
+- Pesquisa sem diferenciar acentos nas tres tabelas (`forca` acha `Força` e vice-versa).
+- Ctrl+Shift+C copia as linhas selecionadas; Shift+F10 (como a tecla Menu) abre o menu de copia na linha
+  selecionada.
+- Janela de canais: botao `x` que limpa o `Pesquisar`.
+- Texto de ajuda abaixo da tabela de cabos: "Grupos Laranja e Violeta: clique na linha (ou Enter/Espaco) abre e
+  fecha os 9 condutores."
+- Os botoes-titulo acima das tabelas agora tem acao: levam o foco do teclado para a tabela e voltam a primeira
+  linha.
+
+### Alterado
+- Temas e `Sobre` sairam do 1o menu (`NMR5 RTU` fica so com `Limpar filtros/calculos`).
+- Colunas ajustadas ao conteudo em todas as tabelas, inclusive a janela de canais (IP inteiro): cada coluna tem a
+  largura do maior texto (titulo ou valor) e o texto nao encolhe mais. A janela abre larga o bastante; se for
+  estreitada, a tabela rola para o lado em vez de cortar.
+- A janela abre alta o bastante para a coluna das calculadoras e as observacoes abaixo das tabelas (antes
+  cortadas no fim da janela); a linha de status da calculadora quebra em duas linhas em vez de cortar.
+- Presets `0-20 mA` e `4-20 mA` voltam a entrada para `Medido`, como no Java e no Python.
+- Resultados da calculadora com 6 algarismos significativos (`%.6g`) e linha de status
+  `<mA, 4 algarismos> mA | <%> range | <%> raw`, com o prefixo `FORA ESCALA | ` quando fora de escala.
+- Mensagens de erro da calculadora iguais as do Java e do Python: `<campo>: valor numerico invalido.`
+  (campos `Limite inferior`, `Limite superior`, `Range inf`, `Range sup`, `Valor`),
+  `<campo>: valor deve ser um numero finito.`, `INT16 deve ser um inteiro entre -32768 e 32767.`,
+  `HEX16 deve estar entre 0x0000 e 0xffff.`, `Modo analogico invalido.` e `INT16: resultado fora da faixa numerica.`
+- Exe unico do Windows (`tools/sfx/sfx_launcher.cpp`, igual nos tres repositorios): a limpeza do cache apaga so
+  as extracoes do mesmo app e variante (prefixo = `cacheId` sem `-<versao>-<sha12>`, comparado exatamente) e
+  tambem os caches com os nomes antigos (`nmr5-rtu-*`, `BitByte-*`) que nao estejam em uso.
+- Raiz do repositorio so com um atalho por sistema/arquitetura e `clean.*`. As cascas `build_<os>.sh`,
+  `build_w11.ps1`, `build_run_*` foram apagadas (os scripts reais estao em `scripts/`); `build_run_*` e as
+  conferencias do macOS foram para `scripts/variants/`.
+
 ## 1.2.0 - 2026-11-15
 
 ### Adicionado

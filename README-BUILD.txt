@@ -10,7 +10,8 @@ Versao: scripts/VERSION (fonte unica).
   testes, gera os pacotes e so no fim troca dist/<os>/<arch>/. Se algo falhar, os produtos anteriores
   ficam intactos em dist/.
 - Commite antes. Com alteracao nao commitada o comando para (codigo 2) e mostra os arquivos. Ele imprime
-  "Source: <tag>-<n>-g<commit>": esse e o commit que esta dentro do pacote.
+  "Source: <tag>-<n>-g<commit>": esse e o commit que esta dentro do pacote, e "Build: <N> (<AAAA-MM-DD>)":
+  N = git rev-list --count HEAD e a data UTC, gravados no binario e mostrados em Ajuda > Sobre.
 - Sem build cruzado: cada pacote e gerado no proprio sistema/arquitetura.
 - Debian pelo WSL: SEMPRE num clone no disco do Linux (ex.: ~/src/NMR5_RTU_BitByte_Cpp). Na pasta do
   Windows (/mnt/c/..., ou ~/git, que e um link para ela) todos os scripts Linux recusam (codigo 2).
@@ -61,7 +62,8 @@ Windows - dist\w11\<arch>\
   nmr5-rtu-bitbyte-cpp-<versao>-w11-<arch>.exe
       EXECUTAVEL unico: duplo clique, sem instalar. Na 1a execucao extrai para
       %LOCALAPPDATA%\NMR5_RTU_cache\nmr5-rtu-bitbyte-cpp-<versao>-<hash>\ (confere essa pasta a cada
-      execucao; versoes antigas sao apagadas quando nao estao abertas).
+      execucao; versoes antigas deste app e os caches com os nomes antigos nmr5-rtu-* e BitByte-* sao
+      apagados quando nao estao abertos; regra em tools\sfx\README.md).
   nmr5-rtu-bitbyte-cpp-<versao>-w11-<arch>-installer.exe
       INSTALADOR: instala em C:\Program Files\NMR5 RTU BitByte (C++)\ e cria "NMR5 RTU BitByte (C++)" no
       menu Iniciar; desinstalar por Configuracoes > Apps ou pelo uninstall.exe dessa pasta.
@@ -97,7 +99,7 @@ Arch - dist/arch/<arch>/
 
 5. PASTAS DE TRABALHO (podem ser apagadas; o build recria)
 ----------------------------------------------------------
-  build\                 build CMake de desenvolvimento (build_run_*)
+  build\                 build CMake de desenvolvimento (scripts\variants\build_run_*)
   build.stage.<pid>\     build CMake do comando da secao 2 (apagado no fim)
   dist\.stage\           pacotes sendo montados antes de irem para dist\<os>\<arch>\
   .tools\                CMake, Ninja e NSIS fixados (Windows)
@@ -125,8 +127,11 @@ Debian / Arch / macOS:
 
 7. SCRIPTS DE DESENVOLVIMENTO (nao usar para release)
 -----------------------------------------------------
-  .\build_run_w11.ps1, ./build_run_<os>.sh   compila e abre o app
-  .\build_w11.ps1, ./build_<os>.sh           so o build, sem conferir maquina nem arvore limpa
+  Na raiz ficam so os atalhos da secao 2 e clean.*; as variantes ficam em scripts\ e scripts\variants\:
+  .\scripts\variants\build_run_w11.ps1, ./scripts/variants/build_run_<os>.sh   compila e abre o app
+  .\scripts\build_w11.ps1, ./scripts/build_<os>.sh   so o build, sem conferir maquina nem arvore limpa
+                                              (o Sobre mostra "build dev")
+  ./scripts/variants/check_runtime_log_macos.sh, check_visual_smoke_macos.sh   conferencias no macOS
   tools\sfx\build_launcher.ps1               recompila o launcher do exe unico (so quando
                                              tools\sfx\sfx_launcher.cpp mudar)
 

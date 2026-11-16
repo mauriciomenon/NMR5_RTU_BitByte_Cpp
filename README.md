@@ -1,14 +1,13 @@
 # NMR5 RTU BitByte (C++)
 
-Conversao BitByte/PTNO, calculo analogico (Raw Counts BIAS/SCALE) e
-localizacao de UTRs e cabos do SCADA NMR5 (Itaipu), em C++20 com Qt 6 QML.
+Conversao BitByte/PTNO, calculadora analogica, UTRs e cabos do SCADA NMR5, em C++20 com Qt 6 QML.
 
 Nomes: o app aparece como `NMR5 RTU BitByte (C++)` (janela, Sobre, menu
 Iniciar, instalador) e todo binario, pacote e arquivo de release comeca com
 `nmr5-rtu-bitbyte-cpp`. Ate a 0.2.5 os nomes eram `NMR5 RTU`, `nmr5_rtu` e
 `nmr5-rtu`; o instalador do Windows e o `.deb` substituem a instalacao antiga.
 
-Versao atual: `1.2.0`
+Versao atual: `1.3.0`
 
 Este repositorio foi separado, com historico, da pasta `cpp/` do repositorio
 `Hitachi_NMR5_bibyte_java2qt6_port` (hoje `NMR5_RTU_BitByte_Python`) em
@@ -70,7 +69,7 @@ build. Ultima validacao: 2026-11-13.
 
 | Ferramenta | Versao | Usado para | Onde esta fixado | Como atualizar |
 | --- | --- | --- | --- | --- |
-| Versao do app | 1.2.0 | CMake `PROJECT_VERSION`, tela Sobre, nomes dos pacotes | `scripts/VERSION` | Editar o arquivo e a linha "Versao atual" deste README. O teste `nmr5_version_check` falha se divergirem. |
+| Versao do app | 1.3.0 | CMake `PROJECT_VERSION`, tela Sobre, nomes dos pacotes | `scripts/VERSION` | Editar o arquivo e a linha "Versao atual" deste README. O teste `nmr5_version_check` falha se divergirem. |
 | Windows | 11 Pro 10.0.26300 amd64 | Build e pacote Windows | sistema | Windows Update. |
 | Visual Studio | 2026, versao principal 18 (validado com 18.12.0 Community), carga C++ | Compilador e linker MSVC | `tools/versions.env` chave `W11_VS_MAJOR`, conferido com `vswhere` | Visual Studio Installer. O atalho imprime a linha `winget` se faltar. |
 | MSVC | toolset minimo 14.51, o dos runners do GitHub (validado no PC com 14.52.37025, `cl` 19.52.37029) | Compilar app, testes e launcher | `tools/versions.env` chave `W11_MSVC_TOOLSET_MIN` | Visual Studio Installer. |
@@ -172,7 +171,7 @@ Produtos:
   `nmr5-rtu-bitbyte-cpp-<versao>-w11-<arch>-installer.exe` (instalador NSIS: Arquivos de
   Programas, atalho no menu Iniciar, desinstalador),
   `nmr5-rtu-bitbyte-cpp-<versao>-w11-<arch>.zip` e a pasta `nmr5-rtu-bitbyte-cpp\` (o conteudo do zip,
-  usada por `build_run_w11.ps1`).
+  usada por `scripts\variants\build_run_w11.ps1`).
 - Debian:
   - `nmr5-rtu-bitbyte-cpp-<versao>-debian-<arch>.run`: produto normal, arquivo unico com o
     Qt dentro.
@@ -199,10 +198,10 @@ e um `bin/qt.conf`. Nao ha `patchelf`: o launcher `nmr5-rtu-bitbyte-cpp` da raiz
 sistema) e o app e iniciado em modo offscreen com ambiente limpo para conferir
 em `/proc/<pid>/maps` que nenhum Qt do sistema foi carregado.
 
-Os scripts antigos continuam funcionando: `build_<os>.sh` / `build_w11.ps1`
-(mesmo build, sem conferir arquitetura nem arvore limpa) e
-`build_run_<os>.sh` / `build_run_w11.ps1` (build e depois abre o app). Eles
-publicam em `dist/<os>/<arch>/` somente depois de build, testes e pacote
+Na raiz ficam so os atalhos `build_<os>_<arch>.*`, `build_debian_amd64_wsl.ps1` e `clean.*`. Variantes de
+desenvolvimento: `scripts/build_<os>.sh` / `scripts\build_w11.ps1` (mesmo build, sem conferir arquitetura nem
+arvore limpa; fora do atalho o Sobre mostra `build dev`) e `scripts/variants/build_run_<os>.sh` /
+`scripts\variants\build_run_w11.ps1` (build e depois abre o app). Eles publicam em `dist/<os>/<arch>/` somente depois de build, testes e pacote
 concluidos.
 
 ## Release
@@ -359,9 +358,9 @@ no `PATH`; para um app que abre sozinho use o atalho de build.
 
 - `ctest --test-dir build --output-on-failure`: testes QtTest dos calculos e
   `nmr5_version_check` (versao unica em `scripts/VERSION`).
-- `./check_runtime_log_macos.sh`: procura erros comuns no log de inicializacao
+- `./scripts/variants/check_runtime_log_macos.sh`: procura erros comuns no log de inicializacao
   QML (macOS).
-- `./check_visual_smoke_macos.sh`: captura uma imagem da janela para revisao
+- `./scripts/variants/check_visual_smoke_macos.sh`: captura uma imagem da janela para revisao
   visual antes de alterar layout (macOS).
 - `nmr5_version_check` tambem confere `tools/versions.env` contra a tabela
   "Ferramentas e versoes" e contra os arquivos de CI.
@@ -386,23 +385,35 @@ Copia e pesquisa, iguais nas tres tabelas:
   Ctrl+C copia o valor da celula; com mais de uma linha selecionada, copia as linhas.
 - Ctrl+clique soma ou tira uma linha da selecao; Shift+clique ou Shift+seta seleciona um intervalo; Ctrl+A
   seleciona tudo. Na janela principal o menu `Editar` vale para a tabela em que foi feita a ultima selecao.
-- `Pesquisar nas tabelas` (janela principal, Enter ou `Ir`) filtra as tabelas de UTRs e de cabos; `Pesquisar`
-  (janela de canais) filtra enquanto se digita. As duas procuram o texto em todas as colunas, sem diferenciar
-  maiusculas de minusculas. Um grupo de cabos tambem aparece quando o texto esta em um dos seus condutores.
+- `Pesquisar nas tabelas` (janela principal) filtra as tabelas de UTRs e de cabos enquanto se digita (Enter e
+  `Ir` continuam valendo); `Pesquisar` (janela de canais, botao `x` limpa) tambem. As duas procuram o texto em
+  todas as colunas, sem diferenciar maiusculas de minusculas nem acentos (`forca` acha `Força`). Um grupo de cabos tambem aparece quando o texto esta em um dos seus condutores.
 - O texto copiado e montado em `TableData::rowsText` e o filtro em `TableData::filteredRows` (testes
-  `copiedRowsText` e `searchCoversEveryColumn`).
+  `copiedRowsText`, `searchCoversEveryColumn` e `searchIgnoresAccents`).
+- Ctrl+Shift+C copia as linhas selecionadas; a tecla Menu ou Shift+F10 abre o menu de copia na linha
+  selecionada. Um clique no titulo de uma tabela leva o foco do teclado para ela e volta a primeira linha.
+- Cada coluna tem a largura do seu maior texto (titulo ou valor), nada e cortado; com a janela estreita a
+  tabela rola para o lado.
 
 ## Temas
 
 O tema padrao e `Gruvbox`, com acento laranja e cores aprovadas do layout atual.
-Os temas disponiveis ficam no menu `Tema` da propria janela:
+Os temas ficam no menu `Configuracoes > Tema`, com os mesmos nomes nos apps Java, Python e C++:
 
+- `Gruvbox` (padrao)
 - `Escuro`
 - `Claro`
 - `Cinza`
 - `Azul`
-- `Gruvbox`
 - `Dracula`
+
+O tema escolhido fica gravado (QSettings `NMR5` / `NMR5 RTU`, chave `theme`; no Windows em
+`HKEY_CURRENT_USER\Software\NMR5\NMR5 RTU`) e volta na proxima execucao. A bolinha ao lado de `Ir` continua
+trocando para o proximo tema.
+
+O `Sobre` fica em `Ajuda > Sobre`: nome, `Versao <x.y.z> - build <N> (<AAAA-MM-DD>)` (N =
+`git rev-list --count HEAD` e data UTC do build oficial, gravados no binario pelo CMake; fora dos atalhos de
+build aparece `build dev`), funcao, versoes de Qt e C++, autor e codigo.
 
 Novos temas devem alterar somente tokens de cor em `qml/Theme.qml`. Nao use
 variavel de ambiente, flags de linha de comando ou ajustes de largura/altura
@@ -422,7 +433,8 @@ para trocar tema.
 - `qml/Theme.qml`: tokens de cor e selecao interna dos temas da interface.
 - `data/*.csv`: tabelas de UTRs, canais/protocolos e cabos, embutidas no executavel; um CSV externo valido na pasta de dados do app tem prioridade (ver `src/TableProvider.cpp`).
 - `CMakeLists.txt`: projeto Qt 6 com QML module, testes e CPack.
-- `build_<os>_<arch>.*`: atalhos de build por sistema e arquitetura.
+- `build_<os>_<arch>.*`: atalhos de build por sistema e arquitetura (os unicos na raiz, com `clean.*`).
+- `scripts/variants/`: variantes de desenvolvimento (`build_run_*`) e conferencias do macOS.
 - `scripts/VERSION`: versao unica do projeto.
 - `scripts/build_<os>.*`, `scripts/package_*`: build, teste e pacote por sistema.
 - `scripts/bundle_debian.sh`: monta e confere a pasta do produto normal do Debian (Qt dentro).
