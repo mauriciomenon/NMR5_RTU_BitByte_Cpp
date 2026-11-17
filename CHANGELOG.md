@@ -2,6 +2,22 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `scripts/VERSION` (fonte unica).
 
+## 1.3.2 - 2026-11-16
+
+Correcao grave da calculadora analogica.
+
+### Corrigido
+- `SCALE` estava errado sempre que `BIAS` diferente de 0, ex. todo ponto 4-20 mA. O app mostrava a inclinacao
+  (`limite superior * faixa de engenharia / faixa de corrente`), mas o SCADA NMR5 le o ponto como
+  `eng = BIAS + (SCALE - BIAS) * INT16 / 32767`: `SCALE` e o valor de engenharia em `INT16` 32767. Exemplos:
+  4-20 mA, 0..100 mostrava `SCALE` 125, o certo e 100 (`BIAS` -25, como no banco DB4 e na planilha original);
+  4-20 mA, 0..80 mostrava 100, o certo e 80; 0-20 mA, -36..36 mostrava 72, o certo e 36. Com `BIAS` 0
+  (0-20 mA a partir de 0, ou bipolar simetrico) o valor ja estava certo. O erro existia desde a primeira
+  versao. `BIAS` e as conversoes entre medido, mA, INT16 e HEX16 nao mudaram. Pontos cadastrados com o
+  `SCALE` copiado de versoes anteriores devem ser conferidos.
+- Testes novos com os vetores da planilha original (tabela 4-20 mA, 0..80) e ida e volta pela formula do
+  SCADA.
+
 ## 1.3.1 - 2026-11-16
 
 Versao de correcao.

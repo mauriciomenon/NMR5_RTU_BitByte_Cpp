@@ -5,7 +5,11 @@ BIAS/SCALE, INT16/HEX16) e mostra as tabelas de localizacao das UTRs, de cores d
 protocolos das UTRs. Feita em C++20 com Qt 6 (QML). Existe a mesma ferramenta em Java
 (`NMR5_RTU_BitByte_Java`) e em Python (`NMR5_RTU_BitByte_Python`), com as mesmas telas e os mesmos resultados.
 
-Versao atual: `1.3.1`
+Versao atual: `1.3.2`
+
+> Atencao: ate a 1.3.1 o `SCALE` mostrado estava errado sempre que `BIAS` diferente de 0 (ex.: todo ponto
+> 4-20 mA). `BIAS` e as conversoes estavam certos. Use a 1.3.2 e confira o `SCALE` dos pontos cadastrados
+> com versoes antigas (ver CHANGELOG).
 
 - Codigo e releases: <https://github.com/mauriciomenon/NMR5_RTU_BitByte_Cpp>
 - Espelho GitLab: <https://gitlab.com/mauricio.menon/nmr5_rtu_bitbyte_cpp>
@@ -105,6 +109,11 @@ linha comeca com `FORA ESCALA` e fica em destaque; se a contagem nao cabe em 16 
 `--`. Decimais com virgula ou ponto (`3,5` ou `3.5`; nao use separador de milhar). Valores com 6 algarismos
 significativos. Erros de digitacao aparecem na linha de status (ex.: `Range inf: valor numerico invalido.`).
 
+`BIAS` e `SCALE` sao os do SCADA NMR5, que le o ponto como `eng = BIAS + (SCALE - BIAS) * INT16 / 32767`:
+`BIAS` e o valor de engenharia em `INT16` 0 (0 mA) e `SCALE` o valor em `INT16` 32767 (limite superior de
+corrente). `SCALE` nao e a inclinacao. Exemplos: 4-20 mA, 0..100 -> `BIAS` -25, `SCALE` 100; 4-20 mA,
+0..80 -> `BIAS` -20, `SCALE` 80; 0-20 mA, 0..100 -> `BIAS` 0, `SCALE` 100.
+
 ### Tabelas
 
 - Janela principal: `Localizacao das UTRs` (66 UTRs, com SEMD1 e SEMD3 no fim; a observacao abaixo dela explica
@@ -197,7 +206,7 @@ build. Ultima validacao: 2026-11-15.
 
 | Ferramenta | Versao | Usado para | Onde esta fixado | Como atualizar |
 | --- | --- | --- | --- | --- |
-| Versao do app | 1.3.1 | CMake `PROJECT_VERSION`, tela Sobre, nomes dos pacotes | `scripts/VERSION` | Editar o arquivo e a linha "Versao atual" deste README. O teste `nmr5_version_check` falha se divergirem. |
+| Versao do app | 1.3.2 | CMake `PROJECT_VERSION`, tela Sobre, nomes dos pacotes | `scripts/VERSION` | Editar o arquivo e a linha "Versao atual" deste README. O teste `nmr5_version_check` falha se divergirem. |
 | Windows | 11 Pro 10.0.26300 amd64 | Build e pacote Windows | sistema | Windows Update. |
 | Visual Studio | 2026, versao principal 18 (validado com 18.12.0 Community), carga C++ | Compilador e linker MSVC | `tools/versions.env` chave `W11_VS_MAJOR`, conferido com `vswhere` | Visual Studio Installer. O atalho imprime a linha `winget` se faltar. |
 | MSVC | toolset minimo 14.51, o dos runners do GitHub (validado no PC com 14.52.37025, `cl` 19.52.37029) | Compilar app, testes e launcher | `tools/versions.env` chave `W11_MSVC_TOOLSET_MIN` | Visual Studio Installer. |

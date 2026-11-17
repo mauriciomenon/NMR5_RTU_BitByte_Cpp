@@ -65,6 +65,11 @@ private slots:
     void copiedRowsText();
     void analogDisplayText();
     void searchIgnoresAccents();
+    void analogScadaBiasScale_data();
+    void analogScadaBiasScale();
+    void analogScadaRoundTrip_data();
+    void analogScadaRoundTrip();
+    void analogSpreadsheetTable();
 };
 
 void CalculatorTests::analogMeasuredInput()
@@ -74,7 +79,7 @@ void CalculatorTests::analogMeasuredInput()
     expectNear(result.measured, 5.0, 0.0001);
     expectNear(result.current, 12.0, 0.0001);
     expectNear(result.bias, -2.5, 0.0001);
-    expectNear(result.scale, 12.5, 0.0001);
+    expectNear(result.scale, 10.0, 0.0001);
     QCOMPARE(result.rawInt, 19660);
     expectNear(result.rangePercent, 50.0, 0.0001);
     QVERIFY(!result.outOfScale);
@@ -1143,7 +1148,7 @@ void CalculatorTests::analogDisplayText()
     const QVariantMap normal = analogDefault(QStringLiteral("5"), QStringLiteral("measured"));
     QCOMPARE(normal.value(QStringLiteral("currentText")).toString(), QStringLiteral("12"));
     QCOMPARE(normal.value(QStringLiteral("biasText")).toString(), QStringLiteral("-2.5"));
-    QCOMPARE(normal.value(QStringLiteral("scaleText")).toString(), QStringLiteral("12.5"));
+    QCOMPARE(normal.value(QStringLiteral("scaleText")).toString(), QStringLiteral("10"));
     QCOMPARE(normal.value(QStringLiteral("status")).toString(), QStringLiteral("12 mA | 50.0% range | 60.0% raw"));
     const QVariantMap third = analogDefault(QStringLiteral("3.333333333"), QStringLiteral("measured"));
     QCOMPARE(third.value(QStringLiteral("measuredText")).toString(), QStringLiteral("3.33333"));
@@ -1151,7 +1156,7 @@ void CalculatorTests::analogDisplayText()
     QCOMPARE(AppBackend().calculateAnalog(QStringLiteral("4"), QStringLiteral("20"), QStringLiteral("0"),
                  QStringLiteral("1000000"), QStringLiteral("123456"), QStringLiteral("measured"))
                  .value(QStringLiteral("scaleText")).toString(),
-        QStringLiteral("1.25e+06"));
+        QStringLiteral("1e+06"));
 
     // Out of scale: the status starts with "FORA ESCALA | ".
     const QVariantMap high = analogDefault(QStringLiteral("11"), QStringLiteral("measured"));
@@ -1176,6 +1181,105 @@ void CalculatorTests::searchIgnoresAccents()
     TableProvider provider;
     provider.setSearchText(QStringLiteral("FORÇA"));
     QCOMPARE(provider.filteredRtuRows(), plain);
+}
+
+namespace {
+
+// NMR5 SCADA reading of an analog point: eng = BIAS + (SCALE - BIAS) * INT16 / 32767.
+double scadaEngineering(double bias, double scale, int raw)
+{
+    return bias + (scale - bias) * raw / AnalogCalculator::RawMax;
+}
+
+// Vectors from the original Excel calculator (Plan1) and the DB4 table RANGER_SOANLG.
+void scadaCases()
+{
+    QTest::addColumn<double>("limInf");
+    QTest::addColumn<double>("limSup");
+    QTest::addColumn<double>("rangeInf");
+    QTest::addColumn<double>("rangeSup");
+    QTest::addColumn<double>("bias");
+    QTest::addColumn<double>("scale");
+    QTest::newRow("4-20 mA 0..100") << 4.0 << 20.0 << 0.0 << 100.0 << -25.0 << 100.0;
+    QTest::newRow("4-20 mA 0..80") << 4.0 << 20.0 << 0.0 << 80.0 << -20.0 << 80.0;
+    QTest::newRow("4-20 mA -10..10") << 4.0 << 20.0 << -10.0 << 10.0 << -15.0 << 10.0;
+    QTest::newRow("0-20 mA -36..36") << 0.0 << 20.0 << -36.0 << 36.0 << -36.0 << 36.0;
+    QTest::newRow("0-20 mA 0..100") << 0.0 << 20.0 << 0.0 << 100.0 << 0.0 << 100.0;
+    QTest::newRow("bipolar -20..20 mA -100..100") << -20.0 << 20.0 << -100.0 << 100.0 << 0.0 << 100.0;
+}
+
+} // namespace
+
+void CalculatorTests::analogScadaBiasScale_data()
+{
+    scadaCases();
+}
+
+void CalculatorTests::analogScadaBiasScale()
+{
+    QFETCH(double, limInf);
+    QFETCH(double, limSup);
+    QFETCH(double, rangeInf);
+    QFETCH(double, rangeSup);
+    QFETCH(double, bias);
+    QFETCH(double, scale);
+    const AnalogResult result
+        = AnalogCalculator::calculate(limInf, limSup, rangeInf, rangeSup, rangeInf, AnalogInputMode::Measured);
+    QVERIFY(result.ok);
+    QVERIFY2(std::abs(result.bias - bias) <= 1e-9 && std::abs(result.scale - scale) <= 1e-9,
+        qPrintable(QStringLiteral("expected BIAS %1 SCALE %2, got BIAS %3 SCALE %4")
+                       .arg(bias).arg(scale).arg(result.bias).arg(result.scale)));
+}
+
+void CalculatorTests::analogScadaRoundTrip_data()
+{
+    scadaCases();
+}
+
+void CalculatorTests::analogScadaRoundTrip()
+{
+    QFETCH(double, limInf);
+    QFETCH(double, limSup);
+    QFETCH(double, rangeInf);
+    QFETCH(double, rangeSup);
+    const bool bipolar = limInf < 0.0;
+    for (const double measured : {rangeInf, rangeSup}) {
+        const AnalogResult result
+            = AnalogCalculator::calculate(limInf, limSup, rangeInf, rangeSup, measured, AnalogInputMode::Measured);
+        QVERIFY(result.ok);
+        if (measured == rangeSup) {
+            QCOMPARE(result.rawInt, AnalogCalculator::RawMax);
+        } else if (bipolar) {
+            QCOMPARE(result.rawInt, -AnalogCalculator::RawMax);
+        }
+        // The SCADA must read the engineering value back within one INT16 count.
+        const double back = scadaEngineering(result.bias, result.scale, result.rawInt);
+        const double count = std::abs(result.scale - result.bias) / AnalogCalculator::RawMax;
+        QVERIFY2(std::abs(back - measured) <= count + 1e-9,
+            qPrintable(QStringLiteral("eng %1 -> INT16 %2 -> SCADA reads %3").arg(measured).arg(result.rawInt).arg(back)));
+    }
+}
+
+void CalculatorTests::analogSpreadsheetTable()
+{
+    // Plan1 rows 12-16 of the original calculator: 4-20 mA, unipolar, 0..80.
+    const struct {
+        double eng;
+        double ma;
+        int raw;
+    } rows[] = {{0, 4, 6553}, {20, 8, 13106}, {40, 12, 19660}, {60, 16, 26213}, {80, 20, 32767}};
+    for (const auto& row : rows) {
+        const AnalogResult result = AnalogCalculator::calculate(4.0, 20.0, 0.0, 80.0, row.eng, AnalogInputMode::Measured);
+        QVERIFY(result.ok);
+        expectNear(result.current, row.ma, 1e-9);
+        QCOMPARE(result.rawInt, row.raw);
+        expectNear(result.bias, -20.0, 1e-9);
+        expectNear(result.scale, 80.0, 1e-9);
+    }
+    const QVariantMap shown = AppBackend().calculateAnalog(QStringLiteral("4"), QStringLiteral("20"),
+        QStringLiteral("0"), QStringLiteral("100"), QStringLiteral("50"), QStringLiteral("measured"));
+    QCOMPARE(shown.value(QStringLiteral("biasText")).toString(), QStringLiteral("-25"));
+    QCOMPARE(shown.value(QStringLiteral("scaleText")).toString(), QStringLiteral("100"));
 }
 
 QTEST_APPLESS_MAIN(CalculatorTests)

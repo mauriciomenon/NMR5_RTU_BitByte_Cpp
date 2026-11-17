@@ -55,8 +55,10 @@ AnalogResult AnalogCalculator::calculate(
         measuredValue = ((currentMa - limInfValue) * rangeSpan / currentSpan) + rangeInfValue;
     }
 
-    const double scale = (limSupValue * rangeSpan) / currentSpan;
-    const double bias = rangeSupValue - scale;
+    // NMR5 SCADA: eng = BIAS + (SCALE - BIAS) * INT16 / 32767, so SCALE is the value at INT16 32767, not the slope.
+    const double slope = (limSupValue * rangeSpan) / currentSpan;
+    const double bias = rangeSupValue - slope;
+    const double scale = bias + slope;
     const double scaledRaw = std::trunc((currentMa / limSupValue) * RawMax);
     // Huge ranges overflow to inf; report it instead of showing inf (same checks as the Python version).
     const struct {
