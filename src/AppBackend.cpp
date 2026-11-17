@@ -4,6 +4,7 @@
 #include "InputText.h"
 #include "PointCalculator.h"
 
+#include <QFile>
 #include <QSettings>
 
 #include <cmath>
@@ -214,17 +215,11 @@ QVariantMap AppBackend::makeError(const QString& message)
 
 QVariantMap AppBackend::pointResultMap(const PointResult& result)
 {
-    if (!result.ok) {
-        return makeError(result.message);
-    }
     return {
-        {QStringLiteral("ok"), true},
+        {QStringLiteral("ok"), result.ok},
         {QStringLiteral("value"), result.value},
         {QStringLiteral("message"), result.message},
-        // Line shown under the result. "With/without timestamp" comes only from the address block.
-        {QStringLiteral("note"), result.message.contains(QStringLiteral("timestamp"))
-            ? result.message + QStringLiteral(" (pelo bloco do endereco; o tipo de SOE real esta no banco, SOETYP)")
-            : result.message},
+        {QStringLiteral("title"), result.title},
     };
 }
 
@@ -392,4 +387,10 @@ QString AppBackend::savedTheme() const
 void AppBackend::saveTheme(const QString& name) const
 {
     QSettings().setValue(QStringLiteral("theme"), name);
+}
+
+QString AppBackend::guideHtml() const
+{
+    QFile file(QStringLiteral(":/guia/guia.html"));
+    return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
 }

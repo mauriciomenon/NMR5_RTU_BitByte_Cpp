@@ -1,6 +1,6 @@
 # NMR5 RTU BitByte (C++)
 
-Ferramenta de apoio ao SCADA NMR5: converte PTNO <-> BitByte, calcula pontos analogicos (Raw Counts,
+Ferramenta de apoio ao SCADA NMR5: converte BITBYT <-> PNTNO, calcula pontos analogicos (Raw Counts,
 BIAS/SCALE, INT16/HEX16) e mostra as tabelas de localizacao das UTRs, de cores dos cabos e de canais e
 protocolos das UTRs. Feita em C++20 com Qt 6 (QML). Existe a mesma ferramenta em Java
 (`NMR5_RTU_BitByte_Java`) e em Python (`NMR5_RTU_BitByte_Python`), com as mesmas telas e os mesmos resultados.
@@ -66,47 +66,56 @@ Menus da janela principal:
 | Menu | O que faz |
 | --- | --- |
 | `NMR5 RTU > Grafico da escala` | Abre o grafico e a tabela de 5 pontos da calculadora analogica (igual ao botao `Grafico`). |
-| `NMR5 RTU > Limpar filtros/calculos` | Limpa o PTNO/BitByte, volta a calculadora para 4-20 mA unipolar (4 a 20), 0..100, `Medido` 50 e limpa a pesquisa. |
+| `NMR5 RTU > Limpar filtros/calculos` | Limpa o conversor BITBYT/PNTNO, volta a calculadora para 4-20 mA unipolar (4 a 20), 0..100, `Medido` 50 e limpa a pesquisa. |
 | `Editar` | `Copiar valor`, `Copiar linha`, `Copiar linha com cabecalho` e `Selecionar tudo` da ultima tabela em que se clicou. |
 | `Tabelas > Canais e protocolos` | Abre a janela da tabela de canais e protocolos das UTRs. |
 | `Configuracoes > Tema` | Escolhe o tema: Gruvbox (padrao), Escuro, Claro, Cinza, Azul, Dracula. Fica gravado para a proxima vez. A bolinha colorida ao lado do botao `Ir` passa para o proximo tema. |
-| `Ajuda > Sobre` | Nome, versao, numero e data do build, funcao, versoes de Qt e C++, autor e links do GitHub e do GitLab (clicaveis, abrem no navegador). |
+| `Ajuda > Guia NMR5` | Abre o guia dos pontos analogicos e digitais (SDRM, banco e contas do SCADA) numa janela propria; a janela principal continua usavel. |
+| `Ajuda > Sobre` | Nome, versao, numero e data do build, funcao, versoes de Qt e C++, autor, licenca e links do GitHub e do GitLab (clicaveis, abrem no navegador). |
 
-### Conversao de Pontos SCADA (PTNO <-> BitByte)
+### Conversao de Pontos SCADA (BITBYT <-> PNTNO)
 
-Digite o numero no campo `Digite PTNO ou BitByte` e clique em `BitByte` (o numero digitado e um PTNO) ou em
-`PTNO` (o numero digitado e um BitByte). O resultado aparece logo abaixo, com o aviso da faixa na linha
-seguinte quando ha; `x` limpa o campo.
+Um campo so, `BITBYT (endereco IEC) ou PNTNO (ponto NM)`, com os nomes das colunas do banco (tabela `SOSTAT`) e
+do SDRM. Digite o numero e clique em `BITBYT → PNTNO` (o numero digitado e o BITBYT; Enter faz o mesmo) ou em
+`PNTNO → BITBYT` (o numero digitado e o PNTNO). `Limpar` limpa. O resultado aparece com rotulo e numero (ex.:
+`PNTNO do BITBYT 36086` e `5798`) e pode ser selecionado e copiado; a mensagem, quando ha, fica na linha de baixo.
 
-Nomes dos campos e colunas do banco (tabela `SOSTAT`): **PTNO (endereco IEC = BITBYT no banco)** e **BitByte
-(ponto NM = PNTNO no banco)**. Quem copia do banco: o `BITBYT` vai como PTNO e o `PNTNO` vai como BitByte. A
-mesma legenda fica na tela, abaixo dos botoes.
+Ate a 1.4.0 a tela chamava o BITBYT de "PTNO" e o PNTNO de "BitByte"; os numeros sao os mesmos.
 
-Alcance: Regra da Secao 21 do SDRM (IEC-870-5 nao balanceado). Vale para as UTRs padrao. Nao vale para SEMD1,
-SEMD3, SEMD4, CAG60 e UTRCLP (numeracao propria: consultar o banco), nem para UTRs pseudo (CCR*, UTRRTC*,
-UTRDTS*, UTRCMD, UTRDUP, UTRIDB, UTRIBCAL, AGC*, STAUTR: BITBYT = 0). Nas UTRs CD01, ECCANDE (em parte), 765kV-P
-e 765kV-A os pontos 4WAY usam PNTNO = 4096 + 2 x (BITBYT - 25000).
+Regra da Secao 21 do SDRM (IEC-870-5 nao balanceado). Vale para as UTRs padrao. Nao vale para SEMD1, SEMD3, SEMD4, CAG60 e UTRCLP (numeracao propria: consultar o banco), nem para UTRs pseudo (CCR*, UTRRTC*, UTRDTS*, UTRCMD, UTRDUP, UTRIDB, UTRIBCAL, AGC*, STAUTR: BITBYT = 0). Nas UTRs CD01, ECCANDE (em parte), 765kV-P e 765kV-A os pontos 4WAY usam PNTNO = 4096 + 2 x (BITBYT - 25000). Na faixa de pseudo ponto, SEMD1, SEMD3 e SEMD4 tem pontos reais com BITBYT preenchido: so o banco responde.
 
-| Tipo | PTNO (`BITBYT`) | BitByte (`PNTNO`) | Regra (d = PTNO - inicio) |
+Na tela fica uma linha, "Regra do SDRM Secao 21, valida para as UTRs padrao.", e o `?` ao lado mostra as excecoes
+(passar o mouse, focar com Tab ou clicar).
+
+Faixas aceitas pelo conversor:
+
+| Tipo | BITBYT (endereco IEC) | PNTNO (ponto NM) | Regra |
 | --- | --- | --- | --- |
-| Ramo analogico | 0 a 2047 | o mesmo numero | So no sentido PTNO -> BitByte; mostra `SOSTAT`. Para pontos analogicos veja a SOANLG. |
-| 2WAY sem timestamp | 10000 a 11023 | 0 a 2046 (pares) | d x 2. No sentido BitByte -> PTNO mostra `2WAY sem timestamp (Secao 21)`. |
-| 2WAY com timestamp | 15000 a 16023 | 2048 a 4094 (pares) | d x 2 + 2048 |
-| 4WAY sem timestamp | 20000 a 20255 | 4096 a 4599 | int(d / 8) x 16 + d mod 8 + 4096 |
-| 4WAY com timestamp | 25000 a 25255 | 4608 a 5111 | int(d / 8) x 16 + d mod 8 + 4608 |
-| LACH sem timestamp | 33000 a 33255 | 5120 a 5623 | int(d / 8) x 16 + d mod 8 + 5120 |
-| LACH com timestamp | 36000 a 36255 | 5632 a 6135 | int(d / 8) x 16 + d mod 8 + 5632 |
-| Pseudo ponto | - | 7000 a 8192 | BitByte -> PTNO da 0, com o aviso abaixo. |
+| Analogico | 0-2047 | 0-2047 | PNTNO = BITBYT (so BITBYT → PNTNO) |
+| 2WAY sem timestamp | 10000-11023 | 0-2046 | PNTNO = (BITBYT - 10000) x 2 |
+| 2WAY com timestamp | 15000-16023 | 2048-4094 | PNTNO = (BITBYT - 15000) x 2 + 2048 |
+| 4WAY sem timestamp | 20000-20255 | 4096-4599 | d = BITBYT - 20000; PNTNO = int(d/8) x 16 + d mod 8 + 4096 |
+| 4WAY com timestamp | 25000-25255 | 4608-5111 | d = BITBYT - 25000; PNTNO = int(d/8) x 16 + d mod 8 + 4608 |
+| LACH sem timestamp | 33000-33255 | 5120-5623 | d = BITBYT - 33000; PNTNO = int(d/8) x 16 + d mod 8 + 5120 |
+| LACH com timestamp | 36000-36255 | 5632-6135 | d = BITBYT - 36000; PNTNO = int(d/8) x 16 + d mod 8 + 5632 |
+| Pseudo ponto | - | 7000-8192 | PNTNO → BITBYT da 0 |
 
-Nos blocos de 4WAY e LACH so os 8 primeiros de cada 16 BitBytes existem (4608-4615, 4624-4631, ...); os outros
-8 dao erro. "Com/sem timestamp" vem so do bloco do endereco; o tipo de SOE real esta no banco (`SOETYP`).
+Com/sem timestamp: nome do bloco no SDRM (o SOETYP do ponto esta no banco).
 
-Aviso do pseudo ponto: `Faixa de pseudo ponto (7000-8192): nas UTRs padrao nao ha endereco IEC (BITBYT = 0).
-SEMD1, SEMD3 e SEMD4 tem pontos reais nesta faixa: consultar o banco.`
+Na volta (PNTNO → BITBYT), PNTNO impar em 0-4095 e os restos 8 a 15 de cada grupo de 16 dos blocos 4WAY e LACH
+nao existem. Mensagens ("Titulo: texto"):
 
-Fora dessas faixas (BitByte impar ate 4095, metade vazia de um bloco, 6144 a 6999, acima de 8192) aparece
-`Entrada fora dos intervalos validos`; texto, numero negativo ou campo vazio dao `Entrada invalida`. Espacos nas
-pontas sao ignorados.
+| Caso | Numero | Mensagem |
+| --- | --- | --- |
+| Entrada nao inteira, negativa ou fora das faixas | `--` | Erro: Entrada invalida ou fora das faixas do SDRM. |
+| BITBYT → PNTNO, BITBYT 0-2047 | o mesmo numero | Resultado: Faixa 0-2047: mesmo numero (analogico, SOANLG). |
+| PNTNO → BITBYT, PNTNO 0-2046 par | 10000 + PNTNO / 2 | Resultado: Bloco 2WAY sem timestamp (Secao 21). |
+| PNTNO → BITBYT, PNTNO 7000-8192 | 0 | Aviso: Faixa de pseudo ponto: BITBYT 0 nas UTRs padrao. SEMD1, SEMD3 e SEMD4 tem pontos reais aqui. |
+| Qualquer outro resultado valido | o numero | nenhuma |
+
+Espacos nas pontas sao ignorados. Ate a 1.4.0 o app so conhecia parte dos blocos 4WAY e LACH (25000-25063,
+36000-36063 e 36088-36095) e respondia "Entrada fora dos intervalos validos" para enderecos validos que existem no
+banco, como 36086/5798 e 25133/4869. Nenhum resultado que ja era numero mudou.
 
 ### Conversao Raw Counts - Bias/Scale (calculadora analogica)
 
@@ -205,9 +214,8 @@ administrador foi feito na 1.3.0.
 - Executaveis sem assinatura digital (aviso do SmartScreen na primeira vez).
 - O instalador pede administrador; sem ele, use o exe unico ou o zip.
 - A data do build no `Sobre` e em UTC (um build feito a noite no Brasil aparece com a data do dia seguinte).
-- Enter no campo de PTNO/BitByte nao converte (use os botoes). BitByte -> PTNO so responde onde a conta e
-  unica: BitByte de pseudo ponto (7000 a 8192) da sempre PTNO 0 com aviso, e BitByte impar ou de bloco vazio da
-  erro.
+- PNTNO -> BITBYT so responde onde a conta e unica: PNTNO de pseudo ponto (7000 a 8192) da sempre BITBYT 0 com
+  aviso, e PNTNO impar ou de bloco vazio da erro.
 - O conversor nao sabe de qual UTR e o ponto: aplica a regra da Secao 21 do SDRM, que nao vale para todas as
   UTRs (ver "Alcance" em Como usar). Os blocos 20000-20255 e 33000-33255 vem so do SDRM: nenhum ponto do banco
   DB4 os usa.
@@ -562,9 +570,9 @@ build oficial, gravados no binario pelo CMake; fora dos atalhos de build aparece
 
 ## Conteudo
 
-- `src/AppBackend.*`: facade C++ exposta ao QML para conversao PTNO/BitByte e calculo analogico.
+- `src/AppBackend.*`: facade C++ exposta ao QML para conversao BITBYT/PNTNO e calculo analogico.
 - `src/AnalogCalculator.*`: regras analogicas Raw Counts BIAS/SCALE.
-- `src/PointCalculator.*`: regras de conversao PTNO/BitByte.
+- `src/PointCalculator.*`: regras de conversao BITBYT/PNTNO (nomes internos antigos: ptno = BITBYT, bitbyte = PNTNO).
 - `src/TableData.*`: dados compilados das tabelas de UTRs, canais/protocolos e cabos.
 - `src/InputText.h`: regra de entrada dos campos numericos (espacos Unicode nas pontas, so caracteres ASCII).
 - `src/TableProvider.*`: filtro e exposicao das tabelas para QML.
@@ -573,6 +581,8 @@ build oficial, gravados no binario pelo CMake; fora dos atalhos de build aparece
 - `qml/DataPanel.qml`, `qml/CopyMenu.qml`: tabela (ordenacao, selecao, grupos) e menu de copia usado no clique direito e no menu `Editar`.
 - `qml/Theme.qml`: tokens de cor e selecao interna dos temas da interface.
 - `data/*.csv`: tabelas de UTRs, canais/protocolos e cabos, embutidas no executavel; um CSV externo valido na pasta de dados do app tem prioridade (ver `src/TableProvider.cpp`).
+- `guia/`: Guia NMR5 (`guia.html` e figuras 1x/2x), conteudo gerado fora deste repo e igual nos cinco apps; copiar sem editar.
+- `LICENSE`: texto da GPL v2; `tools/linux/copyright`: arquivo de licenca do `.deb`.
 - `CMakeLists.txt`: projeto Qt 6 com QML module, testes e CPack.
 - `build_<os>_<arch>.*`: atalhos de build por sistema e arquitetura (os unicos na raiz, com `clean.*`).
 - `scripts/variants/`: variantes de desenvolvimento (`build_run_*`) e conferencias do macOS.
@@ -611,3 +621,8 @@ build oficial, gravados no binario pelo CMake; fora dos atalhos de build aparece
 - A coluna `Localizacao` deve caber nomes como `Casa de Forca` com pequena reserva, sem consumir espaco excessivo.
 - A tabela de cabos inclui `Cor an.`; por isso `Anilha` deve ficar apenas com o conforto necessario para valores como `I`, `II` e `III`.
 - Ajustes de largura devem manter a soma total coerente e evitar aumentar a janela inicial como solucao primaria.
+
+## Licenca
+
+Licenca: GPL v2 ou posterior (`GPL-2.0-or-later`), texto em `LICENSE` (vai junto no zip, no exe unico, no
+instalador, no `.run` e no `.deb`). Qt e o runtime VC++ que vao dentro dos pacotes seguem as licencas deles.

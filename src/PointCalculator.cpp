@@ -2,8 +2,9 @@
 
 #include "InputText.h"
 
-// SDRM Section 21 (IEC-870-5 unbalanced), 21.1 Note 3 and 21.4. "PTNO" here is the IEC address (column BITBYT of
-// the database) and "BitByte" is the Network Manager point number (column PNTNO).
+// SDRM Section 21 (IEC-870-5 unbalanced), 21.1 Note 3 and 21.4. The internal names stay from the first version:
+// "ptno" is the IEC address (screen and database: BITBYT) and "bitbyte" is the Network Manager point (screen and
+// database: PNTNO). Texts are the same in the five apps (canonical: Web 0.3.0).
 namespace {
 
 constexpr int kSostatPtnoMax = 2047;
@@ -73,54 +74,45 @@ int PointCalculator::ptnoFromBitbyteValue(int bitbyte)
     return -1;
 }
 
-QString PointCalculator::ptnoMessage(int ptno)
+// Not an integer, negative or outside every range: one message for both directions.
+PointResult PointCalculator::invalid()
 {
-    if (ptno <= kSostatPtnoMax) {
-        return QStringLiteral("SOSTAT");
-    }
-    return {};
-}
-
-QString PointCalculator::bitbyteMessage(int bitbyte)
-{
-    if (bitbyte <= kSostatPtnoMax) {
-        return QStringLiteral("2WAY sem timestamp (Secao 21)");
-    }
-    if (bitbyte >= kPseudoBitbyteMin && bitbyte <= kPseudoBitbyteMax) {
-        return QStringLiteral("Faixa de pseudo ponto (7000-8192): nas UTRs padrao nao ha endereco IEC "
-                              "(BITBYT = 0). SEMD1, SEMD3 e SEMD4 tem pontos reais nesta faixa: consultar o banco.");
-    }
-    return {};
+    return {.ok = false,
+        .message = QStringLiteral("Entrada invalida ou fora das faixas do SDRM."),
+        .title = QStringLiteral("Erro")};
 }
 
 PointResult PointCalculator::bitbyteFromPtno(const QString& value)
 {
     bool ok = false;
     const int ptno = parseInteger(value, &ok);
-    if (!ok || ptno < 0) {
-        return {.ok = false, .message = QStringLiteral("Entrada invalida")};
-    }
-
-    const int result = bitbyteFromPtnoValue(ptno);
+    const int result = ok && ptno >= 0 ? bitbyteFromPtnoValue(ptno) : -1;
     if (result < 0) {
-        return {.ok = false, .message = QStringLiteral("Entrada fora dos intervalos validos")};
+        return invalid();
     }
-
-    return {.ok = true, .value = result, .message = ptnoMessage(ptno)};
+    if (ptno <= kSostatPtnoMax) {
+        return {.ok = true, .value = result, .message = QStringLiteral("Faixa 0-2047: mesmo numero (analogico, SOANLG).")};
+    }
+    return {.ok = true, .value = result};
 }
 
 PointResult PointCalculator::ptnoFromBitbyte(const QString& value)
 {
     bool ok = false;
     const int bitbyte = parseInteger(value, &ok);
-    if (!ok || bitbyte < 0) {
-        return {.ok = false, .message = QStringLiteral("Entrada invalida")};
-    }
-
-    const int result = ptnoFromBitbyteValue(bitbyte);
+    const int result = ok && bitbyte >= 0 ? ptnoFromBitbyteValue(bitbyte) : -1;
     if (result < 0) {
-        return {.ok = false, .message = QStringLiteral("Entrada fora dos intervalos validos")};
+        return invalid();
     }
-
-    return {.ok = true, .value = result, .message = bitbyteMessage(bitbyte)};
+    if (bitbyte <= kSostatPtnoMax) {
+        return {.ok = true, .value = result, .message = QStringLiteral("Bloco 2WAY sem timestamp (Secao 21).")};
+    }
+    if (bitbyte >= kPseudoBitbyteMin) {
+        return {.ok = true,
+            .value = result,
+            .message = QStringLiteral(
+                "Faixa de pseudo ponto: BITBYT 0 nas UTRs padrao. SEMD1, SEMD3 e SEMD4 tem pontos reais aqui."),
+            .title = QStringLiteral("Aviso")};
+    }
+    return {.ok = true, .value = result};
 }

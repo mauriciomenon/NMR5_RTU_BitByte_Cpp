@@ -6,13 +6,18 @@
 #include <QDir>
 #include <QFile>
 #include <QGuiApplication>
+#include <QImage>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickItem>
 #include <QQuickStyle>
+#include <QQuickTextDocument>
 #include <QQuickWindow>
 #include <QScreen>
+#include <QRegularExpression>
 #include <QTemporaryDir>
+#include <QTextBlock>
+#include <QTextDocument>
 
 #include <memory>
 
@@ -26,7 +31,9 @@ private slots:
     void mainWindowFitsSmallScreen();
     void calculatorFieldsFollowTheEditedOne();
     void pointConverterShowsResultAndNotes();
+    void converterTextsOnceAndNoOldNames();
     void chartWindowOpens();
+    void guideOpensNonModal();
 
 private:
     QQuickWindow* loadMain();
@@ -202,32 +209,168 @@ void WindowTests::pointConverterShowsResultAndNotes()
     window->requestActivate();
     QVERIFY(QTest::qWaitForWindowActive(window));
 
-    // The fixed notes say which column is which and where the rule holds, and wrap inside the 300 px column.
-    QVERIFY(fieldText(window, "pointLegend").contains(QStringLiteral("PTNO (endereco IEC = BITBYT no banco)")));
-    QVERIFY(fieldText(window, "pointLegend").contains(QStringLiteral("BitByte (ponto NM = PNTNO no banco)")));
-    const QString scope = fieldText(window, "pointScopeNote");
-    QVERIFY(scope.startsWith(QStringLiteral("Regra da Secao 21 do SDRM (IEC-870-5 nao balanceado). Vale para as UTRs padrao.")));
-    QVERIFY(scope.endsWith(QStringLiteral("os pontos 4WAY usam PNTNO = 4096 + 2 x (BITBYT - 25000).")));
-    auto* scopeItem = window->findChild<QQuickItem*>(QStringLiteral("pointScopeNote"));
-    QTRY_VERIFY(scopeItem->width() > 0);
-    QVERIFY(scopeItem->width() <= 300);
-    QVERIFY(scopeItem->property("lineCount").toInt() > 1);
+    // One scope line; the exceptions only in the tooltip of the "?" (a click keeps it open).
+    QCOMPARE(fieldText(window, "pointScopeNote"), QStringLiteral("Regra do SDRM Secao 21, valida para as UTRs padrao."));
+    auto* hint = window->findChild<QObject*>(QStringLiteral("scopeHint"));
+    QVERIFY(hint);
+    QCOMPARE(hint->property("text").toString(), QStringLiteral("?"));
+    auto* tip = window->findChild<QObject*>(QStringLiteral("scopeTip"));
+    QVERIFY(tip);
+    QCOMPARE(tip->property("text").toString(),
+        QStringLiteral("Nao vale para SEMD1, SEMD3, SEMD4, CAG60, UTRCLP e UTRs pseudo (CCR*, UTRRTC*, UTRDTS*, UTRCMD, "
+                       "UTRDUP, UTRIDB, UTRIBCAL, AGC*, STAUTR). CD01, ECCANDE, 765kV-P e 765kV-A: 4WAY com PNTNO = "
+                       "4096 + 2 x (BITBYT - 25000)."));
+    QVERIFY(!tip->property("visible").toBool());
+    QVERIFY(QMetaObject::invokeMethod(hint, "clicked"));
+    QTRY_VERIFY(tip->property("visible").toBool());
+    QCOMPARE(tip->property("width").toReal(), 300.0);
+    QVERIFY(QMetaObject::invokeMethod(hint, "clicked"));
+    QTRY_VERIFY(!tip->property("visible").toBool());
 
-    // 36086 was "Entrada fora dos intervalos validos" up to 1.4.0.
+    QCOMPARE(fieldText(window, "pointLabel"), QStringLiteral("Resultado"));
+    QCOMPARE(fieldText(window, "pointResult"), QStringLiteral("--"));
+    auto* message = window->findChild<QQuickItem*>(QStringLiteral("pointMessage"));
+    QVERIFY(message);
+    QVERIFY(!message->isVisible());
+
+    // 36086 was an error up to 1.4.0. Enter = "BITBYT -> PNTNO".
     QVERIFY(type(window, "pointField", QStringLiteral("36086")));
-    QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>(QStringLiteral("toBitbyteButton")), "clicked"));
+    QTest::keyClick(window, Qt::Key_Return);
+    QCOMPARE(fieldText(window, "pointLabel"), QStringLiteral("PNTNO do BITBYT 36086"));
     QCOMPARE(fieldText(window, "pointResult"), QStringLiteral("5798"));
-    QCOMPARE(fieldText(window, "pointNote"), QString());
+    QVERIFY(!message->isVisible());
 
     QVERIFY(type(window, "pointField", QStringLiteral("7000")));
     QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>(QStringLiteral("toPtnoButton")), "clicked"));
+    QCOMPARE(fieldText(window, "pointLabel"), QStringLiteral("BITBYT do PNTNO 7000"));
     QCOMPARE(fieldText(window, "pointResult"), QStringLiteral("0"));
-    QVERIFY(fieldText(window, "pointNote").startsWith(QStringLiteral("Faixa de pseudo ponto (7000-8192)")));
+    QVERIFY(message->isVisible());
+    QCOMPARE(window->property("pointTitle").toString(), QStringLiteral("Aviso"));
+    QCOMPARE(window->property("pointMessage").toString(),
+        QStringLiteral("Faixa de pseudo ponto: BITBYT 0 nas UTRs padrao. SEMD1, SEMD3 e SEMD4 tem pontos reais aqui."));
+    QCOMPARE(message->property("wrapMode").toInt(), 1); // Text.WordWrap: wraps inside the 320 px column
+    QTRY_VERIFY2(message->width() <= 320, qPrintable(QString::number(message->width())));
 
     QVERIFY(type(window, "pointField", QStringLiteral("4104")));
     QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>(QStringLiteral("toPtnoButton")), "clicked"));
-    QCOMPARE(fieldText(window, "pointResult"), QStringLiteral("Entrada fora dos intervalos validos"));
-    QCOMPARE(fieldText(window, "pointNote"), QString());
+    QCOMPARE(fieldText(window, "pointLabel"), QStringLiteral("Resultado"));
+    QCOMPARE(fieldText(window, "pointResult"), QStringLiteral("--"));
+    QCOMPARE(fieldText(window, "pointMessage"), QStringLiteral("<b>Erro:</b> Entrada invalida ou fora das faixas do SDRM."));
+
+    QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>(QStringLiteral("pointClear")), "clicked"));
+    QCOMPARE(fieldText(window, "pointField"), QString());
+    QCOMPARE(fieldText(window, "pointLabel"), QStringLiteral("Resultado"));
+    QCOMPARE(fieldText(window, "pointResult"), QStringLiteral("--"));
+    QVERIFY(!message->isVisible());
+}
+
+// Each converter button exists once, and no visible text uses the old field names "PTNO" or "BitByte" (the app
+// name "NMR5 RTU BitByte" stays).
+void WindowTests::converterTextsOnceAndNoOldNames()
+{
+    auto* window = loadMain();
+    QVERIFY(window);
+
+    QStringList texts{window->title()};
+    for (QObject* object : window->findChildren<QObject*>()) {
+        for (const char* name : {"text", "title", "placeholderText", "note"}) {
+            const QVariant value = object->property(name);
+            if (value.typeId() == QMetaType::QString && !value.toString().isEmpty()) {
+                texts << value.toString();
+            }
+        }
+    }
+    QVERIFY(texts.size() > 50);
+    for (QString text : texts) {
+        text.remove(QStringLiteral("NMR5 RTU BitByte"));
+        QVERIFY2(!text.contains(QStringLiteral("PTNO")) && !text.contains(QStringLiteral("BitByte")), qPrintable(text));
+    }
+
+    auto* calcColumn = window->findChild<QQuickItem*>(QStringLiteral("calcScroll"));
+    QVERIFY(calcColumn);
+    const auto buttonCount = [](QObject* scope, const QString& text) {
+        int count = 0;
+        for (QObject* object : scope->findChildren<QObject*>()) {
+            if (object->inherits("QQuickAbstractButton") && object->property("text").toString() == text) {
+                ++count;
+            }
+        }
+        return count;
+    };
+    QCOMPARE(buttonCount(window, QStringLiteral("BITBYT → PNTNO")), 1);
+    QCOMPARE(buttonCount(window, QStringLiteral("PNTNO → BITBYT")), 1);
+    QCOMPARE(buttonCount(calcColumn, QStringLiteral("Limpar")), 1);
+    QCOMPARE(buttonCount(calcColumn, QStringLiteral("?")), 1);
+    QCOMPARE(buttonCount(calcColumn, QStringLiteral("x")), 0);
+}
+
+// Ajuda > Guia NMR5: a non-modal window, one instance, with guia.html and its 11 figures from the resources.
+void WindowTests::guideOpensNonModal()
+{
+    auto* window = loadMain();
+    QVERIFY(window);
+    QVERIFY(QTest::qWaitForWindowExposed(window));
+    auto* guide = window->findChild<QQuickWindow*>(QStringLiteral("guideWindow"));
+    QVERIFY(guide);
+    QVERIFY(!guide->isVisible());
+
+    QVERIFY(QMetaObject::invokeMethod(window, "showGuide"));
+    QTRY_VERIFY(guide->isVisible());
+    QCOMPARE(guide->modality(), Qt::NonModal);
+    QCOMPARE(guide->title(), QStringLiteral("Guia NMR5"));
+    QCOMPARE(guide->flags() & Qt::WindowType_Mask, Qt::Window);
+    QVERIFY(!guide->transientParent());
+    QVERIFY(window->isVisible());
+    // Opening again raises the same window.
+    QVERIFY(QMetaObject::invokeMethod(window, "showGuide"));
+    QCOMPARE(window->findChildren<QQuickWindow*>(QStringLiteral("guideWindow")).size(), 1);
+
+    QFile file(QStringLiteral(":/guia/guia.html"));
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const QString html = QString::fromUtf8(file.readAll());
+    auto* text = guide->findChild<QQuickItem*>(QStringLiteral("guideText"));
+    QVERIFY(text);
+    QVERIFY(text->property("length").toInt() > 10000);
+
+    // Every figure is in the resources at 1x (the size the page asks for) and at 2x.
+    const QRegularExpression imagePattern(QStringLiteral("<img src=\"([^\"]+)\" width=\"(\\d+)\" height=\"(\\d+)\""));
+    int images = 0;
+    for (const QRegularExpressionMatch& match : imagePattern.globalMatch(html)) {
+        const QString path = QStringLiteral(":/guia/") + match.captured(1);
+        const QImage image(path);
+        QVERIFY2(!image.isNull(), qPrintable(path));
+        QCOMPARE(image.size(), QSize(match.captured(2).toInt(), match.captured(3).toInt()));
+        const QImage image2x(QString(path).replace(QStringLiteral(".png"), QStringLiteral("@2x.png")));
+        QCOMPARE(image2x.size(), image.size() * 2);
+        ++images;
+    }
+    QCOMPARE(images, 11);
+    // The loaded document holds the 11 images.
+    auto* document = text->property("textDocument").value<QQuickTextDocument*>();
+    QVERIFY(document && document->textDocument());
+    int documentImages = 0;
+    for (QTextBlock block = document->textDocument()->begin(); block.isValid(); block = block.next()) {
+        for (auto fragment = block.begin(); !fragment.atEnd(); ++fragment) {
+            documentImages += fragment.fragment().charFormat().isImageFormat() ? 1 : 0;
+        }
+    }
+    QCOMPARE(documentImages, 11);
+
+    // The five contents links scroll down the page, in order.
+    auto* scroll = guide->findChild<QQuickItem*>(QStringLiteral("guideScroll"));
+    QVERIFY(scroll);
+    QTRY_VERIFY(scroll->property("contentHeight").toReal() > scroll->height());
+    qreal previous = -1;
+    for (const char* anchor : {"visao", "analogicos", "digitais", "exemplos", "glossario"}) {
+        QVariant ok;
+        QVERIFY(QMetaObject::invokeMethod(window, "scrollGuideTo", Q_RETURN_ARG(QVariant, ok),
+            Q_ARG(QVariant, QString::fromLatin1(anchor))));
+        QVERIFY2(ok.toBool(), anchor);
+        const qreal y = scroll->property("contentY").toReal();
+        QVERIFY2(y > previous, anchor);
+        previous = y;
+    }
+    guide->close();
 }
 
 void WindowTests::chartWindowOpens()

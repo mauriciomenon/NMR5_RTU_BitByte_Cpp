@@ -10,7 +10,7 @@ ApplicationWindow {
     readonly property int fitWidth: Screen.width > 0 ? Math.min(Screen.desktopAvailableWidth, Screen.width) - 16 : 100000
     readonly property int fitHeight: Screen.height > 0 ? Math.min(Screen.desktopAvailableHeight, Screen.height) - 40 : 100000
     // Room for the calculators and both tables at their content width; narrower, the tables scroll sideways.
-    width: Math.min(fitWidth, Math.max(1170, 312 + 8 + 20 + 24 + rtuPanel.naturalWidth + cablePanel.naturalWidth))
+    width: Math.min(fitWidth, Math.max(1170, 332 + 8 + 20 + 24 + rtuPanel.naturalWidth + cablePanel.naturalWidth))
     // Tall enough for the whole calculator column (and the notes under the tables) at the first start.
     height: Math.min(fitHeight, Math.max(900, calcColumn.implicitHeight + 16 + (menuBar ? menuBar.implicitHeight : 0)))
     minimumWidth: Math.min(fitWidth, 980)
@@ -27,14 +27,14 @@ ApplicationWindow {
     palette.placeholderText: Theme.colors.mutedText
     palette.highlight: Theme.colors.accent
 
+    // BITBYT/PNTNO converter. Texts are the same in the five apps (canonical: Web 0.3.0); the full scope text is
+    // in the README.
     property string pointInput: ""
-    property string pointResult: "Resultado"
-    property string pointNote: ""
-    // The only place for the names of the two converter fields (buttons, placeholder, legend, tooltips).
-    readonly property string ptnoName: "PTNO"
-    readonly property string bitbyteName: "BitByte"
-    readonly property string ptnoLabel: ptnoName + " (endereco IEC = BITBYT no banco)"
-    readonly property string bitbyteLabel: bitbyteName + " (ponto NM = PNTNO no banco)"
+    property string pointLabel: "Resultado"
+    property string pointValue: "--"
+    property string pointTitle: ""
+    property string pointMessage: ""
+    readonly property string scopeExceptions: "Nao vale para SEMD1, SEMD3, SEMD4, CAG60, UTRCLP e UTRs pseudo (CCR*, UTRRTC*, UTRDTS*, UTRCMD, UTRDUP, UTRIDB, UTRIBCAL, AGC*, STAUTR). CD01, ECCANDE, 765kV-P e 765kV-A: 4WAY com PNTNO = 4096 + 2 x (BITBYT - 25000)."
     // Analog calculator: every field is editable and the others follow the one the user edits; the typed
     // text is never replaced. transducer "0-20", "4-20" or "outro" (typed limits).
     property string transducer: "4-20"
@@ -117,14 +117,15 @@ ApplicationWindow {
 
                 Text {
                     Layout.fillWidth: true
-                    text: "Conversao BitByte/PTNO, calculadora analogica, UTRs e cabos do SCADA NMR5."
+                    text: "Conversao BITBYT/PNTNO, calculadora analogica, UTRs e cabos do SCADA NMR5."
                     color: Theme.colors.text
                     font.pixelSize: 13
                     wrapMode: Text.Wrap
                 }
 
                 Repeater {
-                    model: [["Plataforma", "Qt " + aboutQtVersion + " (QML), " + aboutCppStandard], ["Autor", aboutAuthor]]
+                    // SPDX GPL-2.0-or-later; full text in LICENSE (shipped in every product).
+                    model: [["Plataforma", "Qt " + aboutQtVersion + " (QML), " + aboutCppStandard], ["Autor", aboutAuthor], ["Licenca", "GPL v2 ou posterior"]]
                     delegate: RowLayout {
                         required property var modelData
                         Layout.fillWidth: true
@@ -243,13 +244,97 @@ ApplicationWindow {
             anchors.margins: 12
             anchors.topMargin: 54
             title: "Canais e protocolos das UTRs"
-            note: "Fonte: base SCADA NMR5 de 2026-07-14 (RANGER_SORTU + RANGER_SOPCP). Tipo do canal como na base: PCI = canal serial, TCP = canal de rede. Baud so em canal serial; IP e porta so em canal TCP."
+            note: "Fonte: base SCADA NMR5 de 2026-07-14 (RANGER_SORTU + RANGER_SOPCP). PCI = canal serial, TCP = canal de rede."
             headers: ["UTR", "Logic", "Canal", "Canal alternativo", "Endereco no canal", "Protocolo", "Tipo do canal", "Baud", "IP", "Porta"]
             keys: ["utr", "logic", "canal", "canal_alternativo", "endereco", "protocolo", "tipo_canal", "baud", "ip", "porta"]
             // Filters as the user types, in every column; the main window search does not reach this table.
             rows: tables.filteredRows(tables.channelRows, channelSearch.text)
             sizeRows: tables.channelRows
         }
+    }
+
+    // Guia NMR5 (Ajuda > Guia NMR5): its own non-modal window, one instance; the main window stays usable.
+    // guia.html is a light page with its own colors and fonts, the same in every theme (and in the five apps).
+    ApplicationWindow {
+        id: guideWindow
+        objectName: "guideWindow"
+        // Room for the 720 px figures, the side margins and the scroll bar.
+        width: 820
+        height: Math.min(root.fitHeight, 900)
+        minimumWidth: 480
+        minimumHeight: 320
+        visible: false
+        // Own top-level window (not transient for the main one): minimizes and maximizes on its own.
+        flags: Qt.Window
+        transientParent: null
+        title: "Guia NMR5"
+        color: "#ffffff"
+
+        Flickable {
+            id: guideScroll
+            objectName: "guideScroll"
+            anchors.fill: parent
+            contentWidth: width
+            contentHeight: guideText.height
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: ScrollBar {
+                width: 10
+                policy: ScrollBar.AlwaysOn
+            }
+
+            TextEdit {
+                id: guideText
+                objectName: "guideText"
+                width: guideScroll.width - 12
+                leftPadding: 24
+                rightPadding: 12
+                topPadding: 16
+                bottomPadding: 24
+                readOnly: true
+                selectByMouse: true
+                textFormat: TextEdit.RichText
+                wrapMode: TextEdit.Wrap
+                baseUrl: "qrc:/guia/"
+                onLinkActivated: function(link) {
+                    if (link.startsWith("#")) {
+                        root.scrollGuideTo(link.substring(1))
+                    } else {
+                        Qt.openUrlExternally(link)
+                    }
+                }
+                HoverHandler {
+                    cursorShape: guideText.hoveredLink ? Qt.PointingHandCursor : Qt.IBeamCursor
+                }
+            }
+        }
+    }
+
+    function showGuide() {
+        if (guideText.length === 0) {
+            guideText.text = backend.guideHtml()
+        }
+        guideWindow.show()
+        guideWindow.raise()
+        guideWindow.requestActivate()
+    }
+
+    // Contents links (#visao ...): TextEdit has no anchor scrolling, so find the section title after the contents
+    // list (its second occurrence) and scroll there. Returns false for an unknown anchor.
+    function scrollGuideTo(anchor) {
+        var match = new RegExp('<a name="' + anchor + '"></a><h[1-6]>(?:<font[^>]*>)?([^<]+)').exec(backend.guideHtml())
+        if (!match) {
+            return false
+        }
+        var plain = guideText.getText(0, guideText.length)
+        var first = plain.indexOf(match[1])
+        var position = plain.indexOf(match[1], first + 1)
+        if (position < 0) {
+            return false
+        }
+        var y = guideText.positionToRectangle(position).y - 8
+        guideScroll.contentY = Math.max(0, Math.min(y, guideScroll.contentHeight - guideScroll.height))
+        return true
     }
 
     menuBar: MenuBar {
@@ -303,6 +388,10 @@ ApplicationWindow {
         }
         Menu {
             title: "Ajuda"
+            Action {
+                text: "Guia NMR5"
+                onTriggered: root.showGuide()
+            }
             Action {
                 text: "Sobre"
                 onTriggered: aboutDialog.open()
@@ -386,9 +475,7 @@ ApplicationWindow {
     }
 
     function resetAll() {
-        pointInput = ""
-        pointResult = "Resultado"
-        pointNote = ""
+        clearPoint()
         transducer = "4-20"
         polarity = "unipolar"
         limInfText = "4"
@@ -413,10 +500,21 @@ ApplicationWindow {
         applyTheme(names[(names.indexOf(Theme.currentName) + 1) % names.length])
     }
 
+    function clearPoint() {
+        pointInput = ""
+        pointLabel = "Resultado"
+        pointValue = "--"
+        pointTitle = ""
+        pointMessage = ""
+    }
+
+    // toBitbyte: the typed number is a BITBYT (IEC address) and the answer is its PNTNO (NM point).
     function convertPoint(toBitbyte) {
         var result = toBitbyte ? backend.bitbyteFromPtno(pointInput) : backend.ptnoFromBitbyte(pointInput)
-        pointResult = result.ok ? String(result.value) : result.message
-        pointNote = result.ok ? result.note : ""
+        pointLabel = result.ok ? (toBitbyte ? "PNTNO do BITBYT " : "BITBYT do PNTNO ") + pointInput.trim() : "Resultado"
+        pointValue = result.ok ? String(result.value) : "--"
+        pointTitle = result.title
+        pointMessage = result.message
     }
 
     RowLayout {
@@ -431,8 +529,8 @@ ApplicationWindow {
         Flickable {
             id: calcScroll
             objectName: "calcScroll"
-            Layout.preferredWidth: 312
-            Layout.maximumWidth: 312
+            Layout.preferredWidth: 332
+            Layout.maximumWidth: 332
             Layout.fillHeight: true
             contentWidth: width
             contentHeight: calcColumn.implicitHeight
@@ -456,7 +554,7 @@ ApplicationWindow {
                 spacing: 8
 
                 Text {
-                    Layout.preferredWidth: 300
+                    Layout.preferredWidth: 320
                     Layout.alignment: Qt.AlignHCenter
                     text: "Conversao de Pontos SCADA"
                     color: Theme.colors.text
@@ -466,115 +564,152 @@ ApplicationWindow {
                 }
 
                 ColumnLayout {
-                    Layout.preferredWidth: 300
-                    Layout.maximumWidth: 300
+                    Layout.preferredWidth: 320
+                    Layout.maximumWidth: 320
                     spacing: 8
 
+                    // One visible line; the exceptions are only in the tooltip of the "?" (full text in the README).
                     RowLayout {
                         Layout.fillWidth: true
-                        TextField {
-                            id: pointField
+                        spacing: 6
+                        Label {
+                            objectName: "pointScopeNote"
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 34
-                            objectName: "pointField"
-                            placeholderText: "Digite " + root.ptnoName + " ou " + root.bitbyteName
-                            text: root.pointInput
-                            onTextChanged: root.pointInput = text
+                            Layout.maximumWidth: 294
+                            text: "Regra do SDRM Secao 21, valida para as UTRs padrao."
+                            color: Theme.colors.mutedText
+                            wrapMode: Text.WordWrap
                         }
                         Button {
-                            Layout.preferredWidth: 34
-                            Layout.preferredHeight: 34
-                            text: "x"
-                            onClicked: {
-                                pointInput = ""
-                                pointResult = "Resultado"
-                                pointNote = ""
+                            id: scopeHint
+                            objectName: "scopeHint"
+                            // A click (or UI Automation Invoke) keeps the tooltip open; hover and focus show it too.
+                            property bool pinned: false
+                            Layout.preferredWidth: 20
+                            Layout.preferredHeight: 20
+                            Layout.alignment: Qt.AlignVCenter
+                            padding: 0
+                            text: "?"
+                            Accessible.name: "Excecoes"
+                            Accessible.description: root.scopeExceptions
+                            onClicked: pinned = !pinned
+                            onHoveredChanged: if (!hovered) pinned = false
+                            background: Rectangle {
+                                radius: 10
+                                color: scopeHint.down || scopeHint.pinned ? Theme.colors.activeBg : Theme.colors.buttonBg
+                                border.color: scopeHint.visualFocus ? Theme.colors.accent : Theme.colors.inputBorder
+                            }
+                            contentItem: Text {
+                                text: scopeHint.text
+                                color: scopeHint.down || scopeHint.pinned ? Theme.colors.activeText : Theme.colors.text
+                                font.bold: true
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            ToolTip {
+                                id: scopeTip
+                                objectName: "scopeTip"
+                                visible: scopeHint.hovered || scopeHint.visualFocus || scopeHint.pinned
+                                delay: scopeHint.pinned ? 0 : 400
+                                // Wrapped at a column width instead of one screen-wide line; to the right of the
+                                // "?", over the tables, so the converter stays visible.
+                                width: 300
+                                x: scopeHint.width + 8
+                                y: -4
+                                text: root.scopeExceptions
+                                contentItem: Text {
+                                    text: scopeTip.text
+                                    color: Theme.colors.text
+                                    wrapMode: Text.WordWrap
+                                }
+                                background: Rectangle {
+                                    color: Theme.colors.sectionBg
+                                    border.color: Theme.colors.inputBorder
+                                    radius: 4
+                                }
                             }
                         }
                     }
 
-                    TextField {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 28
-                        readOnly: true
-                        selectByMouse: true
-                        objectName: "pointResult"
-                        text: pointResult
-                        color: Theme.colors.mutedText
-                        font.pixelSize: 12
-                        verticalAlignment: Text.AlignVCenter
-                        leftPadding: 12
-                        rightPadding: 12
-                        background: Rectangle {
-                            color: Theme.colors.readOnlyBg
-                            border.color: Theme.colors.readOnlyBorder
-                            radius: 4
-                        }
-                    }
-
-                    // Notes use the style of the table notes (DataPanel): Label, app font, wrapped.
                     Label {
-                        objectName: "pointNote"
                         Layout.fillWidth: true
-                        visible: text.length > 0
-                        text: root.pointNote
+                        text: "BITBYT (endereco IEC) ou PNTNO (ponto NM)"
                         color: Theme.colors.text
-                        wrapMode: Text.WordWrap
+                    }
+                    TextField {
+                        id: pointField
+                        objectName: "pointField"
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 34
+                        Accessible.name: "BITBYT (endereco IEC) ou PNTNO (ponto NM)"
+                        text: root.pointInput
+                        onTextChanged: root.pointInput = text
+                        onAccepted: root.convertPoint(true)
                     }
 
                     RowLayout {
-                        Layout.alignment: Qt.AlignHCenter
-                        spacing: 16
+                        Layout.fillWidth: true
+                        spacing: 8
                         Button {
                             objectName: "toBitbyteButton"
-                            text: root.bitbyteName
-                            Layout.preferredWidth: 96
+                            text: "BITBYT → PNTNO"
+                            Layout.preferredWidth: 116
                             Layout.preferredHeight: 28
-                            onClicked: convertPoint(true)
-                            ToolTip.text: "O numero digitado e um " + root.ptnoLabel + "; calcula o " + root.bitbyteLabel
+                            onClicked: root.convertPoint(true)
+                            ToolTip.text: "Numero digitado = BITBYT (endereco IEC). Atalho: Enter"
                             ToolTip.visible: hovered
                             ToolTip.delay: 400
                         }
                         Button {
                             objectName: "toPtnoButton"
-                            text: root.ptnoName
-                            Layout.preferredWidth: 96
+                            text: "PNTNO → BITBYT"
+                            Layout.preferredWidth: 116
                             Layout.preferredHeight: 28
-                            onClicked: convertPoint(false)
-                            ToolTip.text: "O numero digitado e um " + root.bitbyteLabel + "; calcula o " + root.ptnoLabel
+                            onClicked: root.convertPoint(false)
+                            ToolTip.text: "Numero digitado = PNTNO (ponto NM)"
                             ToolTip.visible: hovered
                             ToolTip.delay: 400
                         }
-                    }
-
-                    // The field names are swapped relative to the database: say which column is which.
-                    Label {
-                        objectName: "pointLegend"
-                        Layout.fillWidth: true
-                        text: root.ptnoLabel + "\n" + root.bitbyteLabel
-                        color: Theme.colors.mutedText
-                        horizontalAlignment: Text.AlignHCenter
-                        wrapMode: Text.WordWrap
-                    }
-
-                    SectionBox {
-                        title: "Alcance da regra"
-                        implicitHeight: scopeNote.implicitHeight + 40
-                        Label {
-                            id: scopeNote
-                            objectName: "pointScopeNote"
-                            x: 12
-                            y: 10
-                            width: parent.width - 24
-                            text: "Regra da Secao 21 do SDRM (IEC-870-5 nao balanceado). Vale para as UTRs padrao. Nao vale para SEMD1, SEMD3, SEMD4, CAG60 e UTRCLP (numeracao propria: consultar o banco), nem para UTRs pseudo (CCR*, UTRRTC*, UTRDTS*, UTRCMD, UTRDUP, UTRIDB, UTRIBCAL, AGC*, STAUTR: BITBYT = 0). Nas UTRs CD01, ECCANDE (em parte), 765kV-P e 765kV-A os pontos 4WAY usam PNTNO = 4096 + 2 x (BITBYT - 25000)."
-                            color: Theme.colors.text
-                            wrapMode: Text.WordWrap
+                        Button {
+                            objectName: "pointClear"
+                            text: "Limpar"
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 28
+                            onClicked: root.clearPoint()
                         }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        FieldLabel {
+                            objectName: "pointLabel"
+                            Layout.preferredWidth: 170
+                            text: root.pointLabel
+                        }
+                        ResultValue {
+                            objectName: "pointResult"
+                            Accessible.name: "Resultado"
+                            text: root.pointValue
+                        }
+                    }
+
+                    // "<title>: <message>" in the note style; errors and warnings in the warning color.
+                    Label {
+                        objectName: "pointMessage"
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: 320
+                        visible: root.pointMessage.length > 0
+                        textFormat: Text.StyledText
+                        text: "<b>" + root.pointTitle + ":</b> " + root.pointMessage
+                        Accessible.name: root.pointTitle + ": " + root.pointMessage
+                        color: root.pointTitle === "Resultado" ? Theme.colors.text : Theme.colors.warning
+                        wrapMode: Text.WordWrap
                     }
                 }
 
                 Text {
-                    Layout.preferredWidth: 300
+                    Layout.preferredWidth: 320
                     Layout.alignment: Qt.AlignHCenter
                     text: "Conversao Raw Counts - Bias/Scale"
                     color: Theme.colors.text
@@ -585,8 +720,8 @@ ApplicationWindow {
                 }
 
                 ColumnLayout {
-                    Layout.preferredWidth: 300
-                    Layout.maximumWidth: 300
+                    Layout.preferredWidth: 320
+                    Layout.maximumWidth: 320
                     spacing: 8
 
                     SectionBox {
@@ -892,7 +1027,7 @@ ApplicationWindow {
                     Layout.fillHeight: true
                     title: "Localizacao das UTRs"
                     // The two IEC 104 units keep their historic Link values (owner decision 2026-11-13).
-                    note: "Obs.: UTR506 e UTR506-1 agora usam o protocolo IEC 60870-5-104 (TCP); os valores de Link mantidos sao os do enlace anterior. As demais UTRs usam IEC 60870-5-101."
+                    note: "Obs.: UTR506 e UTR506-1 utilizam o protocolo IEC 60870-5-104 (TCP); os valores de Link mantidos sao os do enlace anterior."
                     headers: ["UTR", "SOM", "Logic", "Link", "Localizacao", "Unidade", "Cota [m]", "Eixo"]
                     keys: ["utr", "som", "logic", "link", "localizacao", "unidade", "cota", "eixo"]
                     Layout.preferredWidth: naturalWidth
@@ -908,7 +1043,6 @@ ApplicationWindow {
                     headers: ["Cor", "P&B", "Par", "Fio", "Anilha", "Cor an."]
                     keys: ["cor", "pb", "par", "fio", "anilha", "corAnilha"]
                     Layout.preferredWidth: naturalWidth
-                    note: "Grupos Laranja e Violeta: clique na linha (ou Enter/Espaco) abre e fecha os 9 condutores."
                     rows: tables.filteredCableRows
                     sizeRows: tables.cableRows
                     onActivated: root.activePanel = cablePanel

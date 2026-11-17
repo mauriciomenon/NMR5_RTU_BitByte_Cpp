@@ -4,41 +4,43 @@ Formato: secoes por versao, mais recente primeiro. Versao: `scripts/VERSION` (fo
 
 ## 1.5.0 - 2026-11-17
 
-Correcao do conversor digital (PTNO <-> BitByte, tabela SOSTAT). Mesma regra, mesmos textos e mesmos vetores de
+Correcao do conversor digital (BITBYT <-> PNTNO, tabela SOSTAT). Mesma regra, mesmos textos e mesmos vetores de
 teste nos cinco apps (Web, Python, Java, C++ e Rust).
 
 ### Corrigido
-- O conversor respondia `Entrada fora dos intervalos validos` para enderecos que existem no banco e sao validos
-  pelo SDRM (Secao 21.4). Exemplos do banco DB4: PTNO 36086 <-> BitByte 5798 e 36087 <-> 5799 (UTR509A e
-  UTR618A), 25133 <-> 4869 e 25143 <-> 4887 (ECCANDE). O app so conhecia parte dos blocos de 2 bits: 25000-25063,
-  36000-36063 e 36088-36095. Agora cobre os quatro blocos inteiros, nos dois sentidos:
-  20000-20255 <-> 4096-4599 (4WAY sem timestamp), 25000-25255 <-> 4608-5111 (4WAY com timestamp),
-  33000-33255 <-> 5120-5623 (LACH sem timestamp) e 36000-36255 <-> 5632-6135 (LACH com timestamp).
-  Regra: d = PTNO - inicio do bloco; BitByte = int(d / 8) x 16 + d mod 8 + base. Na volta, d = BitByte - base;
-  d mod 16 maior que 7 e erro.
-- Nenhuma resposta que ja era numero mudou: 888 entradas em cada sentido passaram de erro para numero (teste de
-  varredura de -5 a 70000 contra a regra antiga).
+- Conversor digital (SOSTAT): os blocos de 2 bits do SDRM Secao 21.4 estavam incompletos. O app so conhecia
+  25000-25063, 36000-36063 e 36088-36095; o resto dos blocos dava "Entrada fora dos intervalos validos". Agora
+  valem os quatro blocos inteiros, nos dois sentidos: 20000-20255 <-> 4096-4599, 25000-25255 <-> 4608-5111,
+  33000-33255 <-> 5120-5623 e 36000-36255 <-> 5632-6135. Pontos que existem no banco e davam erro:
+  36086/5798, 36087/5799 (UTR509A e UTR618A), 25133/4869 e 25143/4887 (ECCANDE).
+- Nenhum numero que a versao anterior ja dava mudou (conferido de -5 a 70000 nos dois sentidos, teste
+  `sostatNoRegression`); 888 entradas em cada sentido passaram de erro para numero.
+
+### Adicionado
+- Ajuda > Guia NMR5: o guia dos pontos analogicos e digitais (o mesmo nos cinco apps), numa janela propria que nao
+  bloqueia a principal; abrir de novo traz a mesma janela para frente.
 
 ### Alterado
-- BitByte 7000 a 8192 continua dando PTNO 0, com texto novo: `Faixa de pseudo ponto (7000-8192): nas UTRs padrao
-  nao ha endereco IEC (BITBYT = 0). SEMD1, SEMD3 e SEMD4 tem pontos reais nesta faixa: consultar o banco.` (era
-  `PseudoPoint retorna PTNO 0`).
-- BitByte 0 a 2047 mostra `2WAY sem timestamp (Secao 21)`, seguido de `(pelo bloco do endereco; o tipo de SOE
-  real esta no banco, SOETYP)`.
-- O resultado mostra so o numero; o aviso da faixa aparece na linha de baixo, com quebra de linha (antes ficava
-  entre parenteses no mesmo campo).
-- Legenda fixa abaixo dos botoes: `PTNO (endereco IEC = BITBYT no banco)` e `BitByte (ponto NM = PNTNO no
-  banco)`; os botoes ganharam dica (tooltip) com o mesmo texto. Campos e numeros nao mudaram.
-- Nota fixa de alcance no conversor e no README: `Regra da Secao 21 do SDRM (IEC-870-5 nao balanceado). Vale
-  para as UTRs padrao. Nao vale para SEMD1, SEMD3, SEMD4, CAG60 e UTRCLP (numeracao propria: consultar o banco),
-  nem para UTRs pseudo (CCR*, UTRRTC*, UTRDTS*, UTRCMD, UTRDUP, UTRIDB, UTRIBCAL, AGC*, STAUTR: BITBYT = 0). Nas
-  UTRs CD01, ECCANDE (em parte), 765kV-P e 765kV-A os pontos 4WAY usam PNTNO = 4096 + 2 x (BITBYT - 25000).`
-- Tabela de faixas do README com os quatro blocos inteiros.
+- Nomes alinhados ao banco e ao SDRM: o antigo campo PTNO e o BITBYT; o antigo BitByte e o PNTNO.
+- Conversor com os textos dos cinco apps: um campo `BITBYT (endereco IEC) ou PNTNO (ponto NM)`, botoes
+  `BITBYT → PNTNO` (tambem Enter), `PNTNO → BITBYT` e `Limpar` (sai o `x`), rotulo do resultado
+  (ex.: `PNTNO do BITBYT 36086`) e uma linha de mensagem `Resultado`/`Aviso`/`Erro`. Erro unico:
+  `Entrada invalida ou fora das faixas do SDRM.` Pseudo ponto (PNTNO 7000-8192, continua dando 0): `Faixa de
+  pseudo ponto: BITBYT 0 nas UTRs padrao. SEMD1, SEMD3 e SEMD4 tem pontos reais aqui.`
+- Uma linha de alcance, `Regra do SDRM Secao 21, valida para as UTRs padrao.`, com um `?` cujas excecoes aparecem
+  na dica; o texto completo do alcance e a tabela de faixas estao no README.
+- Sairam da tela a dica dos grupos de cabos e a frase sobre Baud/IP na janela de canais. Observacao das UTRs:
+  "Obs.: UTR506 e UTR506-1 utilizam o protocolo IEC 60870-5-104 (TCP); os valores de Link mantidos sao os do
+  enlace anterior." No grafico da escala, `eng` virou `ENG` (dica: "Unidades de Engenharia").
+- Licenca: GPL v2 ou posterior (antes: sem licenca). `LICENSE` com o texto da GPL v2, linha `Licenca` no `Sobre`;
+  o zip, o exe unico, o instalador, o `.run` e o `.deb` levam o `LICENSE` (o `.deb` tambem
+  `/usr/share/doc/nmr5-rtu-bitbyte-cpp/copyright`).
 
 ### Testes
-- Todos os vetores da especificacao (ida, volta e erros), ida e volta nos 3072 enderecos dos 6 blocos, varredura
-  de nao-regressao de -5 a 70000 nos dois sentidos e teste da janela (36086 -> 5798, aviso do pseudo ponto,
-  legenda e nota de alcance).
+- Todos os vetores da especificacao (ida, volta e erros, com titulo e mensagem), ida e volta nos 3072 enderecos
+  sem PNTNO repetido, varredura de nao-regressao de -5 a 70000 nos dois sentidos, as 5 mensagens possiveis de -5
+  a 9000, teste da janela (36086 -> 5798, cada botao do conversor uma vez so, nenhum texto visivel com os nomes
+  antigos) e da licenca.
 
 ## 1.4.0 - 2026-11-17
 

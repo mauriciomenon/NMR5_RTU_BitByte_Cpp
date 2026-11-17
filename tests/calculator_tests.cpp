@@ -6,8 +6,10 @@
 
 #include <QtTest/QtTest>
 
-#include <QTemporaryDir>
+#include <QCryptographicHash>
 #include <QFile>
+#include <QSet>
+#include <QTemporaryDir>
 
 #include <cmath>
 #include <limits>
@@ -21,8 +23,12 @@ void expectNear(double actual, double expected, double epsilon)
         .arg(actual, 0, 'f', 6)));
 }
 
-const QString pseudoNote = QStringLiteral("Faixa de pseudo ponto (7000-8192): nas UTRs padrao nao ha endereco IEC "
-    "(BITBYT = 0). SEMD1, SEMD3 e SEMD4 tem pontos reais nesta faixa: consultar o banco.");
+const QString pseudoNote = QStringLiteral(
+    "Faixa de pseudo ponto: BITBYT 0 nas UTRs padrao. SEMD1, SEMD3 e SEMD4 tem pontos reais aqui.");
+// TEXTOS_sostat.md section 3: the five title + message pairs of the converter (same in the five apps).
+const QString invalidMessage = QStringLiteral("Entrada invalida ou fora das faixas do SDRM.");
+const QString analogNote = QStringLiteral("Faixa 0-2047: mesmo numero (analogico, SOANLG).");
+const QString twoWayNote = QStringLiteral("Bloco 2WAY sem timestamp (Secao 21).");
 
 } // namespace
 
@@ -60,6 +66,7 @@ private slots:
     void pointRoundTrip();
     void sostatVectors();
     void sostatNoRegression();
+    void licenseIsGpl2OrLater();
     void cableTableMatchesSourceDocument();
     void analogEdgeParityWithPython();
     void inputGrammar();
@@ -342,7 +349,7 @@ void CalculatorTests::pointSostat()
     const PointResult bitbyte = PointCalculator::bitbyteFromPtno(QStringLiteral("0"));
     QVERIFY(bitbyte.ok);
     QCOMPARE(bitbyte.value, 0);
-    QCOMPARE(bitbyte.message, QStringLiteral("SOSTAT"));
+    QCOMPARE(bitbyte.message, analogNote);
 
     const PointResult identity = PointCalculator::bitbyteFromPtno(QStringLiteral("100"));
     QVERIFY(identity.ok);
@@ -362,11 +369,11 @@ void CalculatorTests::pointDigital()
     const PointResult ptno = PointCalculator::ptnoFromBitbyte(QStringLiteral("0"));
     QVERIFY(ptno.ok);
     QCOMPARE(ptno.value, 10000);
-    QCOMPARE(ptno.message, QStringLiteral("2WAY sem timestamp (Secao 21)"));
+    QCOMPARE(ptno.message, twoWayNote);
 
     const PointResult invalid = PointCalculator::ptnoFromBitbyte(QStringLiteral("1"));
     QVERIFY(!invalid.ok);
-    QCOMPARE(invalid.message, QStringLiteral("Entrada fora dos intervalos validos"));
+    QCOMPARE(invalid.message, invalidMessage);
 }
 
 void CalculatorTests::pointBlock()
@@ -389,7 +396,7 @@ void CalculatorTests::pointBlock()
 
     const PointResult invalid = PointCalculator::ptnoFromBitbyte(QStringLiteral("4616"));
     QVERIFY(!invalid.ok);
-    QCOMPARE(invalid.message, QStringLiteral("Entrada fora dos intervalos validos"));
+    QCOMPARE(invalid.message, invalidMessage);
 }
 
 void CalculatorTests::pointPseudoAndInvalidText()
@@ -404,7 +411,7 @@ void CalculatorTests::pointPseudoAndInvalidText()
 
     const PointResult invalid = PointCalculator::bitbyteFromPtno(QStringLiteral("abc"));
     QVERIFY(!invalid.ok);
-    QCOMPARE(invalid.message, QStringLiteral("Entrada invalida"));
+    QCOMPARE(invalid.message, invalidMessage);
 }
 
 void CalculatorTests::tableDataLoadsCsvRows()
@@ -741,7 +748,7 @@ void CalculatorTests::analogFullScaleNotOutOfScale()
 
 void CalculatorTests::pointInputEdgeCases()
 {
-    const QString invalid = QStringLiteral("Entrada invalida");
+    const QString invalid = invalidMessage;
     for (const char* text : {"-1", "", "   ", "99999999999", "10.0", "1e3", "0x10", "12 34"}) {
         const PointResult forward = PointCalculator::bitbyteFromPtno(QString::fromLatin1(text));
         QVERIFY2(!forward.ok, text);
@@ -756,7 +763,7 @@ void CalculatorTests::pointInputEdgeCases()
     const PointResult padded = PointCalculator::bitbyteFromPtno(QStringLiteral(" 100 "));
     QVERIFY(padded.ok);
     QCOMPARE(padded.value, 100);
-    QCOMPARE(padded.message, QStringLiteral("SOSTAT"));
+    QCOMPARE(padded.message, analogNote);
     const PointResult paddedReverse = PointCalculator::ptnoFromBitbyte(QStringLiteral(" 100 "));
     QVERIFY(paddedReverse.ok);
     QCOMPARE(paddedReverse.value, 10050);
@@ -766,7 +773,7 @@ void CalculatorTests::pointInputEdgeCases()
     QCOMPARE(plus.value, 5);
     const PointResult plusReverse = PointCalculator::ptnoFromBitbyte(QStringLiteral("+5"));
     QVERIFY(!plusReverse.ok);
-    QCOMPARE(plusReverse.message, QStringLiteral("Entrada fora dos intervalos validos"));
+    QCOMPARE(plusReverse.message, invalidMessage);
 }
 
 void CalculatorTests::pointReverseBoundaries()
@@ -785,12 +792,12 @@ void CalculatorTests::pointReverseBoundaries()
 
     const PointResult odd = PointCalculator::ptnoFromBitbyte(QStringLiteral("4095"));
     QVERIFY(!odd.ok);
-    QCOMPARE(odd.message, QStringLiteral("Entrada fora dos intervalos validos"));
+    QCOMPARE(odd.message, invalidMessage);
 }
 
 void CalculatorTests::pointGapValues()
 {
-    const QString outOfRange = QStringLiteral("Entrada fora dos intervalos validos");
+    const QString outOfRange = invalidMessage;
     for (const int ptno : {2048, 9999, 11024, 14999, 16024, 19999, 20256, 24999, 25256, 32999, 33256, 35999, 36256, 65535}) {
         const PointResult result = PointCalculator::bitbyteFromPtno(QString::number(ptno));
         QVERIFY2(!result.ok, qPrintable(QString::number(ptno)));
@@ -835,7 +842,7 @@ struct SostatVector {
     int expected;
 };
 
-// AUDITORIA_SOSTAT.md 6.2: PTNO (IEC address, column BITBYT) -> BitByte (NM point, column PNTNO).
+// AUDITORIA_SOSTAT.md 6.2: BITBYT (IEC address) -> PNTNO (NM point).
 constexpr SostatVector kForwardVectors[] = {
     {10000, 0}, {10001, 2}, {10590, 1180}, {11023, 2046}, {11024, E},
     {15000, 2048}, {15134, 2316}, {16023, 4094}, {16024, E},
@@ -849,7 +856,7 @@ constexpr SostatVector kForwardVectors[] = {
     {2048, E}, {9999, E}, {40000, E}, {66817, E},
 };
 
-// AUDITORIA_SOSTAT.md 6.3: BitByte -> PTNO.
+// AUDITORIA_SOSTAT.md 6.3: PNTNO -> BITBYT.
 constexpr SostatVector kReverseVectors[] = {
     {0, 10000}, {2, 10001}, {1180, 10590}, {2046, 11023}, {1, E}, {2047, E}, {2049, E}, {4095, E},
     {2048, 15000}, {2316, 15134}, {4094, 16023},
@@ -890,38 +897,105 @@ int oldPtnoFromBitbyte(int n)
 // Every vector of the specification shared by the five apps (Web, Python, Java, C++, Rust).
 void CalculatorTests::sostatVectors()
 {
-    const QString outOfRange = QStringLiteral("Entrada fora dos intervalos validos");
+    const auto check = [](const PointResult& result, int input, int expected, const QString& title,
+                           const QString& message) {
+        const QByteArray label = QByteArray::number(input);
+        QVERIFY2(result.ok == (expected != E), label.constData());
+        QVERIFY2(result.value == expected, label.constData());
+        QVERIFY2(result.title == title, label.constData());
+        QVERIFY2(result.message == message, label.constData());
+    };
     for (const SostatVector& item : kForwardVectors) {
         const PointResult result = PointCalculator::bitbyteFromPtno(QString::number(item.input));
-        QVERIFY2(result.ok == (item.expected != E), qPrintable(QString::number(item.input)));
-        QVERIFY2(result.value == item.expected, qPrintable(QString::number(item.input)));
-        QCOMPARE(result.message, item.expected == E ? outOfRange
-                : item.input <= 2047 ? QStringLiteral("SOSTAT") : QString());
+        if (item.expected == E) {
+            check(result, item.input, E, QStringLiteral("Erro"), invalidMessage);
+        } else {
+            check(result, item.input, item.expected, QStringLiteral("Resultado"), item.input <= 2047 ? analogNote : QString());
+        }
     }
     for (const SostatVector& item : kReverseVectors) {
         const PointResult result = PointCalculator::ptnoFromBitbyte(QString::number(item.input));
-        QVERIFY2(result.ok == (item.expected != E), qPrintable(QString::number(item.input)));
-        QVERIFY2(result.value == item.expected, qPrintable(QString::number(item.input)));
-        QCOMPARE(result.message, item.expected == E ? outOfRange
-                : item.input <= 2047 ? QStringLiteral("2WAY sem timestamp (Secao 21)")
-                : item.input >= 7000 ? pseudoNote : QString());
+        if (item.expected == E) {
+            check(result, item.input, E, QStringLiteral("Erro"), invalidMessage);
+        } else if (item.input >= 7000) {
+            check(result, item.input, item.expected, QStringLiteral("Aviso"), pseudoNote);
+        } else {
+            check(result, item.input, item.expected, QStringLiteral("Resultado"), item.input <= 2047 ? twoWayNote : QString());
+        }
     }
     for (const char* text : {"-1", "abc", ""}) {
         for (const PointResult& result : {PointCalculator::bitbyteFromPtno(QString::fromLatin1(text)),
                  PointCalculator::ptnoFromBitbyte(QString::fromLatin1(text))}) {
             QVERIFY2(!result.ok, text);
-            QCOMPARE(result.message, QStringLiteral("Entrada invalida"));
+            QCOMPARE(result.title, QStringLiteral("Erro"));
+            QCOMPARE(result.message, invalidMessage);
         }
     }
 
-    // What the window shows under the result.
+    // What QML receives.
     const AppBackend backend;
-    QCOMPARE(backend.bitbyteFromPtno(QStringLiteral("36086")).value(QStringLiteral("value")).toInt(), 5798);
-    QCOMPARE(backend.bitbyteFromPtno(QStringLiteral("36086")).value(QStringLiteral("note")).toString(), QString());
-    QCOMPARE(backend.ptnoFromBitbyte(QStringLiteral("0")).value(QStringLiteral("note")).toString(),
-        QStringLiteral("2WAY sem timestamp (Secao 21) (pelo bloco do endereco; o tipo de SOE real esta no banco, "
-                       "SOETYP)"));
-    QCOMPARE(backend.ptnoFromBitbyte(QStringLiteral("7000")).value(QStringLiteral("note")).toString(), pseudoNote);
+    const QVariantMap answer = backend.bitbyteFromPtno(QStringLiteral("36086"));
+    QVERIFY(answer.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(answer.value(QStringLiteral("value")).toInt(), 5798);
+    QCOMPARE(answer.value(QStringLiteral("title")).toString(), QStringLiteral("Resultado"));
+    QCOMPARE(answer.value(QStringLiteral("message")).toString(), QString());
+    const QVariantMap pseudo = backend.ptnoFromBitbyte(QStringLiteral("7000"));
+    QCOMPARE(pseudo.value(QStringLiteral("title")).toString(), QStringLiteral("Aviso"));
+    QCOMPARE(pseudo.value(QStringLiteral("message")).toString(), pseudoNote);
+    const QVariantMap error = backend.ptnoFromBitbyte(QStringLiteral("4104"));
+    QVERIFY(!error.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(error.value(QStringLiteral("title")).toString(), QStringLiteral("Erro"));
+    QCOMPARE(error.value(QStringLiteral("message")).toString(), invalidMessage);
+
+    // The 3072 valid BITBYT of 10000-36255 come back unchanged, without a repeated PNTNO.
+    QSet<int> pntno;
+    for (int x = 10000; x <= 36255; ++x) {
+        const PointResult forward = PointCalculator::bitbyteFromPtno(QString::number(x));
+        if (forward.ok) {
+            QVERIFY2(!pntno.contains(forward.value), qPrintable(QString::number(x)));
+            pntno.insert(forward.value);
+            QCOMPARE(PointCalculator::ptnoFromBitbyte(QString::number(forward.value)).value, x);
+        }
+    }
+    QCOMPARE(pntno.size(), 3072);
+
+    // From -5 to 9000 in both directions only the five title + message pairs of the specification appear.
+    QSet<QString> pairs;
+    for (int x = -5; x <= 9000; ++x) {
+        for (const PointResult& result : {PointCalculator::bitbyteFromPtno(QString::number(x)),
+                 PointCalculator::ptnoFromBitbyte(QString::number(x))}) {
+            pairs.insert(result.title + QStringLiteral("|") + result.message);
+        }
+    }
+    const QSet<QString> expected{
+        QStringLiteral("Erro|") + invalidMessage,
+        QStringLiteral("Resultado|") + analogNote,
+        QStringLiteral("Resultado|") + twoWayNote,
+        QStringLiteral("Aviso|") + pseudoNote,
+        QStringLiteral("Resultado|"),
+    };
+    QCOMPARE(pairs, expected);
+}
+
+// LICENSE is the GPL v2 text of every NMR5 repo, byte for byte; the About line and the products say the same.
+void CalculatorTests::licenseIsGpl2OrLater()
+{
+    QFile license(QStringLiteral(NMR5_SOURCE_DIR "/LICENSE"));
+    QVERIFY(license.open(QIODevice::ReadOnly));
+    const QByteArray text = license.readAll();
+    QCOMPARE(QCryptographicHash::hash(text, QCryptographicHash::Sha256).toHex(),
+        QByteArray("189b1af95d661151e054cea10c91b3d754e4de4d3fecfb074c1fb29476f7167b"));
+    QVERIFY(text.simplified().startsWith("GNU GENERAL PUBLIC LICENSE Version 2"));
+    const auto read = [](const char* path) {
+        QFile file(QStringLiteral(NMR5_SOURCE_DIR "/") + QLatin1String(path));
+        return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
+    };
+    QVERIFY(read("qml/Main.qml").contains(QStringLiteral("[\"Licenca\", \"GPL v2 ou posterior\"]")));
+    QVERIFY(read("tools/linux/copyright").startsWith(QStringLiteral("Licenca: GPL-2.0-or-later.")));
+    QVERIFY(read("CMakeLists.txt").contains(QStringLiteral("install(FILES LICENSE ")));
+    QVERIFY(read("scripts/bundle_debian.sh").contains(QStringLiteral("$root_dir/LICENSE")));
+    QVERIFY(read("tools/installer/nmr5_rtu.nsi").contains(QStringLiteral("Delete \"$INSTDIR\\LICENSE\"")));
+    QVERIFY(!read("README.md").contains(QStringLiteral("Copyright")));
 }
 
 // -5..70000 in both directions: every input that gave a number up to 1.4.0 gives the same number; the only
@@ -987,15 +1061,17 @@ void CalculatorTests::inputGrammar()
         const QString text = QString::fromUtf16(item.text);
         const QByteArray label = text.toUtf8().toPercentEncoding();
 
-        // PTNO / BitByte field.
+        // BITBYT / PNTNO field.
         const PointResult point = PointCalculator::bitbyteFromPtno(text);
         QVERIFY2(point.ok == item.ok, label.constData());
         if (item.ok) {
             QCOMPARE(point.value, item.value);
         } else {
-            QCOMPARE(point.message, QStringLiteral("Entrada invalida"));
+            QCOMPARE(point.message, invalidMessage);
         }
-        QCOMPARE(PointCalculator::ptnoFromBitbyte(text).message == QStringLiteral("Entrada invalida"), !item.ok);
+        if (!item.ok) {
+            QVERIFY2(!PointCalculator::ptnoFromBitbyte(text).ok, label.constData());
+        }
 
         // Analog fields: every decimal field, then the INT16 and HEX16 values.
         const QStringList messages{

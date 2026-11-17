@@ -47,6 +47,8 @@ public:
     // Theme chosen in Configuracoes > Tema, kept in QSettings ("gruvbox" until one is chosen).
     Q_INVOKABLE QString savedTheme() const;
     Q_INVOKABLE void saveTheme(const QString& name) const;
+    // Guia NMR5 (Ajuda > Guia NMR5): guia.html from the resources; its images are under qrc:/guia/img/.
+    Q_INVOKABLE QString guideHtml() const;
 
 private:
     [[nodiscard]] static QVariantMap makeError(const QString& message);

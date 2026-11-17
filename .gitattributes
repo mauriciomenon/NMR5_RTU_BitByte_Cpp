@@ -7,3 +7,9 @@
 *.conf text eol=lf
 *.png binary
 *.desktop text eol=lf
+# GPL text kept byte for byte (CRLF, same sha256 in every NMR5 repo and product).
+LICENSE -text
+# Debian copyright file of the .deb.
+tools/linux/copyright text eol=lf
+# Guia NMR5: generated content, kept byte for byte.
+guia/guia.html -text

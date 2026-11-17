@@ -57,6 +57,7 @@ bundle_dir="$(cd "$bundle_dir" && pwd -P)"
 cp -a "$install_dir/." "$bundle_dir/"
 install -m 755 "$root_dir/tools/sfx/bundle_launcher.sh" "$bundle_dir/nmr5-rtu-bitbyte-cpp"
 install -m 644 "$root_dir/tools/sfx/bundle_qt.conf" "$bundle_dir/bin/qt.conf"
+install -m 644 "$root_dir/LICENSE" "$bundle_dir/LICENSE"
 
 for plugin in "${plugins[@]}"; do
     install -D -m 644 "$qt_plugins/$plugin" "$bundle_dir/plugins/$plugin"

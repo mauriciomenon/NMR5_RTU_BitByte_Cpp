@@ -47,7 +47,7 @@ ApplicationWindow {
             text: chart.result.ok
                 ? chart.transducerLabel + "  |  Range " + chart.result.rangeInfText + " a " + chart.result.rangeSupText
                   + "  |  BIAS " + chart.result.biasText + "  |  SCALE " + chart.result.scaleText
-                : (chart.result.message || "Sem dados: corrija a calculadora.")
+                : (chart.result.message || "Sem dados.")
             color: chart.result.ok ? Theme.colors.text : Theme.colors.warning
             font.pixelSize: 15
             font.bold: true
@@ -55,11 +55,15 @@ ApplicationWindow {
         }
         Text {
             Layout.fillWidth: true
-            text: "SCADA: eng = BIAS + (SCALE - BIAS) x INT16 / 32767. Linha cheia: faixa do transdutor; "
+            text: "SCADA: ENG = BIAS + (SCALE - BIAS) x INT16 / 32767. Linha cheia: faixa do transdutor; "
                 + "tracejada: fora dela. Ponto destacado: valor da calculadora."
             color: Theme.colors.mutedText
             font.pixelSize: 12
             wrapMode: Text.Wrap
+            HoverHandler { id: formulaHover }
+            ToolTip.visible: formulaHover.hovered
+            ToolTip.delay: 400
+            ToolTip.text: "Unidades de Engenharia"
         }
 
         Canvas {
@@ -238,7 +242,7 @@ ApplicationWindow {
                         spacing: 0
                         Repeater {
                             model: modelData.header
-                                ? ["Engenharia", "Corrente (mA)", "INT16", "HEXA", "SCADA (eng)"]
+                                ? ["Engenharia", "Corrente (mA)", "INT16", "HEXA", "SCADA (ENG)"]
                                 : [modelData.engText, modelData.maText, String(modelData.raw), modelData.hex, modelData.scadaText]
                             delegate: Text {
                                 required property var modelData
@@ -248,6 +252,10 @@ ApplicationWindow {
                                 color: Theme.colors.text
                                 font.bold: tableRow.modelData.header === true
                                 horizontalAlignment: Text.AlignRight
+                                HoverHandler { id: cellHover; enabled: modelData === "SCADA (ENG)" }
+                                ToolTip.visible: cellHover.hovered
+                                ToolTip.delay: 400
+                                ToolTip.text: "Unidades de Engenharia"
                             }
                         }
                     }

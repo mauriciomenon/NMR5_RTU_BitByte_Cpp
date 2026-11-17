@@ -90,6 +90,12 @@ qt_add_resources(nmr5_rtu table_data
         data/rtu_channel_rows.csv
 )
 
+# Guia NMR5 (Ajuda > Guia NMR5): generated content shared by the five apps; copy it as is, never edit here.
+# The @2x images are picked on HiDPI screens.
+file(GLOB NMR5_GUIDE_IMAGES RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_DEPENDS guia/img/*.png)
+set(NMR5_GUIDE_FILES guia/guia.html ${NMR5_GUIDE_IMAGES})
+qt_add_resources(nmr5_rtu guide PREFIX "/" FILES ${NMR5_GUIDE_FILES})
+
 qt_add_qml_module(nmr5_rtu
     URI NMR5
     VERSION 1.0
@@ -194,6 +200,7 @@ if(BUILD_TESTING)
             Qt6::QuickControls2
             Qt6::Test
     )
+    qt_add_resources(nmr5_window_tests guide PREFIX "/" FILES ${NMR5_GUIDE_FILES})
     # The test builds its own NMR5 module folder from qml/*.qml.
     target_compile_definitions(nmr5_window_tests PRIVATE NMR5_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME nmr5_window_tests COMMAND nmr5_window_tests)
@@ -216,6 +223,14 @@ if(UNIX AND NOT APPLE)
     install(FILES tools/linux/${NMR5_SLUG}.png DESTINATION ${CMAKE_INSTALL_DATADIR}/pixmaps)
 endif()
 
+# GPL-2.0-or-later text in every product: app folder root (zip, single exe, installer); on Linux the package
+# doc folder (the .deb, with a plain-text copyright file); scripts/bundle_debian.sh also puts it at the .run/zip root.
+if(UNIX AND NOT APPLE)
+    install(FILES LICENSE tools/linux/copyright DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/${NMR5_SLUG})
+else()
+    install(FILES LICENSE DESTINATION .)
+endif()
+
 # The data folder keeps its old name: a user may have CSV overrides there (src/TableProvider.cpp).
 install(DIRECTORY data/
     DESTINATION ${CMAKE_INSTALL_DATADIR}/nmr5-rtu/data
@@ -224,7 +239,7 @@ install(DIRECTORY data/
 
 set(CPACK_PACKAGE_NAME "${NMR5_SLUG}")
 set(CPACK_PACKAGE_VENDOR "Mauricio Menon")
-set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "${NMR5_DISPLAY_NAME}: BitByte/PTNO conversion, analog calculator and RTU/cable tables of the NMR5 SCADA")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "${NMR5_DISPLAY_NAME}: BITBYT/PNTNO conversion, analog calculator and RTU/cable tables of the NMR5 SCADA")
 set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
 # Products come only from the build shortcuts (build, tests, then packages); the .deb is made there with
 # cpack -G DEB. The built-in "package" target writes into the build tree, never into dist/.
