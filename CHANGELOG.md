@@ -2,6 +2,44 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `scripts/VERSION` (fonte unica).
 
+## 1.5.0 - 2026-11-17
+
+Correcao do conversor digital (PTNO <-> BitByte, tabela SOSTAT). Mesma regra, mesmos textos e mesmos vetores de
+teste nos cinco apps (Web, Python, Java, C++ e Rust).
+
+### Corrigido
+- O conversor respondia `Entrada fora dos intervalos validos` para enderecos que existem no banco e sao validos
+  pelo SDRM (Secao 21.4). Exemplos do banco DB4: PTNO 36086 <-> BitByte 5798 e 36087 <-> 5799 (UTR509A e
+  UTR618A), 25133 <-> 4869 e 25143 <-> 4887 (ECCANDE). O app so conhecia parte dos blocos de 2 bits: 25000-25063,
+  36000-36063 e 36088-36095. Agora cobre os quatro blocos inteiros, nos dois sentidos:
+  20000-20255 <-> 4096-4599 (4WAY sem timestamp), 25000-25255 <-> 4608-5111 (4WAY com timestamp),
+  33000-33255 <-> 5120-5623 (LACH sem timestamp) e 36000-36255 <-> 5632-6135 (LACH com timestamp).
+  Regra: d = PTNO - inicio do bloco; BitByte = int(d / 8) x 16 + d mod 8 + base. Na volta, d = BitByte - base;
+  d mod 16 maior que 7 e erro.
+- Nenhuma resposta que ja era numero mudou: 888 entradas em cada sentido passaram de erro para numero (teste de
+  varredura de -5 a 70000 contra a regra antiga).
+
+### Alterado
+- BitByte 7000 a 8192 continua dando PTNO 0, com texto novo: `Faixa de pseudo ponto (7000-8192): nas UTRs padrao
+  nao ha endereco IEC (BITBYT = 0). SEMD1, SEMD3 e SEMD4 tem pontos reais nesta faixa: consultar o banco.` (era
+  `PseudoPoint retorna PTNO 0`).
+- BitByte 0 a 2047 mostra `2WAY sem timestamp (Secao 21)`, seguido de `(pelo bloco do endereco; o tipo de SOE
+  real esta no banco, SOETYP)`.
+- O resultado mostra so o numero; o aviso da faixa aparece na linha de baixo, com quebra de linha (antes ficava
+  entre parenteses no mesmo campo).
+- Legenda fixa abaixo dos botoes: `PTNO (endereco IEC = BITBYT no banco)` e `BitByte (ponto NM = PNTNO no
+  banco)`; os botoes ganharam dica (tooltip) com o mesmo texto. Campos e numeros nao mudaram.
+- Nota fixa de alcance no conversor e no README: `Regra da Secao 21 do SDRM (IEC-870-5 nao balanceado). Vale
+  para as UTRs padrao. Nao vale para SEMD1, SEMD3, SEMD4, CAG60 e UTRCLP (numeracao propria: consultar o banco),
+  nem para UTRs pseudo (CCR*, UTRRTC*, UTRDTS*, UTRCMD, UTRDUP, UTRIDB, UTRIBCAL, AGC*, STAUTR: BITBYT = 0). Nas
+  UTRs CD01, ECCANDE (em parte), 765kV-P e 765kV-A os pontos 4WAY usam PNTNO = 4096 + 2 x (BITBYT - 25000).`
+- Tabela de faixas do README com os quatro blocos inteiros.
+
+### Testes
+- Todos os vetores da especificacao (ida, volta e erros), ida e volta nos 3072 enderecos dos 6 blocos, varredura
+  de nao-regressao de -5 a 70000 nos dois sentidos e teste da janela (36086 -> 5798, aviso do pseudo ponto,
+  legenda e nota de alcance).
+
 ## 1.4.0 - 2026-11-17
 
 Calculadora analogica v2, como a planilha original "Escala de conversao entre a UTR e o SCADA".

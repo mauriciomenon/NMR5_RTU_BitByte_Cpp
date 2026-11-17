@@ -5,7 +5,7 @@ BIAS/SCALE, INT16/HEX16) e mostra as tabelas de localizacao das UTRs, de cores d
 protocolos das UTRs. Feita em C++20 com Qt 6 (QML). Existe a mesma ferramenta em Java
 (`NMR5_RTU_BitByte_Java`) e em Python (`NMR5_RTU_BitByte_Python`), com as mesmas telas e os mesmos resultados.
 
-Versao atual: `1.4.0`
+Versao atual: `1.5.0`
 
 > Atencao: ate a 1.3.1 o `SCALE` mostrado estava errado sempre que `BIAS` diferente de 0 (ex.: todo ponto
 > 4-20 mA). `BIAS` e as conversoes estavam certos. Use a 1.3.2 ou mais nova e confira o `SCALE` dos pontos
@@ -75,20 +75,38 @@ Menus da janela principal:
 ### Conversao de Pontos SCADA (PTNO <-> BitByte)
 
 Digite o numero no campo `Digite PTNO ou BitByte` e clique em `BitByte` (o numero digitado e um PTNO) ou em
-`PTNO` (o numero digitado e um BitByte). O resultado aparece logo abaixo; `x` limpa o campo.
+`PTNO` (o numero digitado e um BitByte). O resultado aparece logo abaixo, com o aviso da faixa na linha
+seguinte quando ha; `x` limpa o campo.
 
-| PTNO | BitByte | Observacao |
-| --- | --- | --- |
-| 0 a 2047 | o mesmo numero | Mostra `(SOSTAT)`: calculadora para SOSTAT; para pontos analogicos veja a SOANLG. |
-| 10000 a 11023 | 0 a 2046 (pares) | 2WAY sem timestamp. No sentido BitByte -> PTNO mostra `(2WAY sem timestamp)`. |
-| 15000 a 16023 | 2048 a 4094 (pares) | 2WAY com timestamp. |
-| 25000 a 25063 | 4608 a 4727 | 4WAY com timestamp, blocos de 8 pontos a cada 16 BitBytes (4608-4615, 4624-4631, ...). |
-| 36000 a 36063 | 5632 a 5751 | Latch com timestamp, blocos de 8 a cada 16. |
-| 36088 a 36095 | 5808 a 5815 | Latch com timestamp. |
-| 0 | 7000 a 8192 | BitByte de PseudoPoint: o PTNO e sempre 0 (`PseudoPoint retorna PTNO 0`). |
+Nomes dos campos e colunas do banco (tabela `SOSTAT`): **PTNO (endereco IEC = BITBYT no banco)** e **BitByte
+(ponto NM = PNTNO no banco)**. Quem copia do banco: o `BITBYT` vai como PTNO e o `PNTNO` vai como BitByte. A
+mesma legenda fica na tela, abaixo dos botoes.
 
-Fora dessas faixas (BitByte impar, buracos entre blocos) aparece `Entrada fora dos intervalos validos`; texto,
-numero negativo ou campo vazio dao `Entrada invalida`. Espacos nas pontas sao ignorados.
+Alcance: Regra da Secao 21 do SDRM (IEC-870-5 nao balanceado). Vale para as UTRs padrao. Nao vale para SEMD1,
+SEMD3, SEMD4, CAG60 e UTRCLP (numeracao propria: consultar o banco), nem para UTRs pseudo (CCR*, UTRRTC*,
+UTRDTS*, UTRCMD, UTRDUP, UTRIDB, UTRIBCAL, AGC*, STAUTR: BITBYT = 0). Nas UTRs CD01, ECCANDE (em parte), 765kV-P
+e 765kV-A os pontos 4WAY usam PNTNO = 4096 + 2 x (BITBYT - 25000).
+
+| Tipo | PTNO (`BITBYT`) | BitByte (`PNTNO`) | Regra (d = PTNO - inicio) |
+| --- | --- | --- | --- |
+| Ramo analogico | 0 a 2047 | o mesmo numero | So no sentido PTNO -> BitByte; mostra `SOSTAT`. Para pontos analogicos veja a SOANLG. |
+| 2WAY sem timestamp | 10000 a 11023 | 0 a 2046 (pares) | d x 2. No sentido BitByte -> PTNO mostra `2WAY sem timestamp (Secao 21)`. |
+| 2WAY com timestamp | 15000 a 16023 | 2048 a 4094 (pares) | d x 2 + 2048 |
+| 4WAY sem timestamp | 20000 a 20255 | 4096 a 4599 | int(d / 8) x 16 + d mod 8 + 4096 |
+| 4WAY com timestamp | 25000 a 25255 | 4608 a 5111 | int(d / 8) x 16 + d mod 8 + 4608 |
+| LACH sem timestamp | 33000 a 33255 | 5120 a 5623 | int(d / 8) x 16 + d mod 8 + 5120 |
+| LACH com timestamp | 36000 a 36255 | 5632 a 6135 | int(d / 8) x 16 + d mod 8 + 5632 |
+| Pseudo ponto | - | 7000 a 8192 | BitByte -> PTNO da 0, com o aviso abaixo. |
+
+Nos blocos de 4WAY e LACH so os 8 primeiros de cada 16 BitBytes existem (4608-4615, 4624-4631, ...); os outros
+8 dao erro. "Com/sem timestamp" vem so do bloco do endereco; o tipo de SOE real esta no banco (`SOETYP`).
+
+Aviso do pseudo ponto: `Faixa de pseudo ponto (7000-8192): nas UTRs padrao nao ha endereco IEC (BITBYT = 0).
+SEMD1, SEMD3 e SEMD4 tem pontos reais nesta faixa: consultar o banco.`
+
+Fora dessas faixas (BitByte impar ate 4095, metade vazia de um bloco, 6144 a 6999, acima de 8192) aparece
+`Entrada fora dos intervalos validos`; texto, numero negativo ou campo vazio dao `Entrada invalida`. Espacos nas
+pontas sao ignorados.
 
 ### Conversao Raw Counts - Bias/Scale (calculadora analogica)
 
@@ -188,8 +206,11 @@ administrador foi feito na 1.3.0.
 - O instalador pede administrador; sem ele, use o exe unico ou o zip.
 - A data do build no `Sobre` e em UTC (um build feito a noite no Brasil aparece com a data do dia seguinte).
 - Enter no campo de PTNO/BitByte nao converte (use os botoes). BitByte -> PTNO so responde onde a conta e
-  unica: BitByte de PseudoPoint (7000 a 8192) da sempre PTNO 0 com aviso, e BitByte impar ou de bloco vazio da
+  unica: BitByte de pseudo ponto (7000 a 8192) da sempre PTNO 0 com aviso, e BitByte impar ou de bloco vazio da
   erro.
+- O conversor nao sabe de qual UTR e o ponto: aplica a regra da Secao 21 do SDRM, que nao vale para todas as
+  UTRs (ver "Alcance" em Como usar). Os blocos 20000-20255 e 33000-33255 vem so do SDRM: nenhum ponto do banco
+  DB4 os usa.
 - Engenharia -> `INT16` trunca, entao ida e volta diferem ate 1 contagem. `BIAS`/`SCALE` -> faixa so com tipo
   0-20 ou 4-20 (ou bipolar); com limites digitados (`Outro`) nao ha inverso.
 - Nao ha tema "do sistema": o tema e escolhido em `Configuracoes > Tema` (igual nos apps Java e Python).
@@ -229,7 +250,7 @@ build. Ultima validacao: 2026-11-15.
 
 | Ferramenta | Versao | Usado para | Onde esta fixado | Como atualizar |
 | --- | --- | --- | --- | --- |
-| Versao do app | 1.4.0 | CMake `PROJECT_VERSION`, tela Sobre, nomes dos pacotes | `scripts/VERSION` | Editar o arquivo e a linha "Versao atual" deste README. O teste `nmr5_version_check` falha se divergirem. |
+| Versao do app | 1.5.0 | CMake `PROJECT_VERSION`, tela Sobre, nomes dos pacotes | `scripts/VERSION` | Editar o arquivo e a linha "Versao atual" deste README. O teste `nmr5_version_check` falha se divergirem. |
 | Windows | 11 Pro 10.0.26300 amd64 | Build e pacote Windows | sistema | Windows Update. |
 | Visual Studio | 2026, versao principal 18 (validado com 18.12.0 Community), carga C++ | Compilador e linker MSVC | `tools/versions.env` chave `W11_VS_MAJOR`, conferido com `vswhere` | Visual Studio Installer. O atalho imprime a linha `winget` se faltar. |
 | MSVC | toolset minimo 14.51, o dos runners do GitHub (validado no PC com 14.52.37025, `cl` 19.52.37029) | Compilar app, testes e launcher | `tools/versions.env` chave `W11_MSVC_TOOLSET_MIN` | Visual Studio Installer. |

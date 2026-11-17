@@ -15,7 +15,7 @@ posicoes de secoes sem checagem visual contra o baseline aprovado em
 
 - Valores analogicos raw usam atualmente faixa positiva de 15 bits: `0..32767`.
 - O HEX de 16 bits representa o inteiro raw atual formatado com quatro digitos.
-- Intervalos PTNO e BitByte estao codificados a partir do comportamento Java recuperado.
+- Intervalos PTNO e BitByte seguem a Secao 21 do SDRM (IEC-870-5 nao balanceado); valem so para as UTRs padrao.
 - Linhas de UTR e cabos usam CSV versionado com fallback compilado.
 - Entrada decimal aceita ponto ou virgula, por exemplo `12.5` ou `12,5`.
 
