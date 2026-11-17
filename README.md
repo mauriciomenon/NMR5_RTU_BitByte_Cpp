@@ -5,11 +5,11 @@ BIAS/SCALE, INT16/HEX16) e mostra as tabelas de localizacao das UTRs, de cores d
 protocolos das UTRs. Feita em C++20 com Qt 6 (QML). Existe a mesma ferramenta em Java
 (`NMR5_RTU_BitByte_Java`) e em Python (`NMR5_RTU_BitByte_Python`), com as mesmas telas e os mesmos resultados.
 
-Versao atual: `1.3.2`
+Versao atual: `1.4.0`
 
 > Atencao: ate a 1.3.1 o `SCALE` mostrado estava errado sempre que `BIAS` diferente de 0 (ex.: todo ponto
-> 4-20 mA). `BIAS` e as conversoes estavam certos. Use a 1.3.2 e confira o `SCALE` dos pontos cadastrados
-> com versoes antigas (ver CHANGELOG).
+> 4-20 mA). `BIAS` e as conversoes estavam certos. Use a 1.3.2 ou mais nova e confira o `SCALE` dos pontos
+> cadastrados com versoes antigas (ver CHANGELOG).
 
 - Codigo e releases: <https://github.com/mauriciomenon/NMR5_RTU_BitByte_Cpp>
 - Espelho GitLab: <https://gitlab.com/mauricio.menon/nmr5_rtu_bitbyte_cpp>
@@ -65,11 +65,12 @@ Menus da janela principal:
 
 | Menu | O que faz |
 | --- | --- |
-| `NMR5 RTU > Limpar filtros/calculos` | Limpa o PTNO/BitByte, volta a calculadora para 4-20 mA, 0-10, `Medido`, valor 5 e limpa a pesquisa. |
+| `NMR5 RTU > Grafico da escala` | Abre o grafico e a tabela de 5 pontos da calculadora analogica (igual ao botao `Grafico`). |
+| `NMR5 RTU > Limpar filtros/calculos` | Limpa o PTNO/BitByte, volta a calculadora para 4-20 mA unipolar, 0..100, `Medido` 50 e limpa a pesquisa. |
 | `Editar` | `Copiar valor`, `Copiar linha`, `Copiar linha com cabecalho` e `Selecionar tudo` da ultima tabela em que se clicou. |
 | `Tabelas > Canais e protocolos` | Abre a janela da tabela de canais e protocolos das UTRs. |
 | `Configuracoes > Tema` | Escolhe o tema: Gruvbox (padrao), Escuro, Claro, Cinza, Azul, Dracula. Fica gravado para a proxima vez. A bolinha colorida ao lado do botao `Ir` passa para o proximo tema. |
-| `Ajuda > Sobre` | Nome, versao, numero e data do build, funcao, versoes de Qt e C++, autor e endereco do codigo. |
+| `Ajuda > Sobre` | Nome, versao, numero e data do build, funcao, versoes de Qt e C++, autor e links do GitHub e do GitLab (clicaveis, abrem no navegador). |
 
 ### Conversao de Pontos SCADA (PTNO <-> BitByte)
 
@@ -91,28 +92,43 @@ numero negativo ou campo vazio dao `Entrada invalida`. Espacos nas pontas sao ig
 
 ### Conversao Raw Counts - Bias/Scale (calculadora analogica)
 
-1. `Valores de corrente do transdutor (mA)`: `Lim. inferior` e `Lim. superior` (ex.: 4 e 20). Os botoes
-   `0-20 mA` e `4-20 mA` preenchem tudo com um exemplo e calculam.
-2. `Escala do equipamento`: `Range inf` e `Range sup`, a faixa de engenharia do equipamento (ex.: 0 e 10).
-3. `Entrada`: o que vai ser digitado em `Valor`:
-   - `Medido`: valor de engenharia;
-   - `mA`: corrente;
-   - `INT16`: contagem bruta de -32768 a 32767;
-   - `HEX16`: a mesma contagem em hexadecimal, `0000` a `ffff` (com ou sem `0x`; acima de `7fff` e negativa).
-4. `Calcular` (ou Enter no campo `Valor`). Ao mudar limites, faixa ou tipo de entrada, clique de novo em
-   `Calcular`: o resultado so muda quando se calcula.
+Segue a planilha original "Escala de conversao entre a UTR e o SCADA". Nao ha botao `Calcular`: ao digitar em
+qualquer campo os outros sao recalculados na hora, e o que foi digitado nunca e apagado nem reescrito.
 
-`Resultado` mostra `Hexa` e `INT16` (contagem bruta, 32767 = limite superior de corrente), `Decimal` (valor
-medido), `mA`, `BIAS` e `SCALE` (para cadastrar o ponto) e a linha de status
-`<mA> mA | <%> range | <%> raw`. Com corrente fora dos limites do transdutor ou contagem fora de 0 a 32767 a
-linha comeca com `FORA ESCALA` e fica em destaque; se a contagem nao cabe em 16 bits, `Hexa` e `INT16` mostram
-`--`. Decimais com virgula ou ponto (`3,5` ou `3.5`; nao use separador de milhar). Valores com 6 algarismos
-significativos. Erros de digitacao aparecem na linha de status (ex.: `Range inf: valor numerico invalido.`).
+1. `Transdutor`: `Tipo` `0-20 mA` ou `4-20 mA` e `Faixa` `Unipolar` (comeca em 0: corrente de 0 ou 4 a 20 mA,
+   `INT16` de 0 a 32767) ou `Bipolar` (tem - e +: transdutor 0-20 mA usado de -20 a +20 mA, `INT16` de -32768
+   a 32767). `Bipolar` so existe com 0-20 mA: escolher `Bipolar` passa o tipo para 0-20 mA e escolher 4-20 mA
+   volta para `Unipolar`. `Corrente` e `Faixa INT16` mostram os limites.
+2. `Escala do equipamento`: `Range inf` e `Range sup` (valor de engenharia nos limites de corrente; no bipolar,
+   em -20 e +20 mA) e `BIAS` e `SCALE`. O par digitado por ultimo define a escala e o outro par acompanha:
+   - digitando a faixa, o app calcula `BIAS` e `SCALE` para cadastrar o ponto;
+   - digitando `BIAS` e `SCALE` (lidos do banco do SCADA), o app calcula a faixa. Com o tipo escolhido o
+     caminho e unico: 4-20 mA `max = SCALE`, `min = (4*BIAS + SCALE)/5`; 0-20 mA `min = BIAS`, `max = SCALE`;
+     bipolar `min = 2*BIAS - SCALE`, `max = SCALE`.
+3. `Valor (UTR -> SCADA)`: `Medido` (engenharia), `mA`, `INT16` (-32768 a 32767) e `HEX16` (`0000` a `ffff`,
+   com ou sem `0x`; acima de `7fff` e negativa). Qualquer um dos quatro pode ser digitado; os outros seguem.
+   Ao mudar a escala ou o transdutor, o ultimo valor digitado fica e os outros sao recalculados.
 
 `BIAS` e `SCALE` sao os do SCADA NMR5, que le o ponto como `eng = BIAS + (SCALE - BIAS) * INT16 / 32767`:
 `BIAS` e o valor de engenharia em `INT16` 0 (0 mA) e `SCALE` o valor em `INT16` 32767 (limite superior de
 corrente). `SCALE` nao e a inclinacao. Exemplos: 4-20 mA, 0..100 -> `BIAS` -25, `SCALE` 100; 4-20 mA,
-0..80 -> `BIAS` -20, `SCALE` 80; 0-20 mA, 0..100 -> `BIAS` 0, `SCALE` 100.
+0..80 -> `BIAS` -20, `SCALE` 80; 0-20 mA, 0..100 -> `BIAS` 0, `SCALE` 100; bipolar -100..100 -> `BIAS` 0,
+`SCALE` 100.
+
+Contagem como na planilha: corrente positiva `INT(mA/20*32767)`, negativa `ROUNDDOWN(mA/20*32768)` (-20 mA =
+-32768). `INT16` e `HEX16` digitados sao lidos como o SCADA le (formula acima); como a ida (engenharia ->
+`INT16`) trunca, a volta difere no maximo 1 contagem (ex.: 4-20 mA, 0..100: 75 -> 26213 -> 74.9977).
+
+A linha de status mostra `<mA> mA | <%> range | <%> raw`. Com corrente fora dos limites do transdutor ou
+contagem fora da `Faixa INT16` ela comeca com `FORA ESCALA` e fica em destaque; se a contagem nao cabe em 16
+bits, `INT16` e `HEX16` mostram `--`. Decimais com virgula ou ponto (`3,5` ou `3.5`; nao use separador de
+milhar). Valores com 6 algarismos significativos. Erros de digitacao aparecem na linha de status (ex.:
+`Range inf: valor numerico invalido.`) e nenhum outro campo muda ate o valor ficar valido.
+
+`Grafico` (ou `NMR5 RTU > Grafico da escala`) abre o grafico da planilha: a reta do SCADA (engenharia x `INT16`,
+com mA embaixo), cheia na faixa do transdutor e tracejada fora dela, o valor atual em destaque e a tabela de 5
+pontos da planilha (min, 25%, 50%, 75%, max; no bipolar com faixa simetrica: -max, -50%, `BIAS`, +50%, max)
+com engenharia, mA, `INT16`, `HEXA` e o valor que o SCADA mostra. Acompanha a calculadora enquanto fica aberto.
 
 ### Tabelas
 
@@ -168,8 +184,11 @@ administrador foi feito na 1.3.0.
 - Executaveis sem assinatura digital (aviso do SmartScreen na primeira vez).
 - O instalador pede administrador; sem ele, use o exe unico ou o zip.
 - A data do build no `Sobre` e em UTC (um build feito a noite no Brasil aparece com a data do dia seguinte).
-- O resultado da calculadora analogica so e recalculado em `Calcular` ou Enter no campo `Valor`; Enter no campo
-  de PTNO/BitByte nao converte (use os botoes).
+- Enter no campo de PTNO/BitByte nao converte (use os botoes). BitByte -> PTNO so responde onde a conta e
+  unica: BitByte de PseudoPoint (7000 a 8192) da sempre PTNO 0 com aviso, e BitByte impar ou de bloco vazio da
+  erro.
+- `INT16`/`HEX16` -> engenharia e o valor que o SCADA mostra; engenharia -> `INT16` trunca, entao ida e volta
+  diferem ate 1 contagem.
 - Nao ha tema "do sistema": o tema e escolhido em `Configuracoes > Tema` (igual nos apps Java e Python).
 - CSV externo invalido e ignorado sem aviso (ver acima).
 - Debian: gerado e testado sem tela (offscreen) no WSL; macOS, Arch e arm64 nao fazem parte desta release.
@@ -182,7 +201,8 @@ unico, o instalador e o zip; `pwsh -NoProfile -File .\build_debian_amd64_wsl.ps1
 no Debian) gera `dist/debian/amd64/`. `.\clean.ps1` (ou `./clean.sh`) apaga as pastas de trabalho e
 `.\clean.ps1 -Dist` tambem os produtos.
 
-Nomes: o app aparece como `NMR5 RTU BitByte (C++)` (janela, Sobre, menu Iniciar, instalador) e todo binario,
+Nomes: o app aparece como `NMR5 RTU BitByte (C++)` (Sobre, menu Iniciar, instalador, pasta de instalacao), a
+janela mostra `NMR5 RTU BitByte <versao> - C++` (desde a 1.4.0, igual nos apps Java e Python) e todo binario,
 pacote e arquivo de release comeca com `nmr5-rtu-bitbyte-cpp`. Ate a 0.2.5 os nomes eram `NMR5 RTU`,
 `nmr5_rtu` e `nmr5-rtu`; o instalador do Windows e o `.deb` substituem a instalacao antiga.
 
@@ -206,7 +226,7 @@ build. Ultima validacao: 2026-11-15.
 
 | Ferramenta | Versao | Usado para | Onde esta fixado | Como atualizar |
 | --- | --- | --- | --- | --- |
-| Versao do app | 1.3.2 | CMake `PROJECT_VERSION`, tela Sobre, nomes dos pacotes | `scripts/VERSION` | Editar o arquivo e a linha "Versao atual" deste README. O teste `nmr5_version_check` falha se divergirem. |
+| Versao do app | 1.4.0 | CMake `PROJECT_VERSION`, tela Sobre, nomes dos pacotes | `scripts/VERSION` | Editar o arquivo e a linha "Versao atual" deste README. O teste `nmr5_version_check` falha se divergirem. |
 | Windows | 11 Pro 10.0.26300 amd64 | Build e pacote Windows | sistema | Windows Update. |
 | Visual Studio | 2026, versao principal 18 (validado com 18.12.0 Community), carga C++ | Compilador e linker MSVC | `tools/versions.env` chave `W11_VS_MAJOR`, conferido com `vswhere` | Visual Studio Installer. O atalho imprime a linha `winget` se faltar. |
 | MSVC | toolset minimo 14.51, o dos runners do GitHub (validado no PC com 14.52.37025, `cl` 19.52.37029) | Compilar app, testes e launcher | `tools/versions.env` chave `W11_MSVC_TOOLSET_MIN` | Visual Studio Installer. |

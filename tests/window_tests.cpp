@@ -14,19 +14,30 @@
 #include <QScreen>
 #include <QTemporaryDir>
 
+#include <memory>
+
 // Loads qml/Main.qml on the offscreen platform, whose screen is 800x600: smaller than a laptop at 125% scale,
 // where the window used to run off the screen.
 class WindowTests final : public QObject {
     Q_OBJECT
 
 private slots:
+    void initTestCase();
     void mainWindowFitsSmallScreen();
+    void calculatorFieldsFollowTheEditedOne();
+    void chartWindowOpens();
+
+private:
+    QQuickWindow* loadMain();
+    QTemporaryDir importDir;
+    AppBackend backend;
+    TableProvider tables;
+    std::unique_ptr<QQmlApplicationEngine> engine;
 };
 
-void WindowTests::mainWindowFitsSmallScreen()
+void WindowTests::initTestCase()
 {
     // Module folder NMR5/ with the source QML files and a qmldir like the one qt_add_qml_module writes.
-    QTemporaryDir importDir;
     QVERIFY(importDir.isValid());
     QDir moduleDir(importDir.path());
     QVERIFY(moduleDir.mkdir(QStringLiteral("NMR5")) && moduleDir.cd(QStringLiteral("NMR5")));
@@ -41,21 +52,30 @@ void WindowTests::mainWindowFitsSmallScreen()
     QVERIFY(qmldirFile.open(QIODevice::WriteOnly));
     qmldirFile.write(qmldir.toUtf8());
     qmldirFile.close();
+}
 
-    AppBackend backend;
-    TableProvider tables;
-    QQmlApplicationEngine engine;
-    engine.addImportPath(importDir.path());
-    auto* context = engine.rootContext();
+// A fresh Main.qml for each test, with the context properties main.cpp sets.
+QQuickWindow* WindowTests::loadMain()
+{
+    engine = std::make_unique<QQmlApplicationEngine>();
+    engine->addImportPath(importDir.path());
+    auto* context = engine->rootContext();
     context->setContextProperty(QStringLiteral("backend"), &backend);
     context->setContextProperty(QStringLiteral("tables"), &tables);
-    for (const char* name : {"aboutAppName", "aboutRepoUrl", "aboutAuthor", "aboutAppVersion", "aboutQtVersion",
-             "aboutCppStandard", "aboutBuild"}) {
-        context->setContextProperty(QString::fromLatin1(name), QString());
+    for (const char* name : {"aboutAppName", "aboutRepoUrl", "aboutGitlabUrl", "aboutAuthor", "aboutAppVersion",
+             "aboutQtVersion", "aboutCppStandard", "aboutBuild"}) {
+        context->setContextProperty(QString::fromLatin1(name), QStringLiteral("x"));
     }
-    engine.loadFromModule(QStringLiteral("NMR5"), QStringLiteral("Main"));
-    QCOMPARE(engine.rootObjects().size(), 1);
-    auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().constFirst());
+    engine->loadFromModule(QStringLiteral("NMR5"), QStringLiteral("Main"));
+    if (engine->rootObjects().size() != 1) {
+        return nullptr;
+    }
+    return qobject_cast<QQuickWindow*>(engine->rootObjects().constFirst());
+}
+
+void WindowTests::mainWindowFitsSmallScreen()
+{
+    auto* window = loadMain();
     QVERIFY(window);
 
     const QRect available = window->screen()->availableGeometry();
@@ -71,6 +91,101 @@ void WindowTests::mainWindowFitsSmallScreen()
     QTRY_VERIFY(calcScroll->height() > 0);
     QVERIFY(calcScroll->property("contentHeight").toReal() > calcScroll->height());
     QVERIFY(calcScroll->property("interactive").toBool());
+}
+
+namespace {
+
+QString fieldText(QQuickWindow* window, const char* name)
+{
+    QObject* field = window->findChild<QObject*>(QLatin1String(name));
+    return field ? field->property("text").toString() : QStringLiteral("<no %1>").arg(QLatin1String(name));
+}
+
+// Types like a user (focus, select all, keys): only typing emits textEdited, which drives the recalculation.
+bool type(QQuickWindow* window, const char* name, const QString& text)
+{
+    QObject* field = window->findChild<QObject*>(QLatin1String(name));
+    if (!field || !QMetaObject::invokeMethod(field, "forceActiveFocus") || !QMetaObject::invokeMethod(field, "selectAll")) {
+        return false;
+    }
+    for (const QChar character : text) {
+        QTest::keyClick(window, character.toLatin1());
+    }
+    return true;
+}
+
+} // namespace
+
+void WindowTests::calculatorFieldsFollowTheEditedOne()
+{
+    auto* window = loadMain();
+    QVERIFY(window);
+    QVERIFY(QTest::qWaitForWindowExposed(window));
+    window->requestActivate();
+    QVERIFY(QTest::qWaitForWindowActive(window));
+
+    // Start: 4-20 mA, unipolar, 0..100, value 50.
+    QCOMPARE(fieldText(window, "fieldBias"), QStringLiteral("-25"));
+    QCOMPARE(fieldText(window, "fieldScale"), QStringLiteral("100"));
+    QCOMPARE(fieldText(window, "fieldCurrent"), QStringLiteral("12"));
+    QCOMPARE(fieldText(window, "fieldInt16"), QStringLiteral("19660"));
+    QCOMPARE(fieldText(window, "fieldHex16"), QStringLiteral("0x4ccc"));
+
+    // A value typed in "Medido": the other three follow.
+    QVERIFY(type(window, "fieldMeasured", QStringLiteral("75")));
+    QCOMPARE(fieldText(window, "fieldMeasured"), QStringLiteral("75"));
+    QCOMPARE(fieldText(window, "fieldCurrent"), QStringLiteral("16"));
+    QCOMPARE(fieldText(window, "fieldInt16"), QStringLiteral("26213"));
+    QCOMPARE(fieldText(window, "fieldHex16"), QStringLiteral("0x6665"));
+
+    // BIAS typed: the range follows (4-20: min = (4*BIAS + SCALE)/5); BIAS, SCALE and the value keep their text.
+    QVERIFY(type(window, "fieldBias", QStringLiteral("-20")));
+    QCOMPARE(fieldText(window, "fieldBias"), QStringLiteral("-20"));
+    QCOMPARE(fieldText(window, "fieldScale"), QStringLiteral("100"));
+    QCOMPARE(fieldText(window, "fieldRangeInf"), QStringLiteral("4"));
+    QCOMPARE(fieldText(window, "fieldRangeSup"), QStringLiteral("100"));
+    QCOMPARE(fieldText(window, "fieldMeasured"), QStringLiteral("75"));
+    QCOMPARE(fieldText(window, "fieldCurrent"), QStringLiteral("15.8333"));
+
+    // Bipolar forces the 0-20 mA transducer; the range follows the typed BIAS/SCALE (min = 2*BIAS - SCALE).
+    QVERIFY(QMetaObject::invokeMethod(window, "setPolarity", Q_ARG(QVariant, QStringLiteral("bipolar"))));
+    QCOMPARE(window->property("transducer").toString(), QStringLiteral("0-20"));
+    QCOMPARE(fieldText(window, "fieldRangeInf"), QStringLiteral("-140"));
+    QCOMPARE(fieldText(window, "fieldBias"), QStringLiteral("-20"));
+    // 4-20 mA forces unipolar.
+    QVERIFY(QMetaObject::invokeMethod(window, "setTransducer", Q_ARG(QVariant, QStringLiteral("4-20"))));
+    QCOMPARE(window->property("polarity").toString(), QStringLiteral("unipolar"));
+    QCOMPARE(fieldText(window, "fieldRangeInf"), QStringLiteral("4"));
+
+    // Half-typed value: the error goes to the status line and no field is cleared.
+    QVERIFY(type(window, "fieldInt16", QStringLiteral("-")));
+    QCOMPARE(fieldText(window, "fieldInt16"), QStringLiteral("-"));
+    QVERIFY(fieldText(window, "analogStatus").contains(QStringLiteral("INT16 deve ser")));
+    QCOMPARE(fieldText(window, "fieldMeasured"), QStringLiteral("75"));
+    QCOMPARE(fieldText(window, "fieldBias"), QStringLiteral("-20"));
+    QCOMPARE(fieldText(window, "fieldRangeInf"), QStringLiteral("4"));
+
+    // A count typed, then the range: BIAS/SCALE follow the range again and the typed count stays.
+    QVERIFY(type(window, "fieldInt16", QStringLiteral("26213")));
+    QVERIFY(type(window, "fieldRangeInf", QStringLiteral("0")));
+    QCOMPARE(fieldText(window, "fieldRangeInf"), QStringLiteral("0"));
+    QCOMPARE(fieldText(window, "fieldBias"), QStringLiteral("-25"));
+    QCOMPARE(fieldText(window, "fieldScale"), QStringLiteral("100"));
+    QCOMPARE(fieldText(window, "fieldInt16"), QStringLiteral("26213"));
+    QCOMPARE(fieldText(window, "fieldMeasured"), QStringLiteral("74.9977"));
+    QCOMPARE(fieldText(window, "fieldHex16"), QStringLiteral("0x6665"));
+}
+
+void WindowTests::chartWindowOpens()
+{
+    auto* window = loadMain();
+    QVERIFY(window);
+    QVERIFY(QMetaObject::invokeMethod(window, "showChart"));
+    auto* chart = window->findChild<QQuickWindow*>(QStringLiteral("chartWindow"));
+    QVERIFY(chart);
+    QTRY_VERIFY(chart->isVisible());
+    QCOMPARE(chart->property("points").toList().size(), 5);
+    QVERIFY(chart->findChild<QQuickItem*>(QStringLiteral("scaleCanvas")));
 }
 
 int main(int argc, char* argv[])

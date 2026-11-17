@@ -21,6 +21,7 @@ ApplicationWindow {
     palette.window: Theme.colors.window
     palette.base: Theme.colors.inputBg
     palette.text: Theme.colors.text
+    palette.windowText: Theme.colors.text
     palette.button: Theme.colors.buttonBg
     palette.buttonText: Theme.colors.text
     palette.placeholderText: Theme.colors.mutedText
@@ -28,17 +29,24 @@ ApplicationWindow {
 
     property string pointInput: ""
     property string pointResult: "Resultado"
-    property string limInf: "4"
-    property string limSup: "20"
+    // Analog calculator: every field is editable and the others follow the one the user edits; the typed
+    // text is never replaced. "range" or "bias_scale": whichever the user edited last defines the scale.
+    property string transducer: "4-20"
+    property string polarity: "unipolar"
     property string rangeInf: "0"
-    property string rangeSup: "10"
-    property string analogMode: backend.analogModeMeasured
-    property string analogValue: "5"
+    property string rangeSup: "100"
+    property string biasText: ""
+    property string scaleText: ""
+    property string scaleSource: "range"
+    property string measuredText: "50"
+    property string currentText: ""
+    property string rawIntText: ""
+    property string rawHexText: ""
+    property string valueMode: "measured"
     property var analogResult: ({ ok: false, message: "" })
     property string searchDraft: ""
     // Table of the main window that the menu "Editar" copies from: the last one the user selected in.
     property var activePanel: null
-    property var analogModeOptions: backend.analogModeOptions()
 
     Component.onCompleted: {
         Theme.setTheme(backend.savedTheme())
@@ -47,66 +55,132 @@ ApplicationWindow {
 
     Dialog {
         id: aboutDialog
-        title: "Sobre"
+        objectName: "aboutDialog"
         modal: true
-        width: 480
+        width: 500
+        padding: 0
         standardButtons: Dialog.Ok
         anchors.centerIn: parent
-
-        contentItem: Rectangle {
+        background: Rectangle {
             color: Theme.colors.window
-            implicitWidth: 380
-            implicitHeight: aboutColumn.implicitHeight + 32
-            radius: 6
+            border.color: Theme.colors.tableBorder
+            radius: 8
+        }
+
+        contentItem: ColumnLayout {
+            spacing: 0
+
+            // Banner: name, short title form and version, in the theme accent.
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 84
+                color: Theme.colors.sectionBg
+                radius: 8
+                Rectangle {
+                    width: 6
+                    height: parent.height - 24
+                    x: 18
+                    anchors.verticalCenter: parent.verticalCenter
+                    radius: 3
+                    color: Theme.colors.accent
+                }
+                ColumnLayout {
+                    x: 38
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 4
+                    Text {
+                        text: aboutAppName
+                        color: Theme.colors.text
+                        font.pixelSize: 20
+                        font.bold: true
+                    }
+                    // Same order and wording in the Java, Python and C++ apps.
+                    Text {
+                        text: "Versao " + aboutAppVersion + " - " + aboutBuild
+                        color: Theme.colors.mutedText
+                        font.pixelSize: 13
+                    }
+                }
+            }
 
             ColumnLayout {
-                id: aboutColumn
-                anchors.fill: parent
-                anchors.margins: 16
-                spacing: 8
+                Layout.fillWidth: true
+                Layout.margins: 20
+                spacing: 12
 
-                Text {
-                    Layout.fillWidth: true
-                    text: aboutAppName
-                    color: Theme.colors.text
-                    font.pixelSize: 16
-                    font.bold: true
-                }
-                // Same order and wording in the Java, Python and C++ apps.
-                Text {
-                    Layout.fillWidth: true
-                    text: "Versao " + aboutAppVersion + " - " + aboutBuild
-                    color: Theme.colors.text
-                }
                 Text {
                     Layout.fillWidth: true
                     text: "Conversao BitByte/PTNO, calculadora analogica, UTRs e cabos do SCADA NMR5."
                     color: Theme.colors.text
+                    font.pixelSize: 13
                     wrapMode: Text.Wrap
                 }
-                Text {
-                    Layout.fillWidth: true
-                    text: "Qt " + aboutQtVersion + " (QML), " + aboutCppStandard
-                    color: Theme.colors.text
-                    wrapMode: Text.Wrap
+
+                Repeater {
+                    model: [["Plataforma", "Qt " + aboutQtVersion + " (QML), " + aboutCppStandard], ["Autor", aboutAuthor]]
+                    delegate: RowLayout {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: 16
+                        Text {
+                            Layout.preferredWidth: 72
+                            text: modelData[0]
+                            color: Theme.colors.mutedText
+                            font.bold: true
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: modelData[1]
+                            color: Theme.colors.text
+                            wrapMode: Text.Wrap
+                        }
+                    }
                 }
-                Text {
+
+                Rectangle {
                     Layout.fillWidth: true
-                    text: "Autor: " + aboutAuthor
-                    color: Theme.colors.text
-                    wrapMode: Text.Wrap
+                    Layout.preferredHeight: 1
+                    color: Theme.colors.tableBorder
                 }
-                Text {
-                    Layout.fillWidth: true
-                    text: "Codigo: " + aboutRepoUrl
-                    color: Theme.colors.text
-                    wrapMode: Text.WrapAnywhere
-                }
-                Item {
-                    Layout.fillHeight: true
+
+                // Repository links open in the browser.
+                Repeater {
+                    model: [["GitHub", aboutRepoUrl], ["GitLab", aboutGitlabUrl]]
+                    delegate: RowLayout {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: 16
+                        Text {
+                            Layout.preferredWidth: 72
+                            text: modelData[0]
+                            color: Theme.colors.mutedText
+                            font.bold: true
+                        }
+                        Text {
+                            id: linkText
+                            Layout.fillWidth: true
+                            textFormat: Text.StyledText
+                            text: "<a href=\"" + modelData[1] + "\">" + modelData[1].replace("https://", "") + "</a>"
+                            linkColor: Theme.colors.accent
+                            color: Theme.colors.text
+                            wrapMode: Text.WrapAnywhere
+                            Accessible.name: modelData[0]
+                            onLinkActivated: function(link) { Qt.openUrlExternally(link) }
+                            HoverHandler {
+                                cursorShape: linkText.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+
+    ScaleChart {
+        id: chartWindow
+        objectName: "chartWindow"
+        result: root.analogResult
+        transducerLabel: root.polarity === "bipolar" ? "0-20 mA bipolar (-20 a 20 mA)" : root.transducer + " mA"
     }
 
     // Channel/protocol table: opened only from the menu "Tabelas", never part of the main layout.
@@ -174,6 +248,10 @@ ApplicationWindow {
         Menu {
             title: "NMR5 RTU"
             Action {
+                text: "Grafico da escala"
+                onTriggered: root.showChart()
+            }
+            Action {
                 text: "Limpar filtros/calculos"
                 onTriggered: resetAll()
             }
@@ -224,22 +302,77 @@ ApplicationWindow {
         }
     }
 
-    function calculateAnalog() {
-        analogResult = backend.calculateAnalog(limInf, limSup, rangeInf, rangeSup, analogValue, analogMode)
+    function valueText(mode) {
+        return mode === "measured" ? measuredText : mode === "current_ma" ? currentText
+            : mode === "raw_int16" ? rawIntText : rawHexText
+    }
+
+    // Recalculates from the scale source and the last edited value field. Only derived fields change: the
+    // scale source and the value the user typed keep their text, and an error changes only the status.
+    function recalc() {
+        var r = backend.analogUpdate(transducer, polarity, rangeInf, rangeSup, biasText, scaleText, scaleSource,
+                                     valueMode, valueText(valueMode))
+        analogResult = r
+        if (!r.ok) {
+            return
+        }
+        if (scaleSource === "bias_scale") {
+            rangeInf = r.rangeInfText
+            rangeSup = r.rangeSupText
+        } else {
+            biasText = r.biasText
+            scaleText = r.scaleText
+        }
+        if (valueMode !== "measured") measuredText = r.measuredText
+        if (valueMode !== "current_ma") currentText = r.currentText
+        if (valueMode !== "raw_int16") rawIntText = r.rawIntText
+        if (valueMode !== "raw_hex16") rawHexText = r.rawHex
+    }
+
+    function editScale(source, field, text) {
+        root[field] = text
+        scaleSource = source
+        recalc()
+    }
+
+    function editValue(mode, field, text) {
+        root[field] = text
+        valueMode = mode
+        recalc()
+    }
+
+    // Bipolar is the 0-20 mA transducer from -20 to +20 mA, so each choice keeps the other one valid.
+    function setTransducer(value) {
+        transducer = value
+        if (value === "4-20") polarity = "unipolar"
+        recalc()
+    }
+
+    function setPolarity(value) {
+        polarity = value
+        if (value === "bipolar") transducer = "0-20"
+        recalc()
+    }
+
+    function showChart() {
+        chartWindow.show()
+        chartWindow.raise()
+        chartWindow.requestActivate()
     }
 
     function resetAll() {
         pointInput = ""
         pointResult = "Resultado"
-        limInf = "4"
-        limSup = "20"
+        transducer = "4-20"
+        polarity = "unipolar"
         rangeInf = "0"
-        rangeSup = "10"
-        analogMode = backend.analogModeMeasured
-        analogValue = "5"
+        rangeSup = "100"
+        scaleSource = "range"
+        valueMode = "measured"
+        measuredText = "50"
         searchDraft = ""
         tables.clearSearch()
-        calculateAnalog()
+        recalc()
     }
 
     // Applies a theme and keeps it for the next run.
@@ -251,26 +384,6 @@ ApplicationWindow {
     function cycleTheme() {
         var names = Theme.themes.map(function(entry) { return entry.name })
         applyTheme(names[(names.indexOf(Theme.currentName) + 1) % names.length])
-    }
-
-    // The preset values are measured values, so the input goes back to "Medido" (as in Java and Python).
-    function applyPreset(low, high, rLow, rHigh, measured) {
-        limInf = low
-        limSup = high
-        rangeInf = rLow
-        rangeSup = rHigh
-        analogMode = backend.analogModeMeasured
-        analogValue = measured
-        calculateAnalog()
-    }
-
-    function analogModeIndex() {
-        for (var i = 0; i < analogModeOptions.length; i += 1) {
-            if (analogModeOptions[i].mode === analogMode) {
-                return i
-            }
-        }
-        return 0
     }
 
     function convertPoint(toBitbyte) {
@@ -407,34 +520,49 @@ ApplicationWindow {
                     spacing: 8
 
                     SectionBox {
-                        title: "Valores de corrente do transdutor (mA)"
-                        implicitHeight: currentForm.implicitHeight + 54
+                        title: "Transdutor"
+                        implicitHeight: transducerForm.implicitHeight + 54
                         ColumnLayout {
-                            id: currentForm
+                            id: transducerForm
                             anchors.left: parent.left
                             anchors.top: parent.top
                             anchors.leftMargin: 12
                             anchors.topMargin: 18
                             width: parent.width - 24
                             spacing: 8
-                            RowLayout {
-                                spacing: 10
-                                FieldLabel { text: "Lim. inferior" }
-                                CalcField { text: limInf; onTextChanged: limInf = text }
-                            }
-                            RowLayout {
-                                spacing: 10
-                                FieldLabel { text: "Lim. superior" }
-                                CalcField { text: limSup; onTextChanged: limSup = text }
-                            }
-                            RowLayout {
-                                spacing: 10
-                                FieldLabel { text: "Faixas:" }
-                                RowLayout {
-                                    spacing: 4
-                                    Button { text: "0-20 mA"; Layout.preferredWidth: 68; font.pixelSize: 10; onClicked: applyPreset("0", "20", "0", "20", "10") }
-                                    Button { text: "4-20 mA"; Layout.preferredWidth: 68; font.pixelSize: 10; onClicked: applyPreset("4", "20", "0", "10", "5") }
+                            // Two choices each: radio buttons show the state without a popup (and UI Automation reaches them).
+                            Repeater {
+                                model: [
+                                    { label: "Tipo", key: "transducer", options: [["0-20", "0-20 mA"], ["4-20", "4-20 mA"]] },
+                                    { label: "Faixa", key: "polarity", options: [["unipolar", "Unipolar"], ["bipolar", "Bipolar"]] },
+                                ]
+                                delegate: RowLayout {
+                                    id: choiceRow
+                                    required property var modelData
+                                    spacing: 10
+                                    FieldLabel { text: choiceRow.modelData.label }
+                                    Repeater {
+                                        model: choiceRow.modelData.options
+                                        delegate: RadioButton {
+                                            required property var modelData
+                                            Layout.preferredHeight: 30
+                                            text: modelData[1]
+                                            Accessible.name: modelData[1]
+                                            font.pixelSize: 11
+                                            checked: root[choiceRow.modelData.key] === modelData[0]
+                                            onClicked: choiceRow.modelData.key === "transducer"
+                                                ? root.setTransducer(modelData[0]) : root.setPolarity(modelData[0])
+                                        }
+                                    }
                                 }
+                            }
+                            ResultRow {
+                                label: "Corrente"
+                                value: root.polarity === "bipolar" ? "-20 a 20 mA" : (root.transducer === "4-20" ? "4 a 20 mA" : "0 a 20 mA")
+                            }
+                            ResultRow {
+                                label: "Faixa INT16"
+                                value: root.polarity === "bipolar" ? "-32768 a 32767" : "0 a 32767"
                             }
                         }
                     }
@@ -450,69 +578,111 @@ ApplicationWindow {
                             anchors.topMargin: 18
                             width: parent.width - 24
                             spacing: 8
+                            // Range or BIAS/SCALE: the pair edited last defines the scale, the other follows.
                             RowLayout {
                                 spacing: 10
                                 FieldLabel { text: "Range inf" }
-                                CalcField { text: rangeInf; onTextChanged: rangeInf = text }
+                                CalcField {
+                                    objectName: "fieldRangeInf"
+                                    Accessible.name: "Range inf"
+                                    text: root.rangeInf
+                                    onTextChanged: if (text !== root.rangeInf) root.editScale("range", "rangeInf", text)
+                                }
                             }
                             RowLayout {
                                 spacing: 10
                                 FieldLabel { text: "Range sup" }
-                                CalcField { text: rangeSup; onTextChanged: rangeSup = text }
-                            }
-                            RowLayout {
-                                spacing: 10
-                                FieldLabel { text: "Entrada" }
-                                ComboBox {
-                                    Layout.preferredWidth: 132
-                                    Layout.preferredHeight: 30
-                                    model: analogModeOptions
-                                    textRole: "label"
-                                    currentIndex: analogModeIndex()
-                                    onActivated: analogMode = analogModeOptions[index].mode
-                                }
-                            }
-                            RowLayout {
-                                spacing: 10
-                                FieldLabel { text: "Valor" }
                                 CalcField {
-                                    text: analogValue
-                                    onTextChanged: analogValue = text
-                                    onAccepted: calculateAnalog()
+                                    objectName: "fieldRangeSup"
+                                    Accessible.name: "Range sup"
+                                    text: root.rangeSup
+                                    onTextChanged: if (text !== root.rangeSup) root.editScale("range", "rangeSup", text)
                                 }
                             }
-                            Button {
-                                text: "Calcular"
-                                Layout.alignment: Qt.AlignHCenter
-                                Layout.preferredWidth: 84
-                                Layout.preferredHeight: 28
-                                onClicked: calculateAnalog()
+                            RowLayout {
+                                spacing: 10
+                                FieldLabel { text: "BIAS" }
+                                CalcField {
+                                    objectName: "fieldBias"
+                                    Accessible.name: "BIAS"
+                                    text: root.biasText
+                                    onTextChanged: if (text !== root.biasText) root.editScale("bias_scale", "biasText", text)
+                                }
+                            }
+                            RowLayout {
+                                spacing: 10
+                                FieldLabel { text: "SCALE" }
+                                CalcField {
+                                    objectName: "fieldScale"
+                                    Accessible.name: "SCALE"
+                                    text: root.scaleText
+                                    onTextChanged: if (text !== root.scaleText) root.editScale("bias_scale", "scaleText", text)
+                                }
                             }
                         }
                     }
 
                     SectionBox {
                         id: resultSection
-                        title: "Resultado"
-                        implicitHeight: resultContent.implicitHeight + 38
+                        title: "Valor (UTR -> SCADA)"
+                        implicitHeight: resultContent.implicitHeight + 54
                         ColumnLayout {
                             id: resultContent
-                            x: 10
-                            y: 10
-                            width: parent.width - 20
-                            spacing: 3
-                            ResultRow { label: "Hexa"; value: analogResult.ok ? analogResult.rawHex : "--" }
-                            ResultRow { label: "INT16"; value: analogResult.ok && analogResult.rawHex !== "--" ? analogResult.rawInt : "--" }
-                            ResultRow { label: "Decimal"; value: analogResult.ok ? analogResult.measuredText : "--" }
-                            ResultRow { label: "mA"; value: analogResult.ok ? analogResult.currentText : "--" }
-                            ResultRow { label: "BIAS"; value: analogResult.ok ? analogResult.biasText : "--" }
-                            ResultRow { label: "SCALE"; value: analogResult.ok ? analogResult.scaleText : "--" }
+                            anchors.left: parent.left
+                            anchors.top: parent.top
+                            anchors.leftMargin: 12
+                            anchors.topMargin: 18
+                            width: parent.width - 24
+                            spacing: 8
+                            // Any of the four fields can be typed; the other three follow it.
+                            RowLayout {
+                                spacing: 10
+                                FieldLabel { text: "Medido" }
+                                CalcField {
+                                    objectName: "fieldMeasured"
+                                    Accessible.name: "Medido"
+                                    text: root.measuredText
+                                    onTextChanged: if (text !== root.measuredText) root.editValue("measured", "measuredText", text)
+                                }
+                            }
+                            RowLayout {
+                                spacing: 10
+                                FieldLabel { text: "mA" }
+                                CalcField {
+                                    objectName: "fieldCurrent"
+                                    Accessible.name: "mA"
+                                    text: root.currentText
+                                    onTextChanged: if (text !== root.currentText) root.editValue("current_ma", "currentText", text)
+                                }
+                            }
+                            RowLayout {
+                                spacing: 10
+                                FieldLabel { text: "INT16" }
+                                CalcField {
+                                    objectName: "fieldInt16"
+                                    Accessible.name: "INT16"
+                                    text: root.rawIntText
+                                    onTextChanged: if (text !== root.rawIntText) root.editValue("raw_int16", "rawIntText", text)
+                                }
+                            }
+                            RowLayout {
+                                spacing: 10
+                                FieldLabel { text: "HEX16" }
+                                CalcField {
+                                    objectName: "fieldHex16"
+                                    Accessible.name: "HEX16"
+                                    text: root.rawHexText
+                                    onTextChanged: if (text !== root.rawHexText) root.editValue("raw_hex16", "rawHexText", text)
+                                }
+                            }
                             // Two lines, so "FORA ESCALA | ..." and the long error messages are never cut.
                             TextArea {
+                                objectName: "analogStatus"
+                                Accessible.name: "Status"
                                 Layout.fillWidth: false
-                                Layout.preferredWidth: 226
+                                Layout.preferredWidth: 228
                                 Layout.preferredHeight: 44
-                                Layout.topMargin: 5
+                                Layout.topMargin: 2
                                 readOnly: true
                                 selectByMouse: true
                                 wrapMode: TextEdit.Wrap
@@ -526,6 +696,14 @@ ApplicationWindow {
                                 text: analogResult.ok ? analogResult.status : (analogResult.message || "")
                                 color: analogResult.outOfScale ? Theme.colors.warning : Theme.colors.summaryText
                                 background: Rectangle { color: Theme.colors.labelBg }
+                            }
+                            Button {
+                                text: "Grafico"
+                                Accessible.name: "Grafico"
+                                Layout.alignment: Qt.AlignHCenter
+                                Layout.preferredWidth: 96
+                                Layout.preferredHeight: 28
+                                onClicked: root.showChart()
                             }
                         }
                     }

@@ -15,6 +15,13 @@ struct AnalogResult {
     bool outOfScale = false;
 };
 
+struct AnalogRange {
+    bool ok = false;
+    QString error;
+    double rangeInf = 0.0;
+    double rangeSup = 0.0;
+};
+
 enum class AnalogInputMode {
     Measured,
     CurrentMa,
@@ -34,4 +41,7 @@ public:
         double rangeSup,
         double inputValue,
         AnalogInputMode inputMode);
+
+    // Inverse path: engineering range from BIAS and SCALE (read from the SCADA database) for a known transducer.
+    [[nodiscard]] static AnalogRange rangeFromBiasScale(double bias, double scale, double limInf, double limSup);
 };

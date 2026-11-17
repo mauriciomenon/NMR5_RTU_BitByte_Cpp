@@ -56,7 +56,7 @@ set(name_checks
     "CMakeLists.txt|OUTPUT_NAME \"\${NMR5_SLUG}\""
     "CMakeLists.txt|set(CPACK_PACKAGE_NAME \"\${NMR5_SLUG}\")"
     "CMakeLists.txt|set(CPACK_DEBIAN_PACKAGE_REPLACES \"nmr5-rtu\")"
-    "src/main.cpp|setApplicationDisplayName(QStringLiteral(NMR5_DISPLAY_NAME \" \" NMR5_VERSION))"
+    "src/main.cpp|setApplicationDisplayName(QStringLiteral(\"NMR5 RTU BitByte \" NMR5_VERSION \" - C++\"))"
     "src/main.cpp|setOrganizationName(QStringLiteral(\"NMR5\"))"
     "src/main.cpp|setApplicationName(QStringLiteral(\"NMR5 RTU\"))"
     "src/TableProvider.cpp|../share/nmr5-rtu/data/"

@@ -70,6 +70,14 @@ private slots:
     void analogScadaRoundTrip_data();
     void analogScadaRoundTrip();
     void analogSpreadsheetTable();
+    void analogBipolarEncoding();
+    void updateLimitsPerTransducer();
+    void updateInverseBiasScale_data();
+    void updateInverseBiasScale();
+    void updateInverseErrors();
+    void updateEveryValueField();
+    void updatePointsUnipolar();
+    void updatePointsBipolar();
 };
 
 void CalculatorTests::analogMeasuredInput()
@@ -679,8 +687,8 @@ void CalculatorTests::analogRawRoundTrip()
                     QFAIL(qPrintable(QStringLiteral("limSup %1 raw %2 -> ok %3 rawInt %4")
                         .arg(limits.limSup).arg(raw).arg(result.ok).arg(result.rawInt)));
                 }
-                // The other outputs keep the original formulas.
-                const double current = (raw * limits.limSup) / AnalogCalculator::RawMax;
+                // Current undoes the spreadsheet encoding: negative counts are over 32768, positive over 32767.
+                const double current = (raw * limits.limSup) / (raw < 0 ? 32768.0 : AnalogCalculator::RawMax);
                 if (result.current != current
                     || result.rawPercent != (static_cast<double>(raw) / AnalogCalculator::RawMax) * 100.0) {
                     QFAIL(qPrintable(QStringLiteral("limSup %1 raw %2 changed current or rawPercent")
@@ -1250,7 +1258,8 @@ void CalculatorTests::analogScadaRoundTrip()
         if (measured == rangeSup) {
             QCOMPARE(result.rawInt, AnalogCalculator::RawMax);
         } else if (bipolar) {
-            QCOMPARE(result.rawInt, -AnalogCalculator::RawMax);
+            // Spreadsheet: negative counts are ROUNDDOWN(mA/20*32768), so -20 mA is -32768.
+            QCOMPARE(result.rawInt, AnalogCalculator::RawMin);
         }
         // The SCADA must read the engineering value back within one INT16 count.
         const double back = scadaEngineering(result.bias, result.scale, result.rawInt);
@@ -1280,6 +1289,224 @@ void CalculatorTests::analogSpreadsheetTable()
         QStringLiteral("0"), QStringLiteral("100"), QStringLiteral("50"), QStringLiteral("measured"));
     QCOMPARE(shown.value(QStringLiteral("biasText")).toString(), QStringLiteral("-25"));
     QCOMPARE(shown.value(QStringLiteral("scaleText")).toString(), QStringLiteral("100"));
+}
+
+void CalculatorTests::analogBipolarEncoding()
+{
+    // Bipolar: 0-20 mA transducer used from -20 to +20 mA, INT16 -32768..32767 (spreadsheet Plan1 B3 and column C).
+    const struct {
+        double eng;
+        double ma;
+        int raw;
+    } rows[] = {{-100, -20, -32768}, {-50, -10, -16384}, {-0.01, -0.002, -3}, {0, 0, 0}, {50, 10, 16383}, {100, 20, 32767}};
+    for (const auto& row : rows) {
+        const AnalogResult result = AnalogCalculator::calculate(-20.0, 20.0, -100.0, 100.0, row.eng, AnalogInputMode::Measured);
+        QVERIFY(result.ok);
+        expectNear(result.current, row.ma, 1e-9);
+        QCOMPARE(result.rawInt, row.raw);
+        QVERIFY(!result.outOfScale);
+    }
+    QVERIFY(AnalogCalculator::calculate(-20.0, 20.0, -100.0, 100.0, 100.1, AnalogInputMode::Measured).outOfScale);
+    QVERIFY(AnalogCalculator::calculate(-20.0, 20.0, -100.0, 100.0, -100.1, AnalogInputMode::Measured).outOfScale);
+
+    // A typed count: the current undoes the encoding, the value is what the SCADA reads.
+    const AnalogResult lowest = AnalogCalculator::calculate(-20.0, 20.0, -100.0, 100.0, -32768, AnalogInputMode::RawInt16);
+    QVERIFY(lowest.ok);
+    expectNear(lowest.current, -20.0, 1e-12);
+    expectNear(lowest.measured, -100.0 * 32768 / 32767, 1e-9);
+    QVERIFY(!lowest.outOfScale);
+    // The same count is out of scale for a unipolar transducer.
+    QVERIFY(AnalogCalculator::calculate(4.0, 20.0, 0.0, 100.0, -32768, AnalogInputMode::RawInt16).outOfScale);
+}
+
+namespace {
+
+QVariantMap update(const char* transducer, const char* polarity, const QString& rangeInf, const QString& rangeSup,
+    const QString& bias, const QString& scale, const char* edited, const char* mode, const QString& value)
+{
+    return AppBackend().analogUpdate(QLatin1String(transducer), QLatin1String(polarity), rangeInf, rangeSup, bias,
+        scale, QLatin1String(edited), QLatin1String(mode), value);
+}
+
+QVariantMap updateRange(const char* transducer, const char* polarity, double rangeInf, double rangeSup,
+    const char* mode = "measured", const QString& value = QStringLiteral("0"))
+{
+    return update(transducer, polarity, QString::number(rangeInf), QString::number(rangeSup), QString(), QString(),
+        "range", mode, value);
+}
+
+QString text(const QVariantMap& map, const char* key)
+{
+    return map.value(QLatin1String(key)).toString();
+}
+
+} // namespace
+
+void CalculatorTests::updateLimitsPerTransducer()
+{
+    const struct {
+        const char* transducer;
+        const char* polarity;
+        double limInf;
+        int rawMin;
+    } cases[] = {{"4-20", "unipolar", 4, 0}, {"0-20", "unipolar", 0, 0}, {"0-20", "bipolar", -20, -32768}};
+    for (const auto& c : cases) {
+        const QVariantMap map = updateRange(c.transducer, c.polarity, 0, 100);
+        QVERIFY2(map.value(QStringLiteral("ok")).toBool(), qPrintable(text(map, "message")));
+        QCOMPARE(map.value(QStringLiteral("limInf")).toDouble(), c.limInf);
+        QCOMPARE(map.value(QStringLiteral("limSup")).toDouble(), 20.0);
+        QCOMPARE(map.value(QStringLiteral("rawMin")).toInt(), c.rawMin);
+    }
+    QCOMPARE(text(updateRange("4-20", "bipolar", 0, 100), "message"), QStringLiteral("Bipolar so com transdutor 0-20 mA."));
+    QCOMPARE(text(updateRange("1-5", "unipolar", 0, 100), "message"), QStringLiteral("Transdutor invalido."));
+    QCOMPARE(text(updateRange("4-20", "dipolo", 0, 100), "message"), QStringLiteral("Faixa invalida."));
+    QCOMPARE(text(updateRange("4-20", "unipolar", 0, 100), "biasText"), QStringLiteral("-25"));
+    QCOMPARE(text(updateRange("0-20", "bipolar", -100, 100), "biasText"), QStringLiteral("0"));
+    QCOMPARE(text(updateRange("0-20", "bipolar", -100, 100), "scaleText"), QStringLiteral("100"));
+}
+
+void CalculatorTests::updateInverseBiasScale_data()
+{
+    QTest::addColumn<QString>("transducer");
+    QTest::addColumn<QString>("polarity");
+    QTest::addColumn<QString>("bias");
+    QTest::addColumn<QString>("scale");
+    QTest::addColumn<QString>("rangeInf");
+    QTest::addColumn<QString>("rangeSup");
+    // 4-20: max = SCALE, min = (4*BIAS + SCALE)/5; 0-20: min = BIAS, max = SCALE; bipolar: min = 2*BIAS - SCALE.
+    QTest::newRow("DB4 4-20 -25/100") << "4-20" << "unipolar" << "-25" << "100" << "0" << "100";
+    QTest::newRow("Plan1 4-20 -20/80") << "4-20" << "unipolar" << "-20" << "80" << "0" << "80";
+    QTest::newRow("4-20 -15/10") << "4-20" << "unipolar" << "-15" << "10" << "-10" << "10";
+    QTest::newRow("0-20 -36/36") << "0-20" << "unipolar" << "-36" << "36" << "-36" << "36";
+    QTest::newRow("0-20 0/100") << "0-20" << "unipolar" << "0" << "100" << "0" << "100";
+    QTest::newRow("bipolar 0/100") << "0-20" << "bipolar" << "0" << "100" << "-100" << "100";
+    QTest::newRow("comma decimal") << "4-20" << "unipolar" << "-2,5" << "10" << "0" << "10";
+}
+
+void CalculatorTests::updateInverseBiasScale()
+{
+    QFETCH(QString, transducer);
+    QFETCH(QString, polarity);
+    QFETCH(QString, bias);
+    QFETCH(QString, scale);
+    QFETCH(QString, rangeInf);
+    QFETCH(QString, rangeSup);
+    // Range fields hold stale text: BIAS/SCALE were edited last, so they define the scale.
+    const QVariantMap map = AppBackend().analogUpdate(transducer, polarity, QStringLiteral("999"), QStringLiteral("x"),
+        bias, scale, QStringLiteral("bias_scale"), QStringLiteral("measured"), QStringLiteral("1"));
+    QVERIFY2(map.value(QStringLiteral("ok")).toBool(), qPrintable(text(map, "message")));
+    QCOMPARE(text(map, "rangeInfText"), rangeInf);
+    QCOMPARE(text(map, "rangeSupText"), rangeSup);
+    // And the forward path gives back the same BIAS and SCALE.
+    const QVariantMap forward = AppBackend().analogUpdate(transducer, polarity, rangeInf, rangeSup, QString(), QString(),
+        QStringLiteral("range"), QStringLiteral("measured"), QStringLiteral("1"));
+    QCOMPARE(forward.value(QStringLiteral("bias")).toDouble(), QString(bias).replace(QLatin1Char(','), QLatin1Char('.')).toDouble());
+    QCOMPARE(forward.value(QStringLiteral("scale")).toDouble(), scale.toDouble());
+}
+
+void CalculatorTests::updateInverseErrors()
+{
+    const auto message = [](const QString& bias, const QString& scale) {
+        return text(update("4-20", "unipolar", QStringLiteral("0"), QStringLiteral("100"), bias, scale, "bias_scale",
+                        "measured", QStringLiteral("50")),
+            "message");
+    };
+    QCOMPARE(message(QStringLiteral("10"), QStringLiteral("10")), QStringLiteral("SCALE deve ser diferente de BIAS"));
+    QCOMPARE(message(QStringLiteral("abc"), QStringLiteral("10")), QStringLiteral("BIAS: valor numerico invalido."));
+    QCOMPARE(message(QStringLiteral("-25"), QStringLiteral("-")), QStringLiteral("SCALE: valor numerico invalido."));
+    QCOMPARE(text(update("4-20", "unipolar", QStringLiteral("0"), QStringLiteral("x"), QString(), QString(), "range",
+                      "measured", QStringLiteral("50")),
+                 "message"),
+        QStringLiteral("Range sup: valor numerico invalido."));
+}
+
+void CalculatorTests::updateEveryValueField()
+{
+    // 4-20 mA, 0..100: any of the four value fields gives the other three.
+    const auto at = [](const char* mode, const char* value) {
+        return updateRange("4-20", "unipolar", 0, 100, mode, QLatin1String(value));
+    };
+    const QVariantMap measured = at("measured", "75");
+    QCOMPARE(text(measured, "currentText"), QStringLiteral("16"));
+    QCOMPARE(text(measured, "rawIntText"), QStringLiteral("26213"));
+    QCOMPARE(text(measured, "rawHex"), QStringLiteral("0x6665"));
+    const QVariantMap current = at("current_ma", "16");
+    QCOMPARE(text(current, "measuredText"), QStringLiteral("75"));
+    QCOMPARE(text(current, "rawIntText"), QStringLiteral("26213"));
+    // A count is read as the SCADA reads it (eng -> INT16 truncates, so 75 comes back within one count).
+    const QVariantMap raw = at("raw_int16", "26213");
+    QCOMPARE(text(raw, "measuredText"), QStringLiteral("74.9977"));
+    QCOMPARE(text(raw, "currentText"), QStringLiteral("15.9996"));
+    QCOMPARE(text(raw, "rawHex"), QStringLiteral("0x6665"));
+    const QVariantMap hex = at("raw_hex16", "6665");
+    QCOMPARE(text(hex, "measuredText"), QStringLiteral("74.9977"));
+    QCOMPARE(text(hex, "rawIntText"), QStringLiteral("26213"));
+    // Out of int16: INT16 and HEX16 show "--", never a masked count.
+    const QVariantMap outside = at("measured", "200");
+    QCOMPARE(text(outside, "rawIntText"), QStringLiteral("--"));
+    QCOMPARE(text(outside, "rawHex"), QStringLiteral("--"));
+    QVERIFY(text(outside, "status").startsWith(QStringLiteral("FORA ESCALA")));
+
+    // eng -> INT16 -> eng stays within one count over the whole range, unipolar and bipolar.
+    for (const char* polarity : {"unipolar", "bipolar"}) {
+        const bool bipolar = QLatin1String(polarity) == QLatin1String("bipolar");
+        for (int step = 0; step <= 200; ++step) {
+            const double eng = (bipolar ? -100.0 : 0.0) + step * (bipolar ? 1.0 : 0.5);
+            const QVariantMap forward = updateRange(bipolar ? "0-20" : "4-20", polarity, bipolar ? -100 : 0, 100,
+                "measured", QString::number(eng));
+            const QVariantMap back = updateRange(bipolar ? "0-20" : "4-20", polarity, bipolar ? -100 : 0, 100,
+                "raw_int16", text(forward, "rawIntText"));
+            const double count = (bipolar ? 100.0 : 125.0) / AnalogCalculator::RawMax;
+            QVERIFY2(std::abs(back.value(QStringLiteral("measured")).toDouble() - eng) <= count + 1e-9,
+                qPrintable(QStringLiteral("%1 eng %2").arg(QLatin1String(polarity)).arg(eng)));
+        }
+    }
+}
+
+void CalculatorTests::updatePointsUnipolar()
+{
+    // Plan1 rows 12-16 of the original calculator: 4-20 mA, unipolar, 0..80.
+    const QVariantMap map = updateRange("4-20", "unipolar", 0, 80);
+    QCOMPARE(text(map, "biasText"), QStringLiteral("-20"));
+    QCOMPARE(text(map, "scaleText"), QStringLiteral("80"));
+    const QVariantList points = map.value(QStringLiteral("points")).toList();
+    QCOMPARE(points.size(), 5);
+    const QStringList eng{"0", "20", "40", "60", "80"};
+    const QStringList ma{"4", "8", "12", "16", "20"};
+    const QList<int> raw{6553, 13106, 19660, 26213, 32767};
+    const QStringList hex{"0x1999", "0x3332", "0x4ccc", "0x6665", "0x7fff"};
+    for (int i = 0; i < 5; ++i) {
+        const QVariantMap point = points.at(i).toMap();
+        QCOMPARE(text(point, "engText"), eng.at(i));
+        QCOMPARE(text(point, "maText"), ma.at(i));
+        QCOMPARE(point.value(QStringLiteral("raw")).toInt(), raw.at(i));
+        QCOMPARE(text(point, "hex"), hex.at(i));
+        // The SCADA reads the point back within one count.
+        QVERIFY(std::abs(point.value(QStringLiteral("scada")).toDouble() - eng.at(i).toDouble()) <= 100.0 / 32767);
+    }
+}
+
+void CalculatorTests::updatePointsBipolar()
+{
+    // Bipolar table of the spreadsheet: -max, -50% span, BIAS, +50% span, max.
+    const QVariantMap map = updateRange("0-20", "bipolar", -80, 80);
+    QCOMPARE(text(map, "biasText"), QStringLiteral("0"));
+    QCOMPARE(text(map, "scaleText"), QStringLiteral("80"));
+    const QVariantList points = map.value(QStringLiteral("points")).toList();
+    QCOMPARE(points.size(), 5);
+    const QStringList eng{"-80", "-40", "0", "40", "80"};
+    const QStringList ma{"-20", "-10", "0", "10", "20"};
+    const QList<int> raw{-32768, -16384, 0, 16383, 32767};
+    const QStringList hex{"0x8000", "0xc000", "0x0000", "0x3fff", "0x7fff"};
+    const QStringList scada{"-80.0024", "-40.0012", "0", "39.9988", "80"};
+    for (int i = 0; i < 5; ++i) {
+        const QVariantMap point = points.at(i).toMap();
+        QCOMPARE(text(point, "engText"), eng.at(i));
+        QCOMPARE(text(point, "maText"), ma.at(i));
+        QCOMPARE(point.value(QStringLiteral("raw")).toInt(), raw.at(i));
+        QCOMPARE(text(point, "hex"), hex.at(i));
+        QCOMPARE(text(point, "scadaText"), scada.at(i));
+    }
 }
 
 QTEST_APPLESS_MAIN(CalculatorTests)

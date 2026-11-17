@@ -16,6 +16,7 @@ project(NMR5RTU VERSION ${NMR5_VERSION} LANGUAGES CXX)
 set(NMR5_SLUG "nmr5-rtu-bitbyte-cpp")
 set(NMR5_DISPLAY_NAME "NMR5 RTU BitByte (C++)")
 set(NMR5_REPO_URL "https://github.com/mauriciomenon/NMR5_RTU_BitByte_Cpp")
+set(NMR5_GITLAB_URL "https://gitlab.com/mauricio.menon/nmr5_rtu_bitbyte_cpp")
 
 include(GNUInstallDirs)
 include(CTest)
@@ -100,6 +101,7 @@ qt_add_qml_module(nmr5_rtu
         qml/Main.qml
         qml/ResultRow.qml
         qml/ResultValue.qml
+        qml/ScaleChart.qml
         qml/SectionBox.qml
         qml/Theme.qml
 )
@@ -136,6 +138,7 @@ target_compile_definitions(nmr5_rtu PRIVATE
     NMR5_SLUG="${NMR5_SLUG}"
     NMR5_DISPLAY_NAME="${NMR5_DISPLAY_NAME}"
     NMR5_REPO_URL="${NMR5_REPO_URL}"
+    NMR5_GITLAB_URL="${NMR5_GITLAB_URL}"
 )
 if(WIN32)
     # Same icon resource as the single-file launcher; Qt uses IDI_ICON1 as the window icon.

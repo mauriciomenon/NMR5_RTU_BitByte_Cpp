@@ -2,6 +2,39 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `scripts/VERSION` (fonte unica).
 
+## 1.4.0 - 2026-11-17
+
+Calculadora analogica v2, como a planilha original "Escala de conversao entre a UTR e o SCADA".
+
+### Adicionado
+- `Transdutor`: tipo `0-20 mA` ou `4-20 mA` e faixa `Unipolar` (comeca em 0) ou `Bipolar` (tem - e +: 0-20 mA
+  usado de -20 a +20 mA, `INT16` de -32768 a 32767). Bipolar so com 0-20 mA, como na planilha.
+- Caminho inverso: digitando `BIAS` e `SCALE` (do banco do SCADA) o app calcula a faixa de engenharia. So onde a
+  conta e unica e exata, com o tipo escolhido: 4-20 mA `max = SCALE`, `min = (4*BIAS + SCALE)/5`; 0-20 mA
+  `min = BIAS`, `max = SCALE`; bipolar `min = 2*BIAS - SCALE`. `BIAS` igual a `SCALE` da erro.
+- `Medido`, `mA`, `INT16` e `HEX16` sao todos editaveis: digitar em um recalcula os outros na hora. O que o
+  usuario digitou nunca e apagado nem reescrito; valor invalido so mostra o erro na linha de status.
+- Grafico da escala (botao `Grafico` e menu `NMR5 RTU > Grafico da escala`): reta do SCADA (engenharia x `INT16`,
+  com mA), valor atual em destaque e a tabela de 5 pontos da planilha com o valor lido pelo SCADA. Desenhado com
+  Canvas do Qt Quick, sem modulo novo.
+- `Ajuda > Sobre` com visual novo e links do GitHub e do GitLab clicaveis.
+
+### Alterado
+- Titulo da janela: `NMR5 RTU BitByte 1.4.0 - C++` (era `NMR5 RTU BitByte (C++) 1.3.2`). Nome de instalacao,
+  pasta, atalho e pacotes nao mudam.
+- Os campos `Lim. inferior`/`Lim. superior`, os botoes `0-20 mA`/`4-20 mA`, a `Entrada`, o `Valor` e o botao
+  `Calcular` sairam: os limites vem do transdutor e cada campo e entrada e resultado ao mesmo tempo.
+- Contagem negativa como na planilha: `ROUNDDOWN(mA/20*32768)` (-20 mA = -32768; antes -32767). `INT16`
+  digitado negativo volta a mA pela mesma regra e o valor de engenharia e o que o SCADA mostra
+  (`BIAS + (SCALE - BIAS) * INT16 / 32767`). Contagens positivas nao mudam.
+- No bipolar, contagem negativa nao e `FORA ESCALA`.
+- Valores iniciais da calculadora: 4-20 mA unipolar, 0..100, `Medido` 50 (`BIAS` -25, `SCALE` 100).
+
+### Testes
+- Vetores da planilha (unipolar 0..80 e bipolar -80..80), caminho inverso nos tres transdutores, erros do
+  inverso, os quatro campos de valor, ida e volta engenharia -> `INT16` -> engenharia dentro de 1 contagem, e
+  teste da janela que digita nos campos e confere que nada do que foi digitado e apagado.
+
 ## 1.3.2 - 2026-11-16
 
 Correcao grave da calculadora analogica.

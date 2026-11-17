@@ -41,6 +41,13 @@ AnalogResult AnalogCalculator::calculate(
         return errorResult(QStringLiteral("INT16 deve ser um inteiro entre -32768 e 32767."));
     }
 
+    // NMR5 SCADA: eng = BIAS + (SCALE - BIAS) * INT16 / 32767, so SCALE is the value at INT16 32767, not the slope.
+    const double slope = (limSupValue * rangeSpan) / currentSpan;
+    const double bias = rangeSupValue - slope;
+    const double scale = bias + slope;
+    // Original spreadsheet (Plan1 column C): positive counts INT(mA/20*32767), negative ROUNDDOWN(mA/20*32768).
+    constexpr double negativeFullScale = -double(RawMin);
+
     double measuredValue = 0.0;
     double currentMa = 0.0;
     if (inputMode == AnalogInputMode::Measured) {
@@ -48,18 +55,14 @@ AnalogResult AnalogCalculator::calculate(
         currentMa = ((measuredValue - rangeInfValue) * currentSpan / rangeSpan) + limInfValue;
     } else if (inputMode == AnalogInputMode::CurrentMa) {
         currentMa = inputValue;
-    } else {
-        currentMa = (inputValue * limSupValue) / RawMax;
-    }
-    if (inputMode != AnalogInputMode::Measured) {
         measuredValue = ((currentMa - limInfValue) * rangeSpan / currentSpan) + rangeInfValue;
+    } else {
+        // A count is what the SCADA reads, so the value is the SCADA formula; the current undoes the encoding
+        // (-32768 is -20 mA). Both agree within one count.
+        currentMa = inputValue * limSupValue / (inputValue < 0.0 ? negativeFullScale : RawMax);
+        measuredValue = bias + (scale - bias) * inputValue / RawMax;
     }
-
-    // NMR5 SCADA: eng = BIAS + (SCALE - BIAS) * INT16 / 32767, so SCALE is the value at INT16 32767, not the slope.
-    const double slope = (limSupValue * rangeSpan) / currentSpan;
-    const double bias = rangeSupValue - slope;
-    const double scale = bias + slope;
-    const double scaledRaw = std::trunc((currentMa / limSupValue) * RawMax);
+    const double scaledRaw = std::trunc((currentMa / limSupValue) * (currentMa < 0.0 ? negativeFullScale : RawMax));
     // Huge ranges overflow to inf; report it instead of showing inf (same checks as the Python version).
     const struct {
         const char* name;
@@ -94,7 +97,25 @@ AnalogResult AnalogCalculator::calculate(
         .rawInt = rawInt,
         .rangePercent = ((measuredValue - rangeInfValue) / rangeSpan) * 100.0,
         .rawPercent = (static_cast<double>(rawInt) / RawMax) * 100.0,
+        // A bipolar transducer (negative lower limit) uses the whole INT16 range.
         .outOfScale = currentMa < currentLow || currentMa > currentHigh
-            || rawInt < 0 || rawInt > RawMax,
+            || rawInt < (limInfValue < 0.0 ? RawMin : 0) || rawInt > RawMax,
     };
+}
+
+AnalogRange AnalogCalculator::rangeFromBiasScale(double bias, double scale, double limInf, double limSup)
+{
+    if (qFuzzyIsNull(limSup)) {
+        return {.ok = false, .error = QStringLiteral("Limite superior deve ser diferente de zero")};
+    }
+    if (bias == scale) {
+        return {.ok = false, .error = QStringLiteral("SCALE deve ser diferente de BIAS")};
+    }
+    // BIAS is the value at 0 mA and SCALE the value at the upper limit, so the line is unique:
+    // 4-20 mA gives min = (4*BIAS + SCALE)/5, 0-20 mA gives min = BIAS, -20..20 mA gives min = 2*BIAS - SCALE.
+    const double rangeInf = bias + (scale - bias) * limInf / limSup;
+    if (!std::isfinite(rangeInf)) {
+        return {.ok = false, .error = QStringLiteral("Range inf: resultado fora da faixa numerica.")};
+    }
+    return {.ok = true, .rangeInf = rangeInf, .rangeSup = scale};
 }

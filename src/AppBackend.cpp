@@ -98,6 +98,8 @@ QString formatRawHex(int rawInt)
     return QStringLiteral("0x%1").arg(rawInt & 0xFFFF, 4, 16, QLatin1Char('0'));
 }
 
+void parseAnalogValue(const QString& value, const QString& inputMode, ParsedAnalogInput* parsed);
+
 ParsedAnalogInput parseAnalogInput(
     const QString& limInf,
     const QString& limSup,
@@ -122,25 +124,62 @@ ParsedAnalogInput parseAnalogInput(
     if (!ok) {
         return parsed;
     }
-
-    if (inputMode == AnalogModeId::measured || inputMode == AnalogModeId::currentMa) {
-        parsed.mode = inputMode == AnalogModeId::measured ? AnalogInputMode::Measured : AnalogInputMode::CurrentMa;
-        parsed.inputValue = parseDecimal(value, QStringLiteral("Valor"), &ok, &parsed.error);
-    } else if (inputMode == AnalogModeId::rawHex16) {
-        parsed.mode = AnalogInputMode::RawHex16;
-        parsed.inputValue = parseHex16ToInt(value, &ok);
-        parsed.error = ok ? QString() : hex16Message;
-    } else if (inputMode == AnalogModeId::rawInt16) {
-        parsed.mode = AnalogInputMode::RawInt16;
-        const QString text = InputText::clean(value, InputText::Integer, &ok);
-        parsed.inputValue = ok ? static_cast<double>(text.toLongLong(&ok)) : 0.0;
-        parsed.error = ok ? QString() : int16Message;
-    } else {
-        parsed.error = QStringLiteral("Modo analogico invalido.");
-        return parsed;
-    }
-    parsed.ok = ok;
+    parseAnalogValue(value, inputMode, &parsed);
     return parsed;
+}
+
+// Value field of the calculator in the given mode; sets parsed->ok and parsed->error.
+void parseAnalogValue(const QString& value, const QString& inputMode, ParsedAnalogInput* parsed)
+{
+    bool ok = false;
+    if (inputMode == AnalogModeId::measured || inputMode == AnalogModeId::currentMa) {
+        parsed->mode = inputMode == AnalogModeId::measured ? AnalogInputMode::Measured : AnalogInputMode::CurrentMa;
+        parsed->inputValue = parseDecimal(value, QStringLiteral("Valor"), &ok, &parsed->error);
+    } else if (inputMode == AnalogModeId::rawHex16) {
+        parsed->mode = AnalogInputMode::RawHex16;
+        parsed->inputValue = parseHex16ToInt(value, &ok);
+        parsed->error = ok ? QString() : hex16Message;
+    } else if (inputMode == AnalogModeId::rawInt16) {
+        parsed->mode = AnalogInputMode::RawInt16;
+        const QString text = InputText::clean(value, InputText::Integer, &ok);
+        parsed->inputValue = ok ? static_cast<double>(text.toLongLong(&ok)) : 0.0;
+        parsed->error = ok ? QString() : int16Message;
+    } else {
+        parsed->error = QStringLiteral("Modo analogico invalido.");
+        ok = false;
+    }
+    parsed->ok = ok;
+}
+
+QString g6(double value)
+{
+    return QString::number(value, 'g', 6);
+}
+
+// Shown text, as in the Java and Python apps: "%.6g" for the values, "%.4g mA | %.1f% range | %.1f% raw"
+// for the status line, with "FORA ESCALA | " in front when the reading is out of scale.
+QVariantMap analogResultMap(const AnalogResult& result)
+{
+    const QString status = QStringLiteral("%1 mA | %2% range | %3% raw")
+        .arg(QString::number(result.current, 'g', 4), QString::number(result.rangePercent, 'f', 1),
+            QString::number(result.rawPercent, 'f', 1));
+    return {
+        {QStringLiteral("ok"), true},
+        {QStringLiteral("measuredText"), g6(result.measured)},
+        {QStringLiteral("currentText"), g6(result.current)},
+        {QStringLiteral("biasText"), g6(result.bias)},
+        {QStringLiteral("scaleText"), g6(result.scale)},
+        {QStringLiteral("status"), result.outOfScale ? QStringLiteral("FORA ESCALA | ") + status : status},
+        {QStringLiteral("measured"), result.measured},
+        {QStringLiteral("current"), result.current},
+        {QStringLiteral("bias"), result.bias},
+        {QStringLiteral("scale"), result.scale},
+        {QStringLiteral("rawInt"), result.rawInt},
+        {QStringLiteral("rawHex"), formatRawHex(result.rawInt)},
+        {QStringLiteral("rangePercent"), result.rangePercent},
+        {QStringLiteral("rawPercent"), result.rawPercent},
+        {QStringLiteral("outOfScale"), result.outOfScale},
+    };
 }
 
 } // namespace
@@ -222,30 +261,101 @@ QVariantMap AppBackend::calculateAnalog(
     if (!result.ok) {
         return makeError(result.error);
     }
+    return analogResultMap(result);
+}
 
-    // Shown text, as in the Java and Python apps: "%.6g" for the values, "%.4g mA | %.1f% range | %.1f% raw"
-    // for the status line, with "FORA ESCALA | " in front when the reading is out of scale.
-    const auto g6 = [](double value) { return QString::number(value, 'g', 6); };
-    const QString status = QStringLiteral("%1 mA | %2% range | %3% raw")
-        .arg(QString::number(result.current, 'g', 4), QString::number(result.rangePercent, 'f', 1),
-            QString::number(result.rawPercent, 'f', 1));
-    return {
-        {QStringLiteral("ok"), true},
-        {QStringLiteral("measuredText"), g6(result.measured)},
-        {QStringLiteral("currentText"), g6(result.current)},
-        {QStringLiteral("biasText"), g6(result.bias)},
-        {QStringLiteral("scaleText"), g6(result.scale)},
-        {QStringLiteral("status"), result.outOfScale ? QStringLiteral("FORA ESCALA | ") + status : status},
-        {QStringLiteral("measured"), result.measured},
-        {QStringLiteral("current"), result.current},
-        {QStringLiteral("bias"), result.bias},
-        {QStringLiteral("scale"), result.scale},
-        {QStringLiteral("rawInt"), result.rawInt},
-        {QStringLiteral("rawHex"), formatRawHex(result.rawInt)},
-        {QStringLiteral("rangePercent"), result.rangePercent},
-        {QStringLiteral("rawPercent"), result.rawPercent},
-        {QStringLiteral("outOfScale"), result.outOfScale},
-    };
+QVariantMap AppBackend::analogUpdate(
+    const QString& transducer,
+    const QString& polarity,
+    const QString& rangeInf,
+    const QString& rangeSup,
+    const QString& bias,
+    const QString& scale,
+    const QString& edited,
+    const QString& valueMode,
+    const QString& value) const
+{
+    const bool bipolar = polarity == QStringLiteral("bipolar");
+    if (transducer != QStringLiteral("0-20") && transducer != QStringLiteral("4-20")) {
+        return makeError(QStringLiteral("Transdutor invalido."));
+    }
+    if (!bipolar && polarity != QStringLiteral("unipolar")) {
+        return makeError(QStringLiteral("Faixa invalida."));
+    }
+    // Bipolar is the 0-20 mA transducer used from -20 to +20 mA (original spreadsheet, Plan1 B3).
+    if (bipolar && transducer != QStringLiteral("0-20")) {
+        return makeError(QStringLiteral("Bipolar so com transdutor 0-20 mA."));
+    }
+
+    ParsedAnalogInput parsed;
+    parsed.limInf = bipolar ? -20.0 : (transducer == QStringLiteral("4-20") ? 4.0 : 0.0);
+    parsed.limSup = 20.0;
+    bool ok = false;
+    if (edited == QStringLiteral("bias_scale")) {
+        const double biasValue = parseDecimal(bias, QStringLiteral("BIAS"), &ok, &parsed.error);
+        const double scaleValue = ok ? parseDecimal(scale, QStringLiteral("SCALE"), &ok, &parsed.error) : 0.0;
+        if (!ok) {
+            return makeError(parsed.error);
+        }
+        const AnalogRange range = AnalogCalculator::rangeFromBiasScale(biasValue, scaleValue, parsed.limInf, parsed.limSup);
+        if (!range.ok) {
+            return makeError(range.error);
+        }
+        parsed.rangeInf = range.rangeInf;
+        parsed.rangeSup = range.rangeSup;
+    } else {
+        parsed.rangeInf = parseDecimal(rangeInf, QStringLiteral("Range inf"), &ok, &parsed.error);
+        if (ok) {
+            parsed.rangeSup = parseDecimal(rangeSup, QStringLiteral("Range sup"), &ok, &parsed.error);
+        }
+        if (!ok) {
+            return makeError(parsed.error);
+        }
+    }
+    parseAnalogValue(value, valueMode, &parsed);
+    if (!parsed.ok) {
+        return makeError(parsed.error);
+    }
+
+    const AnalogResult result = AnalogCalculator::calculate(
+        parsed.limInf, parsed.limSup, parsed.rangeInf, parsed.rangeSup, parsed.inputValue, parsed.mode);
+    if (!result.ok) {
+        return makeError(result.error);
+    }
+    QVariantMap map = analogResultMap(result);
+    map.insert(QStringLiteral("rangeInfText"), g6(parsed.rangeInf));
+    map.insert(QStringLiteral("rangeSupText"), g6(parsed.rangeSup));
+    map.insert(QStringLiteral("rangeInf"), parsed.rangeInf);
+    map.insert(QStringLiteral("rangeSup"), parsed.rangeSup);
+    map.insert(QStringLiteral("limInf"), parsed.limInf);
+    map.insert(QStringLiteral("limSup"), parsed.limSup);
+    map.insert(QStringLiteral("rawMin"), bipolar ? AnalogCalculator::RawMin : 0);
+    map.insert(QStringLiteral("rawIntText"), formatRawHex(result.rawInt) == QStringLiteral("--")
+            ? QStringLiteral("--") : QString::number(result.rawInt));
+    map.insert(QStringLiteral("limitsText"), QStringLiteral("%1 a %2 mA").arg(parsed.limInf).arg(parsed.limSup));
+
+    // Five points of the spreadsheet table (Plan1 rows 12-16): min, 25%, 50%, 75%, max of the range. Bipolar
+    // with a range symmetric around BIAS gives -max, -50%, BIAS, +50%, max as in the spreadsheet.
+    QVariantList points;
+    for (int step = 0; step <= 4; ++step) {
+        const double eng = parsed.rangeInf + (parsed.rangeSup - parsed.rangeInf) * step / 4.0;
+        const AnalogResult point = AnalogCalculator::calculate(
+            parsed.limInf, parsed.limSup, parsed.rangeInf, parsed.rangeSup, eng, AnalogInputMode::Measured);
+        // What the SCADA shows for that count: eng = BIAS + (SCALE - BIAS) * INT16 / 32767.
+        const double scada = point.bias + (point.scale - point.bias) * point.rawInt / AnalogCalculator::RawMax;
+        points.append(QVariantMap{
+            {QStringLiteral("eng"), eng},
+            {QStringLiteral("engText"), g6(eng)},
+            {QStringLiteral("ma"), point.current},
+            {QStringLiteral("maText"), g6(point.current)},
+            {QStringLiteral("raw"), point.rawInt},
+            {QStringLiteral("hex"), formatRawHex(point.rawInt)},
+            {QStringLiteral("scada"), scada},
+            {QStringLiteral("scadaText"), g6(scada)},
+        });
+    }
+    map.insert(QStringLiteral("points"), points);
+    return map;
 }
 
 QString AppBackend::savedTheme() const
