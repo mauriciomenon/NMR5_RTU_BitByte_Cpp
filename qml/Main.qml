@@ -30,14 +30,15 @@ ApplicationWindow {
     property string pointInput: ""
     property string pointResult: "Resultado"
     // Analog calculator: every field is editable and the others follow the one the user edits; the typed
-    // text is never replaced. "range" or "bias_scale": whichever the user edited last defines the scale.
+    // text is never replaced. transducer "0-20", "4-20" or "outro" (typed limits).
     property string transducer: "4-20"
     property string polarity: "unipolar"
+    property string limInfText: "4"
+    property string limSupText: "20"
     property string rangeInf: "0"
     property string rangeSup: "100"
     property string biasText: ""
     property string scaleText: ""
-    property string scaleSource: "range"
     property string measuredText: "50"
     property string currentText: ""
     property string rawIntText: ""
@@ -180,7 +181,8 @@ ApplicationWindow {
         id: chartWindow
         objectName: "chartWindow"
         result: root.analogResult
-        transducerLabel: root.polarity === "bipolar" ? "0-20 mA bipolar (-20 a 20 mA)" : root.transducer + " mA"
+        transducerLabel: (root.transducer === "outro" ? "Limites" : root.transducer + " mA")
+            + (root.polarity === "bipolar" ? " bipolar" : " unipolar") + " (" + root.limInfText + " a " + root.limSupText + " mA)"
     }
 
     // Channel/protocol table: opened only from the menu "Tabelas", never part of the main layout.
@@ -307,16 +309,17 @@ ApplicationWindow {
             : mode === "raw_int16" ? rawIntText : rawHexText
     }
 
-    // Recalculates from the scale source and the last edited value field. Only derived fields change: the
-    // scale source and the value the user typed keep their text, and an error changes only the status.
-    function recalc() {
-        var r = backend.analogUpdate(transducer, polarity, rangeInf, rangeSup, biasText, scaleText, scaleSource,
-                                     valueMode, valueText(valueMode))
+    // Same rule as the Web app (updateAnalogForm): the range is the scale, except while BIAS or SCALE is typed,
+    // when the range follows them. Only derived fields change: what the user typed keeps its text, and an
+    // error changes only the status line.
+    function recalc(edited) {
+        var r = backend.analogUpdate(transducer, polarity, limInfText, limSupText, rangeInf, rangeSup, biasText,
+                                     scaleText, edited || "", valueMode, valueText(valueMode))
         analogResult = r
         if (!r.ok) {
             return
         }
-        if (scaleSource === "bias_scale") {
+        if (edited === "bias_scale") {
             rangeInf = r.rangeInfText
             rangeSup = r.rangeSupText
         } else {
@@ -331,8 +334,7 @@ ApplicationWindow {
 
     function editScale(source, field, text) {
         root[field] = text
-        scaleSource = source
-        recalc()
+        recalc(source)
     }
 
     function editValue(mode, field, text) {
@@ -341,16 +343,33 @@ ApplicationWindow {
         recalc()
     }
 
-    // Bipolar is the 0-20 mA transducer from -20 to +20 mA, so each choice keeps the other one valid.
+    // Typed limits pick the transducer they match ("outro" when none).
+    function editLimit(field, text) {
+        root[field] = text
+        transducer = backend.transducerFor(limInfText, limSupText, polarity)
+        recalc()
+    }
+
+    // Limits of a named transducer; bipolar is always -20..+20 mA.
+    function applyLimits() {
+        if (transducer === "outro") return
+        limInfText = polarity === "bipolar" ? "-20" : (transducer === "4-20" ? "4" : "0")
+        limSupText = "20"
+    }
+
+    // Bipolar is the 0-20 mA transducer from -20 to +20 mA: choosing Bipolar forces 0-20 and choosing 4-20
+    // goes back to Unipolar.
     function setTransducer(value) {
         transducer = value
         if (value === "4-20") polarity = "unipolar"
+        applyLimits()
         recalc()
     }
 
     function setPolarity(value) {
         polarity = value
         if (value === "bipolar") transducer = "0-20"
+        applyLimits()
         recalc()
     }
 
@@ -365,9 +384,10 @@ ApplicationWindow {
         pointResult = "Resultado"
         transducer = "4-20"
         polarity = "unipolar"
+        limInfText = "4"
+        limSupText = "20"
         rangeInf = "0"
         rangeSup = "100"
-        scaleSource = "range"
         valueMode = "measured"
         measuredText = "50"
         searchDraft = ""
@@ -530,11 +550,12 @@ ApplicationWindow {
                             anchors.topMargin: 18
                             width: parent.width - 24
                             spacing: 8
-                            // Two choices each: radio buttons show the state without a popup (and UI Automation reaches them).
+                            // Radio buttons show the state without a popup (and UI Automation reaches them).
+                            // "Outro" is the state of typed limits that match no transducer.
                             Repeater {
                                 model: [
-                                    { label: "Tipo", key: "transducer", options: [["0-20", "0-20 mA"], ["4-20", "4-20 mA"]] },
-                                    { label: "Faixa", key: "polarity", options: [["unipolar", "Unipolar"], ["bipolar", "Bipolar"]] },
+                                    { label: "Tipo (mA)", key: "transducer", options: [["0-20", "0-20", "0-20 mA"], ["4-20", "4-20", "4-20 mA"], ["outro", "Outro", "Outro"]] },
+                                    { label: "Faixa", key: "polarity", options: [["unipolar", "Unipolar", "Unipolar"], ["bipolar", "Bipolar", "Bipolar"]] },
                                 ]
                                 delegate: RowLayout {
                                     id: choiceRow
@@ -547,8 +568,9 @@ ApplicationWindow {
                                             required property var modelData
                                             Layout.preferredHeight: 30
                                             text: modelData[1]
-                                            Accessible.name: modelData[1]
+                                            Accessible.name: modelData[2]
                                             font.pixelSize: 11
+                                            spacing: 4
                                             checked: root[choiceRow.modelData.key] === modelData[0]
                                             onClicked: choiceRow.modelData.key === "transducer"
                                                 ? root.setTransducer(modelData[0]) : root.setPolarity(modelData[0])
@@ -556,9 +578,25 @@ ApplicationWindow {
                                     }
                                 }
                             }
-                            ResultRow {
-                                label: "Corrente"
-                                value: root.polarity === "bipolar" ? "-20 a 20 mA" : (root.transducer === "4-20" ? "4 a 20 mA" : "0 a 20 mA")
+                            RowLayout {
+                                spacing: 10
+                                FieldLabel { text: "Lim. inferior" }
+                                CalcField {
+                                    objectName: "fieldLimInf"
+                                    Accessible.name: "Lim. inferior"
+                                    text: root.limInfText
+                                    onTextChanged: if (text !== root.limInfText) root.editLimit("limInfText", text)
+                                }
+                            }
+                            RowLayout {
+                                spacing: 10
+                                FieldLabel { text: "Lim. superior" }
+                                CalcField {
+                                    objectName: "fieldLimSup"
+                                    Accessible.name: "Lim. superior"
+                                    text: root.limSupText
+                                    onTextChanged: if (text !== root.limSupText) root.editLimit("limSupText", text)
+                                }
                             }
                             ResultRow {
                                 label: "Faixa INT16"

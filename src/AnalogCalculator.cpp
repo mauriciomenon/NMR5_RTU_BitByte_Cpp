@@ -20,7 +20,8 @@ AnalogResult AnalogCalculator::calculate(
     double rangeInfValue,
     double rangeSupValue,
     double inputValue,
-    AnalogInputMode inputMode)
+    AnalogInputMode inputMode,
+    bool bipolar)
 {
     const double rangeSpan = rangeSupValue - rangeInfValue;
     const double currentSpan = limSupValue - limInfValue;
@@ -32,6 +33,9 @@ AnalogResult AnalogCalculator::calculate(
     }
     if (qFuzzyIsNull(currentSpan)) {
         return errorResult(QStringLiteral("Limites de corrente invalidos"));
+    }
+    if (bipolar && !(limSupValue > 0.0 && qFuzzyIsNull(limInfValue + limSupValue))) {
+        return errorResult(QStringLiteral("Faixa bipolar: limites de corrente devem ser simetricos (ex.: -20 e 20 mA)."));
     }
 
     const bool rawInput = inputMode == AnalogInputMode::RawInt16
@@ -45,24 +49,21 @@ AnalogResult AnalogCalculator::calculate(
     const double slope = (limSupValue * rangeSpan) / currentSpan;
     const double bias = rangeSupValue - slope;
     const double scale = bias + slope;
-    // Original spreadsheet (Plan1 column C): positive counts INT(mA/20*32767), negative ROUNDDOWN(mA/20*32768).
-    constexpr double negativeFullScale = -double(RawMin);
+    // Original spreadsheet (Plan1 column C): positive counts INT(mA/20*32767); bipolar negative counts
+    // ROUNDDOWN(mA/20*32768), so -20 mA is -32768. Unipolar keeps 32767 on both sides (negative is out of scale).
+    const auto fullScale = [bipolar](double value) { return bipolar && value < 0.0 ? -double(RawMin) : double(RawMax); };
 
     double measuredValue = 0.0;
     double currentMa = 0.0;
     if (inputMode == AnalogInputMode::Measured) {
         measuredValue = inputValue;
         currentMa = ((measuredValue - rangeInfValue) * currentSpan / rangeSpan) + limInfValue;
-    } else if (inputMode == AnalogInputMode::CurrentMa) {
-        currentMa = inputValue;
-        measuredValue = ((currentMa - limInfValue) * rangeSpan / currentSpan) + rangeInfValue;
     } else {
-        // A count is what the SCADA reads, so the value is the SCADA formula; the current undoes the encoding
-        // (-32768 is -20 mA). Both agree within one count.
-        currentMa = inputValue * limSupValue / (inputValue < 0.0 ? negativeFullScale : RawMax);
-        measuredValue = bias + (scale - bias) * inputValue / RawMax;
+        // A typed count goes back through the same encoding; for counts >= 0 this equals the SCADA formula.
+        currentMa = inputMode == AnalogInputMode::CurrentMa ? inputValue : inputValue * limSupValue / fullScale(inputValue);
+        measuredValue = ((currentMa - limInfValue) * rangeSpan / currentSpan) + rangeInfValue;
     }
-    const double scaledRaw = std::trunc((currentMa / limSupValue) * (currentMa < 0.0 ? negativeFullScale : RawMax));
+    const double scaledRaw = std::trunc((currentMa / limSupValue) * fullScale(currentMa));
     // Huge ranges overflow to inf; report it instead of showing inf (same checks as the Python version).
     const struct {
         const char* name;
@@ -96,10 +97,10 @@ AnalogResult AnalogCalculator::calculate(
         .scale = scale,
         .rawInt = rawInt,
         .rangePercent = ((measuredValue - rangeInfValue) / rangeSpan) * 100.0,
-        .rawPercent = (static_cast<double>(rawInt) / RawMax) * 100.0,
-        // A bipolar transducer (negative lower limit) uses the whole INT16 range.
+        .rawPercent = (static_cast<double>(rawInt) / fullScale(rawInt)) * 100.0,
+        // Bipolar uses the whole INT16 range.
         .outOfScale = currentMa < currentLow || currentMa > currentHigh
-            || rawInt < (limInfValue < 0.0 ? RawMin : 0) || rawInt > RawMax,
+            || rawInt < (bipolar ? RawMin : 0) || rawInt > RawMax,
     };
 }
 
@@ -107,9 +108,6 @@ AnalogRange AnalogCalculator::rangeFromBiasScale(double bias, double scale, doub
 {
     if (qFuzzyIsNull(limSup)) {
         return {.ok = false, .error = QStringLiteral("Limite superior deve ser diferente de zero")};
-    }
-    if (bias == scale) {
-        return {.ok = false, .error = QStringLiteral("SCALE deve ser diferente de BIAS")};
     }
     // BIAS is the value at 0 mA and SCALE the value at the upper limit, so the line is unique:
     // 4-20 mA gives min = (4*BIAS + SCALE)/5, 0-20 mA gives min = BIAS, -20..20 mA gives min = 2*BIAS - SCALE.

@@ -66,7 +66,7 @@ Menus da janela principal:
 | Menu | O que faz |
 | --- | --- |
 | `NMR5 RTU > Grafico da escala` | Abre o grafico e a tabela de 5 pontos da calculadora analogica (igual ao botao `Grafico`). |
-| `NMR5 RTU > Limpar filtros/calculos` | Limpa o PTNO/BitByte, volta a calculadora para 4-20 mA unipolar, 0..100, `Medido` 50 e limpa a pesquisa. |
+| `NMR5 RTU > Limpar filtros/calculos` | Limpa o PTNO/BitByte, volta a calculadora para 4-20 mA unipolar (4 a 20), 0..100, `Medido` 50 e limpa a pesquisa. |
 | `Editar` | `Copiar valor`, `Copiar linha`, `Copiar linha com cabecalho` e `Selecionar tudo` da ultima tabela em que se clicou. |
 | `Tabelas > Canais e protocolos` | Abre a janela da tabela de canais e protocolos das UTRs. |
 | `Configuracoes > Tema` | Escolhe o tema: Gruvbox (padrao), Escuro, Claro, Cinza, Azul, Dracula. Fica gravado para a proxima vez. A bolinha colorida ao lado do botao `Ir` passa para o proximo tema. |
@@ -95,16 +95,17 @@ numero negativo ou campo vazio dao `Entrada invalida`. Espacos nas pontas sao ig
 Segue a planilha original "Escala de conversao entre a UTR e o SCADA". Nao ha botao `Calcular`: ao digitar em
 qualquer campo os outros sao recalculados na hora, e o que foi digitado nunca e apagado nem reescrito.
 
-1. `Transdutor`: `Tipo` `0-20 mA` ou `4-20 mA` e `Faixa` `Unipolar` (comeca em 0: corrente de 0 ou 4 a 20 mA,
-   `INT16` de 0 a 32767) ou `Bipolar` (tem - e +: transdutor 0-20 mA usado de -20 a +20 mA, `INT16` de -32768
-   a 32767). `Bipolar` so existe com 0-20 mA: escolher `Bipolar` passa o tipo para 0-20 mA e escolher 4-20 mA
-   volta para `Unipolar`. `Corrente` e `Faixa INT16` mostram os limites.
+1. `Transdutor`: `Tipo (mA)` `0-20`, `4-20` ou `Outro` e `Faixa` `Unipolar` (comeca em 0: corrente de 0 ou
+   4 a 20 mA, `INT16` de 0 a 32767) ou `Bipolar` (tem - e +: sempre -20 a +20 mA, tipo 0-20, `INT16` de
+   -32768 a 32767). Escolher `Bipolar` passa o tipo para 0-20 e escolher 4-20 volta para `Unipolar`. O tipo
+   preenche `Lim. inferior` e `Lim. superior`; limites digitados escolhem o tipo que bate (4 e 20 -> 4-20) ou
+   `Outro` (ex.: 1 e 5 mA). No bipolar os limites tem de ser simetricos. `Faixa INT16` mostra os limites.
 2. `Escala do equipamento`: `Range inf` e `Range sup` (valor de engenharia nos limites de corrente; no bipolar,
-   em -20 e +20 mA) e `BIAS` e `SCALE`. O par digitado por ultimo define a escala e o outro par acompanha:
-   - digitando a faixa, o app calcula `BIAS` e `SCALE` para cadastrar o ponto;
-   - digitando `BIAS` e `SCALE` (lidos do banco do SCADA), o app calcula a faixa. Com o tipo escolhido o
-     caminho e unico: 4-20 mA `max = SCALE`, `min = (4*BIAS + SCALE)/5`; 0-20 mA `min = BIAS`, `max = SCALE`;
-     bipolar `min = 2*BIAS - SCALE`, `max = SCALE`.
+   em -20 e +20 mA) e `BIAS` e `SCALE`. A faixa define a escala e `BIAS`/`SCALE` acompanham, para cadastrar o
+   ponto. Enquanto `BIAS` ou `SCALE` e digitado (lidos do banco do SCADA) e a faixa que acompanha, so onde o
+   caminho e unico e exato, com o tipo escolhido: 4-20 `max = SCALE`, `min = (4*BIAS + SCALE)/5`; 0-20
+   `min = BIAS`, `max = SCALE`; bipolar `min = 2*BIAS - SCALE`, `max = SCALE`. Com tipo `Outro` nao ha inverso
+   (o mesmo `BIAS`/`SCALE` serve para varias correntes): aparece o erro e a faixa nao muda.
 3. `Valor (UTR -> SCADA)`: `Medido` (engenharia), `mA`, `INT16` (-32768 a 32767) e `HEX16` (`0000` a `ffff`,
    com ou sem `0x`; acima de `7fff` e negativa). Qualquer um dos quatro pode ser digitado; os outros seguem.
    Ao mudar a escala ou o transdutor, o ultimo valor digitado fica e os outros sao recalculados.
@@ -115,9 +116,11 @@ corrente). `SCALE` nao e a inclinacao. Exemplos: 4-20 mA, 0..100 -> `BIAS` -25, 
 0..80 -> `BIAS` -20, `SCALE` 80; 0-20 mA, 0..100 -> `BIAS` 0, `SCALE` 100; bipolar -100..100 -> `BIAS` 0,
 `SCALE` 100.
 
-Contagem como na planilha: corrente positiva `INT(mA/20*32767)`, negativa `ROUNDDOWN(mA/20*32768)` (-20 mA =
--32768). `INT16` e `HEX16` digitados sao lidos como o SCADA le (formula acima); como a ida (engenharia ->
-`INT16`) trunca, a volta difere no maximo 1 contagem (ex.: 4-20 mA, 0..100: 75 -> 26213 -> 74.9977).
+Contagem como na planilha: corrente positiva `INT(mA/20*32767)`; no bipolar, negativa `ROUNDDOWN(mA/20*32768)`
+(-20 mA = -32768) e `INT16` negativo volta como `INT16*20/32768` mA. No unipolar a contagem negativa usa 32767
+e e `FORA ESCALA`. `INT16` e `HEX16` de 0 a 32767 dao o valor que o SCADA mostra (formula acima); como a ida
+(engenharia -> `INT16`) trunca, a volta difere no maximo 1 contagem (ex.: 4-20 mA, 0..100: 75 -> 26213 ->
+74.9977).
 
 A linha de status mostra `<mA> mA | <%> range | <%> raw`. Com corrente fora dos limites do transdutor ou
 contagem fora da `Faixa INT16` ela comeca com `FORA ESCALA` e fica em destaque; se a contagem nao cabe em 16
@@ -187,8 +190,8 @@ administrador foi feito na 1.3.0.
 - Enter no campo de PTNO/BitByte nao converte (use os botoes). BitByte -> PTNO so responde onde a conta e
   unica: BitByte de PseudoPoint (7000 a 8192) da sempre PTNO 0 com aviso, e BitByte impar ou de bloco vazio da
   erro.
-- `INT16`/`HEX16` -> engenharia e o valor que o SCADA mostra; engenharia -> `INT16` trunca, entao ida e volta
-  diferem ate 1 contagem.
+- Engenharia -> `INT16` trunca, entao ida e volta diferem ate 1 contagem. `BIAS`/`SCALE` -> faixa so com tipo
+  0-20 ou 4-20 (ou bipolar); com limites digitados (`Outro`) nao ha inverso.
 - Nao ha tema "do sistema": o tema e escolhido em `Configuracoes > Tema` (igual nos apps Java e Python).
 - CSV externo invalido e ignorado sem aviso (ver acima).
 - Debian: gerado e testado sem tela (offscreen) no WSL; macOS, Arch e arm64 nao fazem parte desta release.

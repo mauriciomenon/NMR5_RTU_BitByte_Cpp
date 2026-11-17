@@ -264,9 +264,26 @@ QVariantMap AppBackend::calculateAnalog(
     return analogResultMap(result);
 }
 
+QString AppBackend::transducerFor(const QString& limInf, const QString& limSup, const QString& polarity) const
+{
+    bool ok = false;
+    QString error;
+    const double low = parseDecimal(limInf, QStringLiteral("Limite inferior"), &ok, &error);
+    const double high = ok ? parseDecimal(limSup, QStringLiteral("Limite superior"), &ok, &error) : 0.0;
+    if (!ok || high != 20.0) {
+        return QStringLiteral("outro");
+    }
+    if (polarity == QStringLiteral("bipolar")) {
+        return low == -20.0 ? QStringLiteral("0-20") : QStringLiteral("outro");
+    }
+    return low == 4.0 ? QStringLiteral("4-20") : low == 0.0 ? QStringLiteral("0-20") : QStringLiteral("outro");
+}
+
 QVariantMap AppBackend::analogUpdate(
     const QString& transducer,
     const QString& polarity,
+    const QString& limInf,
+    const QString& limSup,
     const QString& rangeInf,
     const QString& rangeSup,
     const QString& bias,
@@ -276,28 +293,35 @@ QVariantMap AppBackend::analogUpdate(
     const QString& value) const
 {
     const bool bipolar = polarity == QStringLiteral("bipolar");
-    if (transducer != QStringLiteral("0-20") && transducer != QStringLiteral("4-20")) {
-        return makeError(QStringLiteral("Transdutor invalido."));
-    }
     if (!bipolar && polarity != QStringLiteral("unipolar")) {
-        return makeError(QStringLiteral("Faixa invalida."));
+        return makeError(QStringLiteral("Faixa invalida (unipolar ou bipolar)."));
     }
-    // Bipolar is the 0-20 mA transducer used from -20 to +20 mA (original spreadsheet, Plan1 B3).
-    if (bipolar && transducer != QStringLiteral("0-20")) {
-        return makeError(QStringLiteral("Bipolar so com transdutor 0-20 mA."));
+    if (transducer != QStringLiteral("0-20") && transducer != QStringLiteral("4-20") && transducer != QStringLiteral("outro")) {
+        return makeError(QStringLiteral("Transdutor invalido."));
     }
 
     ParsedAnalogInput parsed;
-    parsed.limInf = bipolar ? -20.0 : (transducer == QStringLiteral("4-20") ? 4.0 : 0.0);
-    parsed.limSup = 20.0;
     bool ok = false;
-    if (edited == QStringLiteral("bias_scale")) {
+    parsed.limInf = parseDecimal(limInf, QStringLiteral("Limite inferior"), &ok, &parsed.error);
+    if (ok) {
+        parsed.limSup = parseDecimal(limSup, QStringLiteral("Limite superior"), &ok, &parsed.error);
+    }
+    if (!ok) {
+        return makeError(parsed.error);
+    }
+    const bool fromBiasScale = edited == QStringLiteral("bias_scale");
+    if (fromBiasScale) {
         const double biasValue = parseDecimal(bias, QStringLiteral("BIAS"), &ok, &parsed.error);
         const double scaleValue = ok ? parseDecimal(scale, QStringLiteral("SCALE"), &ok, &parsed.error) : 0.0;
         if (!ok) {
             return makeError(parsed.error);
         }
-        const AnalogRange range = AnalogCalculator::rangeFromBiasScale(biasValue, scaleValue, parsed.limInf, parsed.limSup);
+        // Unique only for a known transducer: with typed limits the same BIAS/SCALE fit many current ranges.
+        if (!bipolar && transducer == QStringLiteral("outro")) {
+            return makeError(QStringLiteral("BIAS/SCALE -> Range so com transdutor 4-20 ou 0-20 mA escolhido."));
+        }
+        const double low = bipolar ? -20.0 : (transducer == QStringLiteral("4-20") ? 4.0 : 0.0);
+        const AnalogRange range = AnalogCalculator::rangeFromBiasScale(biasValue, scaleValue, low, 20.0);
         if (!range.ok) {
             return makeError(range.error);
         }
@@ -318,13 +342,14 @@ QVariantMap AppBackend::analogUpdate(
     }
 
     const AnalogResult result = AnalogCalculator::calculate(
-        parsed.limInf, parsed.limSup, parsed.rangeInf, parsed.rangeSup, parsed.inputValue, parsed.mode);
+        parsed.limInf, parsed.limSup, parsed.rangeInf, parsed.rangeSup, parsed.inputValue, parsed.mode, bipolar);
     if (!result.ok) {
         return makeError(result.error);
     }
     QVariantMap map = analogResultMap(result);
-    map.insert(QStringLiteral("rangeInfText"), g6(parsed.rangeInf));
-    map.insert(QStringLiteral("rangeSupText"), g6(parsed.rangeSup));
+    // A range derived from BIAS/SCALE keeps 10 digits, so the next edit does not drift (same as the Web app).
+    map.insert(QStringLiteral("rangeInfText"), QString::number(parsed.rangeInf, 'g', 10));
+    map.insert(QStringLiteral("rangeSupText"), QString::number(parsed.rangeSup, 'g', 10));
     map.insert(QStringLiteral("rangeInf"), parsed.rangeInf);
     map.insert(QStringLiteral("rangeSup"), parsed.rangeSup);
     map.insert(QStringLiteral("limInf"), parsed.limInf);
@@ -332,15 +357,14 @@ QVariantMap AppBackend::analogUpdate(
     map.insert(QStringLiteral("rawMin"), bipolar ? AnalogCalculator::RawMin : 0);
     map.insert(QStringLiteral("rawIntText"), formatRawHex(result.rawInt) == QStringLiteral("--")
             ? QStringLiteral("--") : QString::number(result.rawInt));
-    map.insert(QStringLiteral("limitsText"), QStringLiteral("%1 a %2 mA").arg(parsed.limInf).arg(parsed.limSup));
 
     // Five points of the spreadsheet table (Plan1 rows 12-16): min, 25%, 50%, 75%, max of the range. Bipolar
     // with a range symmetric around BIAS gives -max, -50%, BIAS, +50%, max as in the spreadsheet.
     QVariantList points;
     for (int step = 0; step <= 4; ++step) {
-        const double eng = parsed.rangeInf + (parsed.rangeSup - parsed.rangeInf) * step / 4.0;
+        const double eng = step == 4 ? parsed.rangeSup : parsed.rangeInf + (parsed.rangeSup - parsed.rangeInf) * step / 4.0;
         const AnalogResult point = AnalogCalculator::calculate(
-            parsed.limInf, parsed.limSup, parsed.rangeInf, parsed.rangeSup, eng, AnalogInputMode::Measured);
+            parsed.limInf, parsed.limSup, parsed.rangeInf, parsed.rangeSup, eng, AnalogInputMode::Measured, bipolar);
         // What the SCADA shows for that count: eng = BIAS + (SCALE - BIAS) * INT16 / 32767.
         const double scada = point.bias + (point.scale - point.bias) * point.rawInt / AnalogCalculator::RawMax;
         points.append(QVariantMap{

@@ -40,7 +40,8 @@ public:
         double rangeInf,
         double rangeSup,
         double inputValue,
-        AnalogInputMode inputMode);
+        AnalogInputMode inputMode,
+        bool bipolar = false);
 
     // Inverse path: engineering range from BIAS and SCALE (read from the SCADA database) for a known transducer.
     [[nodiscard]] static AnalogRange rangeFromBiasScale(double bias, double scale, double limInf, double limSup);

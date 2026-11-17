@@ -147,15 +147,20 @@ void WindowTests::calculatorFieldsFollowTheEditedOne()
     QCOMPARE(fieldText(window, "fieldMeasured"), QStringLiteral("75"));
     QCOMPARE(fieldText(window, "fieldCurrent"), QStringLiteral("15.8333"));
 
-    // Bipolar forces the 0-20 mA transducer; the range follows the typed BIAS/SCALE (min = 2*BIAS - SCALE).
+    // Bipolar forces 0-20 mA (-20..20); the range stays and BIAS/SCALE follow it (BIAS = center).
     QVERIFY(QMetaObject::invokeMethod(window, "setPolarity", Q_ARG(QVariant, QStringLiteral("bipolar"))));
     QCOMPARE(window->property("transducer").toString(), QStringLiteral("0-20"));
-    QCOMPARE(fieldText(window, "fieldRangeInf"), QStringLiteral("-140"));
-    QCOMPARE(fieldText(window, "fieldBias"), QStringLiteral("-20"));
-    // 4-20 mA forces unipolar.
+    QCOMPARE(fieldText(window, "fieldLimInf"), QStringLiteral("-20"));
+    QCOMPARE(fieldText(window, "fieldRangeInf"), QStringLiteral("4"));
+    QCOMPARE(fieldText(window, "fieldBias"), QStringLiteral("52"));
+    QCOMPARE(fieldText(window, "fieldScale"), QStringLiteral("100"));
+    QCOMPARE(fieldText(window, "fieldCurrent"), QStringLiteral("9.58333"));
+    // 4-20 mA goes back to unipolar.
     QVERIFY(QMetaObject::invokeMethod(window, "setTransducer", Q_ARG(QVariant, QStringLiteral("4-20"))));
     QCOMPARE(window->property("polarity").toString(), QStringLiteral("unipolar"));
+    QCOMPARE(fieldText(window, "fieldLimInf"), QStringLiteral("4"));
     QCOMPARE(fieldText(window, "fieldRangeInf"), QStringLiteral("4"));
+    QCOMPARE(fieldText(window, "fieldBias"), QStringLiteral("-20"));
 
     // Half-typed value: the error goes to the status line and no field is cleared.
     QVERIFY(type(window, "fieldInt16", QStringLiteral("-")));
@@ -174,6 +179,18 @@ void WindowTests::calculatorFieldsFollowTheEditedOne()
     QCOMPARE(fieldText(window, "fieldInt16"), QStringLiteral("26213"));
     QCOMPARE(fieldText(window, "fieldMeasured"), QStringLiteral("74.9977"));
     QCOMPARE(fieldText(window, "fieldHex16"), QStringLiteral("0x6665"));
+
+    // Typed limits that match no transducer: "outro", and BIAS/SCALE give no range (not unique).
+    QVERIFY(type(window, "fieldLimInf", QStringLiteral("2")));
+    QCOMPARE(window->property("transducer").toString(), QStringLiteral("outro"));
+    QVERIFY(type(window, "fieldBias", QStringLiteral("-5")));
+    QVERIFY(fieldText(window, "analogStatus").contains(QStringLiteral("so com transdutor")));
+    QCOMPARE(fieldText(window, "fieldBias"), QStringLiteral("-5"));
+    QCOMPARE(fieldText(window, "fieldRangeInf"), QStringLiteral("0"));
+    // Limits 4 and 20 typed again: back to 4-20 mA, and BIAS/SCALE follow the range.
+    QVERIFY(type(window, "fieldLimInf", QStringLiteral("4")));
+    QCOMPARE(window->property("transducer").toString(), QStringLiteral("4-20"));
+    QCOMPARE(fieldText(window, "fieldBias"), QStringLiteral("-25"));
 }
 
 void WindowTests::chartWindowOpens()

@@ -7,11 +7,13 @@ Formato: secoes por versao, mais recente primeiro. Versao: `scripts/VERSION` (fo
 Calculadora analogica v2, como a planilha original "Escala de conversao entre a UTR e o SCADA".
 
 ### Adicionado
-- `Transdutor`: tipo `0-20 mA` ou `4-20 mA` e faixa `Unipolar` (comeca em 0) ou `Bipolar` (tem - e +: 0-20 mA
-  usado de -20 a +20 mA, `INT16` de -32768 a 32767). Bipolar so com 0-20 mA, como na planilha.
+- `Transdutor`: tipo `0-20`, `4-20` ou `Outro` (limites digitados) e faixa `Unipolar` (comeca em 0) ou
+  `Bipolar` (tem - e +: sempre -20 a +20 mA, tipo 0-20, `INT16` de -32768 a 32767). Escolher `Bipolar` passa
+  para 0-20; escolher 4-20 com `Bipolar` volta para `Unipolar`. Bipolar exige limites simetricos.
 - Caminho inverso: digitando `BIAS` e `SCALE` (do banco do SCADA) o app calcula a faixa de engenharia. So onde a
   conta e unica e exata, com o tipo escolhido: 4-20 mA `max = SCALE`, `min = (4*BIAS + SCALE)/5`; 0-20 mA
-  `min = BIAS`, `max = SCALE`; bipolar `min = 2*BIAS - SCALE`. `BIAS` igual a `SCALE` da erro.
+  `min = BIAS`, `max = SCALE`; bipolar `min = 2*BIAS - SCALE`. Com `Outro` nao ha inverso (erro, faixa nao
+  muda). Mesma regra e mesmos vetores de teste do app Web 0.2.0.
 - `Medido`, `mA`, `INT16` e `HEX16` sao todos editaveis: digitar em um recalcula os outros na hora. O que o
   usuario digitou nunca e apagado nem reescrito; valor invalido so mostra o erro na linha de status.
 - Grafico da escala (botao `Grafico` e menu `NMR5 RTU > Grafico da escala`): reta do SCADA (engenharia x `INT16`,
@@ -22,18 +24,19 @@ Calculadora analogica v2, como a planilha original "Escala de conversao entre a 
 ### Alterado
 - Titulo da janela: `NMR5 RTU BitByte 1.4.0 - C++` (era `NMR5 RTU BitByte (C++) 1.3.2`). Nome de instalacao,
   pasta, atalho e pacotes nao mudam.
-- Os campos `Lim. inferior`/`Lim. superior`, os botoes `0-20 mA`/`4-20 mA`, a `Entrada`, o `Valor` e o botao
-  `Calcular` sairam: os limites vem do transdutor e cada campo e entrada e resultado ao mesmo tempo.
-- Contagem negativa como na planilha: `ROUNDDOWN(mA/20*32768)` (-20 mA = -32768; antes -32767). `INT16`
-  digitado negativo volta a mA pela mesma regra e o valor de engenharia e o que o SCADA mostra
-  (`BIAS + (SCALE - BIAS) * INT16 / 32767`). Contagens positivas nao mudam.
-- No bipolar, contagem negativa nao e `FORA ESCALA`.
+- Os botoes `0-20 mA`/`4-20 mA`, a `Entrada`, o `Valor` e o botao `Calcular` sairam: o tipo preenche os
+  limites e cada campo e entrada e resultado ao mesmo tempo. `Lim. inferior`/`Lim. superior` continuam
+  editaveis.
+- Bipolar, como na planilha: corrente negativa `ROUNDDOWN(mA/20*32768)` (-20 mA = -32768) e `INT16` negativo
+  volta como `INT16*20/32768` mA (-32768 = -20 mA, -100%); contagem negativa nao e `FORA ESCALA`. Unipolar
+  nao muda (32767 dos dois lados).
 - Valores iniciais da calculadora: 4-20 mA unipolar, 0..100, `Medido` 50 (`BIAS` -25, `SCALE` 100).
 
 ### Testes
-- Vetores da planilha (unipolar 0..80 e bipolar -80..80), caminho inverso nos tres transdutores, erros do
-  inverso, os quatro campos de valor, ida e volta engenharia -> `INT16` -> engenharia dentro de 1 contagem, e
-  teste da janela que digita nos campos e confere que nada do que foi digitado e apagado.
+- Vetores da planilha (unipolar 0..80 e bipolar -80..80) e do app Web 0.2.0 (INT16 de -20 a 20 mA a cada
+  0,1 mA, -32768 bipolar, -10 mA unipolar, 6553 e 7fff), caminho inverso nos tres transdutores e sem inverso
+  com `Outro`, erros, os quatro campos de valor, ida e volta engenharia -> `INT16` -> engenharia dentro de 1
+  contagem, e teste da janela que digita nos campos e confere que nada do que foi digitado e apagado.
 
 ## 1.3.2 - 2026-11-16
 
