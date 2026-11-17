@@ -30,6 +30,11 @@ ApplicationWindow {
     property string pointInput: ""
     property string pointResult: "Resultado"
     property string pointNote: ""
+    // The only place for the names of the two converter fields (buttons, placeholder, legend, tooltips).
+    readonly property string ptnoName: "PTNO"
+    readonly property string bitbyteName: "BitByte"
+    readonly property string ptnoLabel: ptnoName + " (endereco IEC = BITBYT no banco)"
+    readonly property string bitbyteLabel: bitbyteName + " (ponto NM = PNTNO no banco)"
     // Analog calculator: every field is editable and the others follow the one the user edits; the typed
     // text is never replaced. transducer "0-20", "4-20" or "outro" (typed limits).
     property string transducer: "4-20"
@@ -472,7 +477,7 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             Layout.preferredHeight: 34
                             objectName: "pointField"
-                            placeholderText: "Digite PTNO ou BitByte"
+                            placeholderText: "Digite " + root.ptnoName + " ou " + root.bitbyteName
                             text: root.pointInput
                             onTextChanged: root.pointInput = text
                         }
@@ -507,16 +512,14 @@ ApplicationWindow {
                         }
                     }
 
-                    Text {
+                    // Notes use the style of the table notes (DataPanel): Label, app font, wrapped.
+                    Label {
                         objectName: "pointNote"
                         Layout.fillWidth: true
                         visible: text.length > 0
                         text: root.pointNote
-                        color: Theme.colors.mutedText
-                        font.pixelSize: 11
+                        color: Theme.colors.text
                         wrapMode: Text.WordWrap
-                        Accessible.role: Accessible.StaticText
-                        Accessible.name: text
                     }
 
                     RowLayout {
@@ -524,46 +527,49 @@ ApplicationWindow {
                         spacing: 16
                         Button {
                             objectName: "toBitbyteButton"
-                            text: "BitByte"
+                            text: root.bitbyteName
                             Layout.preferredWidth: 96
                             Layout.preferredHeight: 28
                             onClicked: convertPoint(true)
-                            ToolTip.text: "O numero digitado e um PTNO (endereco IEC = BITBYT no banco); calcula o BitByte (ponto NM = PNTNO no banco)"
+                            ToolTip.text: "O numero digitado e um " + root.ptnoLabel + "; calcula o " + root.bitbyteLabel
                             ToolTip.visible: hovered
                             ToolTip.delay: 400
                         }
                         Button {
                             objectName: "toPtnoButton"
-                            text: "PTNO"
+                            text: root.ptnoName
                             Layout.preferredWidth: 96
                             Layout.preferredHeight: 28
                             onClicked: convertPoint(false)
-                            ToolTip.text: "O numero digitado e um BitByte (ponto NM = PNTNO no banco); calcula o PTNO (endereco IEC = BITBYT no banco)"
+                            ToolTip.text: "O numero digitado e um " + root.bitbyteLabel + "; calcula o " + root.ptnoLabel
                             ToolTip.visible: hovered
                             ToolTip.delay: 400
                         }
                     }
 
                     // The field names are swapped relative to the database: say which column is which.
-                    Text {
+                    Label {
                         objectName: "pointLegend"
                         Layout.fillWidth: true
-                        text: "PTNO (endereco IEC = BITBYT no banco)\nBitByte (ponto NM = PNTNO no banco)"
+                        text: root.ptnoLabel + "\n" + root.bitbyteLabel
                         color: Theme.colors.mutedText
-                        font.pixelSize: 11
+                        horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.WordWrap
-                        Accessible.role: Accessible.StaticText
-                        Accessible.name: text
                     }
-                    Text {
-                        objectName: "pointScopeNote"
-                        Layout.fillWidth: true
-                        text: "Regra da Secao 21 do SDRM (IEC-870-5 nao balanceado). Vale para as UTRs padrao. Nao vale para SEMD1, SEMD3, SEMD4, CAG60 e UTRCLP (numeracao propria: consultar o banco), nem para UTRs pseudo (CCR*, UTRRTC*, UTRDTS*, UTRCMD, UTRDUP, UTRIDB, UTRIBCAL, AGC*, STAUTR: BITBYT = 0). Nas UTRs CD01, ECCANDE (em parte), 765kV-P e 765kV-A os pontos 4WAY usam PNTNO = 4096 + 2 x (BITBYT - 25000)."
-                        color: Theme.colors.mutedText
-                        font.pixelSize: 11
-                        wrapMode: Text.WordWrap
-                        Accessible.role: Accessible.StaticText
-                        Accessible.name: text
+
+                    SectionBox {
+                        title: "Alcance da regra"
+                        implicitHeight: scopeNote.implicitHeight + 40
+                        Label {
+                            id: scopeNote
+                            objectName: "pointScopeNote"
+                            x: 12
+                            y: 10
+                            width: parent.width - 24
+                            text: "Regra da Secao 21 do SDRM (IEC-870-5 nao balanceado). Vale para as UTRs padrao. Nao vale para SEMD1, SEMD3, SEMD4, CAG60 e UTRCLP (numeracao propria: consultar o banco), nem para UTRs pseudo (CCR*, UTRRTC*, UTRDTS*, UTRCMD, UTRDUP, UTRIDB, UTRIBCAL, AGC*, STAUTR: BITBYT = 0). Nas UTRs CD01, ECCANDE (em parte), 765kV-P e 765kV-A os pontos 4WAY usam PNTNO = 4096 + 2 x (BITBYT - 25000)."
+                            color: Theme.colors.text
+                            wrapMode: Text.WordWrap
+                        }
                     }
                 }
 
@@ -842,6 +848,8 @@ ApplicationWindow {
                     leftInset: 0
                     rightInset: 0
                     text: ""
+                    objectName: "themeButton"
+                    Accessible.name: "Tema"
                     ToolTip.text: "Tema"
                     ToolTip.visible: hovered
                     ToolTip.delay: 400
