@@ -5,6 +5,7 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
+#include <QQuickWindow>
 #include <QtGlobal>
 
 namespace
@@ -31,6 +32,11 @@ QString buildLabel()
 
 int main(int argc, char* argv[])
 {
+    // Crisp text on HiDPI screens: the exact screen scale (125%, 150%...) instead of a rounded one, and glyphs
+    // rasterized by the platform at that scale instead of scaled distance-field glyphs. Qt 6 makes the process
+    // per-monitor DPI aware (v2) on Windows by itself.
+    QGuiApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
+    QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
     QGuiApplication app(argc, argv);
     QGuiApplication::setOrganizationName(QStringLiteral("NMR5"));
     QGuiApplication::setApplicationName(QStringLiteral("NMR5 RTU"));

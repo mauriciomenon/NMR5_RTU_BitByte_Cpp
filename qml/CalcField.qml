@@ -7,7 +7,6 @@ TextField {
     Layout.preferredHeight: 30
     selectByMouse: true
     color: Theme.colors.text
-    font.pixelSize: 12
     horizontalAlignment: Text.AlignRight
     leftPadding: 8
     rightPadding: 8

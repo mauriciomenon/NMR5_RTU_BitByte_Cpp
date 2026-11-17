@@ -4,7 +4,7 @@ import QtQuick.Layouts
 RowLayout {
     property string label: ""
     property string value: ""
-    property int labelWidth: 86
+    property int labelWidth: 104
     property int valueWidth: 132
     Layout.fillWidth: false
     Layout.preferredWidth: labelWidth + valueWidth + spacing

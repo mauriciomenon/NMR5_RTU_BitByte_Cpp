@@ -18,7 +18,7 @@ teste nos cinco apps (Web, Python, Java, C++ e Rust).
 
 ### Adicionado
 - Ajuda > Guia NMR5: o guia dos pontos analogicos e digitais (o mesmo nos cinco apps), numa janela propria que nao
-  bloqueia a principal; abrir de novo traz a mesma janela para frente.
+  bloqueia a principal e abre no inicio do guia; abrir de novo traz a mesma janela para frente.
 
 ### Alterado
 - Nomes alinhados ao banco e ao SDRM: o antigo campo PTNO e o BITBYT; o antigo BitByte e o PNTNO.
@@ -32,6 +32,9 @@ teste nos cinco apps (Web, Python, Java, C++ e Rust).
 - Sairam da tela a dica dos grupos de cabos e a frase sobre Baud/IP na janela de canais. Observacao das UTRs:
   "Obs.: UTR506 e UTR506-1 utilizam o protocolo IEC 60870-5-104 (TCP); os valores de Link mantidos sao os do
   enlace anterior." No grafico da escala, `eng` virou `ENG` (dica: "Unidades de Engenharia").
+- Rotulos, valores e linha de status da calculadora na mesma fonte do resto do app (antes menores).
+- Texto mais nitido em telas com escala (125%, 150%): escala exata da tela e fonte desenhada pelo sistema. O `?` do
+  conversor tem a altura de uma linha do texto ao lado.
 - Licenca: GPL v2 ou posterior (antes: sem licenca). `LICENSE` com o texto da GPL v2, linha `Licenca` no `Sobre`;
   o zip, o exe unico, o instalador, o `.run` e o `.deb` levam o `LICENSE` (o `.deb` tambem
   `/usr/share/doc/nmr5-rtu-bitbyte-cpp/copyright`).

@@ -5,6 +5,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QFont>
 #include <QGuiApplication>
 #include <QImage>
 #include <QQmlApplicationEngine>
@@ -214,12 +215,15 @@ void WindowTests::pointConverterShowsResultAndNotes()
     auto* hint = window->findChild<QObject*>(QStringLiteral("scopeHint"));
     QVERIFY(hint);
     QCOMPARE(hint->property("text").toString(), QStringLiteral("?"));
+    // About one line of the note text high, not a big icon.
+    auto* hintItem = qobject_cast<QQuickItem*>(hint);
+    QTRY_VERIFY(hintItem->height() > 0);
+    QVERIFY2(hintItem->height() <= 20 && hintItem->width() == hintItem->height(), qPrintable(QString::number(hintItem->height())));
     auto* tip = window->findChild<QObject*>(QStringLiteral("scopeTip"));
     QVERIFY(tip);
     QCOMPARE(tip->property("text").toString(),
-        QStringLiteral("Nao vale para SEMD1, SEMD3, SEMD4, CAG60, UTRCLP e UTRs pseudo (CCR*, UTRRTC*, UTRDTS*, UTRCMD, "
-                       "UTRDUP, UTRIDB, UTRIBCAL, AGC*, STAUTR). CD01, ECCANDE, 765kV-P e 765kV-A: 4WAY com PNTNO = "
-                       "4096 + 2 x (BITBYT - 25000)."));
+        QStringLiteral("Excecoes: SEMD1, SEMD3, SEMD4, CAG60, UTRCLP e UTRs pseudo. 4WAY de CD01, ECCANDE e 765kV: "
+                       "numeracao propria."));
     QVERIFY(!tip->property("visible").toBool());
     QVERIFY(QMetaObject::invokeMethod(hint, "clicked"));
     QTRY_VERIFY(tip->property("visible").toBool());
@@ -302,6 +306,17 @@ void WindowTests::converterTextsOnceAndNoOldNames()
     QCOMPARE(buttonCount(calcColumn, QStringLiteral("Limpar")), 1);
     QCOMPARE(buttonCount(calcColumn, QStringLiteral("?")), 1);
     QCOMPARE(buttonCount(calcColumn, QStringLiteral("x")), 0);
+
+    // Calculator labels, values and status use the base font of the app, like the converter note.
+    const auto fontOf = [window](const char* name) {
+        QObject* item = window->findChild<QObject*>(QLatin1String(name));
+        return item ? item->property("font").value<QFont>() : QFont();
+    };
+    const QFont base = fontOf("pointScopeNote");
+    for (const char* name : {"pointLabel", "analogStatus", "fieldMeasured", "pointResult"}) {
+        const QFont font = fontOf(name);
+        QVERIFY2(font.pointSizeF() == base.pointSizeF() && font.pixelSize() == base.pixelSize(), name);
+    }
 }
 
 // Ajuda > Guia NMR5: a non-modal window, one instance, with guia.html and its 11 figures from the resources.
@@ -331,6 +346,11 @@ void WindowTests::guideOpensNonModal()
     auto* text = guide->findChild<QQuickItem*>(QStringLiteral("guideText"));
     QVERIFY(text);
     QVERIFY(text->property("length").toInt() > 10000);
+    // A new guide opens at the top.
+    auto* guideScroll = guide->findChild<QQuickItem*>(QStringLiteral("guideScroll"));
+    QVERIFY(guideScroll);
+    QTest::qWait(300);
+    QCOMPARE(guideScroll->property("contentY").toReal(), 0.0);
 
     // Every figure is in the resources at 1x (the size the page asks for) and at 2x.
     const QRegularExpression imagePattern(QStringLiteral("<img src=\"([^\"]+)\" width=\"(\\d+)\" height=\"(\\d+)\""));

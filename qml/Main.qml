@@ -34,7 +34,7 @@ ApplicationWindow {
     property string pointValue: "--"
     property string pointTitle: ""
     property string pointMessage: ""
-    readonly property string scopeExceptions: "Nao vale para SEMD1, SEMD3, SEMD4, CAG60, UTRCLP e UTRs pseudo (CCR*, UTRRTC*, UTRDTS*, UTRCMD, UTRDUP, UTRIDB, UTRIBCAL, AGC*, STAUTR). CD01, ECCANDE, 765kV-P e 765kV-A: 4WAY com PNTNO = 4096 + 2 x (BITBYT - 25000)."
+    readonly property string scopeExceptions: "Excecoes: SEMD1, SEMD3, SEMD4, CAG60, UTRCLP e UTRs pseudo. 4WAY de CD01, ECCANDE e 765kV: numeracao propria."
     // Analog calculator: every field is editable and the others follow the one the user edits; the typed
     // text is never replaced. transducer "0-20", "4-20" or "outro" (typed limits).
     property string transducer: "4-20"
@@ -313,6 +313,10 @@ ApplicationWindow {
     function showGuide() {
         if (guideText.length === 0) {
             guideText.text = backend.guideHtml()
+            // A new guide opens at the top (the first layout passes can move the view).
+            guideText.cursorPosition = 0
+            guideScroll.contentY = 0
+            Qt.callLater(function() { guideScroll.contentY = 0 })
         }
         guideWindow.show()
         guideWindow.raise()
@@ -573,6 +577,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 6
                         Label {
+                            id: scopeNote
                             objectName: "pointScopeNote"
                             Layout.fillWidth: true
                             Layout.maximumWidth: 294
@@ -585,8 +590,14 @@ ApplicationWindow {
                             objectName: "scopeHint"
                             // A click (or UI Automation Invoke) keeps the tooltip open; hover and focus show it too.
                             property bool pinned: false
-                            Layout.preferredWidth: 20
-                            Layout.preferredHeight: 20
+                            // One line of the note text high (about 1 em), never a big icon next to it.
+                            readonly property int side: Math.max(14, Math.ceil(scopeMetrics.height))
+                            FontMetrics {
+                                id: scopeMetrics
+                                font: scopeNote.font
+                            }
+                            Layout.preferredWidth: side
+                            Layout.preferredHeight: side
                             Layout.alignment: Qt.AlignVCenter
                             padding: 0
                             text: "?"
@@ -595,13 +606,15 @@ ApplicationWindow {
                             onClicked: pinned = !pinned
                             onHoveredChanged: if (!hovered) pinned = false
                             background: Rectangle {
-                                radius: 10
+                                radius: scopeHint.side / 2
                                 color: scopeHint.down || scopeHint.pinned ? Theme.colors.activeBg : Theme.colors.buttonBg
                                 border.color: scopeHint.visualFocus ? Theme.colors.accent : Theme.colors.inputBorder
                             }
                             contentItem: Text {
                                 text: scopeHint.text
                                 color: scopeHint.down || scopeHint.pinned ? Theme.colors.activeText : Theme.colors.text
+                                font.family: scopeNote.font.family
+                                font.pixelSize: Math.round(scopeHint.side * 0.75)
                                 font.bold: true
                                 horizontalAlignment: Text.AlignHCenter
                                 verticalAlignment: Text.AlignVCenter
@@ -754,7 +767,6 @@ ApplicationWindow {
                                             Layout.preferredHeight: 30
                                             text: modelData[1]
                                             Accessible.name: modelData[2]
-                                            font.pixelSize: 11
                                             spacing: 4
                                             checked: root[choiceRow.modelData.key] === modelData[0]
                                             onClicked: choiceRow.modelData.key === "transducer"
@@ -903,7 +915,7 @@ ApplicationWindow {
                                 objectName: "analogStatus"
                                 Accessible.name: "Status"
                                 Layout.fillWidth: false
-                                Layout.preferredWidth: 228
+                                Layout.preferredWidth: 244
                                 Layout.preferredHeight: 44
                                 Layout.topMargin: 2
                                 readOnly: true
@@ -915,7 +927,6 @@ ApplicationWindow {
                                 rightPadding: 8
                                 topPadding: 4
                                 bottomPadding: 4
-                                font.pixelSize: 12
                                 text: analogResult.ok ? analogResult.status : (analogResult.message || "")
                                 color: analogResult.outOfScale ? Theme.colors.warning : Theme.colors.summaryText
                                 background: Rectangle { color: Theme.colors.labelBg }

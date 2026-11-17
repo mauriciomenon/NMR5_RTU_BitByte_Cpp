@@ -8,7 +8,6 @@ TextField {
     readOnly: true
     selectByMouse: true
     color: Theme.colors.resultText
-    font.pixelSize: 12
     leftPadding: 10
     rightPadding: 10
     horizontalAlignment: Text.AlignRight
