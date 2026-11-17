@@ -21,6 +21,9 @@ void expectNear(double actual, double expected, double epsilon)
         .arg(actual, 0, 'f', 6)));
 }
 
+const QString pseudoNote = QStringLiteral("Faixa de pseudo ponto (7000-8192): nas UTRs padrao nao ha endereco IEC "
+    "(BITBYT = 0). SEMD1, SEMD3 e SEMD4 tem pontos reais nesta faixa: consultar o banco.");
+
 } // namespace
 
 class CalculatorTests final : public QObject {
@@ -55,6 +58,8 @@ private slots:
     void pointReverseBoundaries();
     void pointGapValues();
     void pointRoundTrip();
+    void sostatVectors();
+    void sostatNoRegression();
     void cableTableMatchesSourceDocument();
     void analogEdgeParityWithPython();
     void inputGrammar();
@@ -357,7 +362,7 @@ void CalculatorTests::pointDigital()
     const PointResult ptno = PointCalculator::ptnoFromBitbyte(QStringLiteral("0"));
     QVERIFY(ptno.ok);
     QCOMPARE(ptno.value, 10000);
-    QCOMPARE(ptno.message, QStringLiteral("2WAY sem timestamp"));
+    QCOMPARE(ptno.message, QStringLiteral("2WAY sem timestamp (Secao 21)"));
 
     const PointResult invalid = PointCalculator::ptnoFromBitbyte(QStringLiteral("1"));
     QVERIFY(!invalid.ok);
@@ -395,7 +400,7 @@ void CalculatorTests::pointPseudoAndInvalidText()
     const PointResult ptno = PointCalculator::ptnoFromBitbyte(QStringLiteral("7000"));
     QVERIFY(ptno.ok);
     QCOMPARE(ptno.value, 0);
-    QCOMPARE(ptno.message, QStringLiteral("PseudoPoint retorna PTNO 0"));
+    QCOMPARE(ptno.message, pseudoNote);
 
     const PointResult invalid = PointCalculator::bitbyteFromPtno(QStringLiteral("abc"));
     QVERIFY(!invalid.ok);
@@ -786,13 +791,13 @@ void CalculatorTests::pointReverseBoundaries()
 void CalculatorTests::pointGapValues()
 {
     const QString outOfRange = QStringLiteral("Entrada fora dos intervalos validos");
-    for (const int ptno : {2048, 9999, 11024, 14999, 16024, 24999, 25064, 35999, 36064, 36087, 36096, 65535}) {
+    for (const int ptno : {2048, 9999, 11024, 14999, 16024, 19999, 20256, 24999, 25256, 32999, 33256, 35999, 36256, 65535}) {
         const PointResult result = PointCalculator::bitbyteFromPtno(QString::number(ptno));
         QVERIFY2(!result.ok, qPrintable(QString::number(ptno)));
         QCOMPARE(result.message, outOfRange);
     }
     for (const int bitbyte : {
-            2047, 4096, 4607, 4616, 4623, 4728, 5631, 5640, 5752, 5807, 5816, 6999, 8193, 65535}) {
+            2047, 4104, 4607, 4616, 4623, 4728, 5631, 5640, 5752, 5807, 5816, 6136, 6144, 6999, 8193, 65535}) {
         const PointResult result = PointCalculator::ptnoFromBitbyte(QString::number(bitbyte));
         QVERIFY2(!result.ok, qPrintable(QString::number(bitbyte)));
         QCOMPARE(result.message, outOfRange);
@@ -806,8 +811,8 @@ void CalculatorTests::pointRoundTrip()
         int last;
     };
     for (const Range& range : {
-            Range{10000, 11023}, Range{15000, 16023}, Range{25000, 25063},
-            Range{36000, 36063}, Range{36088, 36095}}) {
+            Range{10000, 11023}, Range{15000, 16023}, Range{20000, 20255}, Range{25000, 25255},
+            Range{33000, 33255}, Range{36000, 36255}}) {
         int previous = -1;
         for (int ptno = range.first; ptno <= range.last; ++ptno) {
             const PointResult forward = PointCalculator::bitbyteFromPtno(QString::number(ptno));
@@ -819,6 +824,134 @@ void CalculatorTests::pointRoundTrip()
             QCOMPARE(reverse.value, ptno);
         }
     }
+}
+
+namespace {
+
+constexpr int E = -1; // error expected
+
+struct SostatVector {
+    int input;
+    int expected;
+};
+
+// AUDITORIA_SOSTAT.md 6.2: PTNO (IEC address, column BITBYT) -> BitByte (NM point, column PNTNO).
+constexpr SostatVector kForwardVectors[] = {
+    {10000, 0}, {10001, 2}, {10590, 1180}, {11023, 2046}, {11024, E},
+    {15000, 2048}, {15134, 2316}, {16023, 4094}, {16024, E},
+    {20000, 4096}, {20007, 4103}, {20008, 4112}, {20064, 4224}, {20255, 4599}, {20256, E},
+    {25000, 4608}, {25007, 4615}, {25008, 4624}, {25063, 4727}, {25064, 4736}, {25133, 4869}, {25143, 4887},
+    {25255, 5111}, {25256, E},
+    {33000, 5120}, {33008, 5136}, {33255, 5623}, {33256, E},
+    {36000, 5632}, {36023, 5671}, {36063, 5751}, {36064, 5760}, {36086, 5798}, {36087, 5799}, {36088, 5808},
+    {36094, 5814}, {36095, 5815}, {36255, 6135}, {36256, E},
+    {0, 0}, {1, 1}, {156, 156}, {2047, 2047},
+    {2048, E}, {9999, E}, {40000, E}, {66817, E},
+};
+
+// AUDITORIA_SOSTAT.md 6.3: BitByte -> PTNO.
+constexpr SostatVector kReverseVectors[] = {
+    {0, 10000}, {2, 10001}, {1180, 10590}, {2046, 11023}, {1, E}, {2047, E}, {2049, E}, {4095, E},
+    {2048, 15000}, {2316, 15134}, {4094, 16023},
+    {4096, 20000}, {4103, 20007}, {4104, E}, {4112, 20008}, {4599, 20255}, {4600, E},
+    {4608, 25000}, {4615, 25007}, {4616, E}, {4624, 25008}, {4727, 25063}, {4728, E}, {4736, 25064},
+    {4869, 25133}, {4887, 25143}, {5111, 25255}, {5112, E},
+    {5120, 33000}, {5127, 33007}, {5128, E}, {5136, 33008}, {5623, 33255},
+    {5632, 36000}, {5671, 36023}, {5751, 36063}, {5752, E}, {5760, 36064}, {5798, 36086}, {5799, 36087},
+    {5808, 36088}, {5814, 36094}, {5815, 36095}, {5816, E}, {6135, 36255}, {6136, E},
+    {6144, E}, {6999, E}, {7000, 0}, {7934, 0}, {8192, 0}, {8193, E},
+};
+
+// The rule up to 1.4.0, kept only to prove that no answer that was a number changed.
+int oldBitbyteFromPtno(int x)
+{
+    if (x >= 0 && x <= 2047) return x;
+    if (x >= 10000 && x <= 11023) return (x - 10000) * 2;
+    if (x >= 15000 && x <= 16023) return (x - 15000) * 2 + 2048;
+    if (x >= 25000 && x <= 25063) return ((x - 25000) / 8) * 16 + (x - 25000) % 8 + 4608;
+    if (x >= 36000 && x <= 36063) return ((x - 36000) / 8) * 16 + (x - 36000) % 8 + 5632;
+    if (x >= 36088 && x <= 36095) return ((x - 36088) / 8) * 16 + (x - 36088) % 8 + 5808;
+    return E;
+}
+
+int oldPtnoFromBitbyte(int n)
+{
+    if (n >= 0 && n <= 2047) return n % 2 == 0 ? n / 2 + 10000 : E;
+    if (n >= 2048 && n <= 4095) return n % 2 == 0 ? (n - 2048) / 2 + 15000 : E;
+    if (n >= 4608 && n <= 4727) return (n - 4608) % 16 > 7 ? E : n + 20392 - 8 * ((n - 4608) / 16);
+    if (n >= 5632 && n <= 5751) return (n - 5632) % 16 > 7 ? E : n + 30368 - 8 * ((n - 5632) / 16);
+    if (n >= 5808 && n <= 5815) return 36088 + (n - 5808);
+    if (n >= 7000 && n <= 8192) return 0;
+    return E;
+}
+
+} // namespace
+
+// Every vector of the specification shared by the five apps (Web, Python, Java, C++, Rust).
+void CalculatorTests::sostatVectors()
+{
+    const QString outOfRange = QStringLiteral("Entrada fora dos intervalos validos");
+    for (const SostatVector& item : kForwardVectors) {
+        const PointResult result = PointCalculator::bitbyteFromPtno(QString::number(item.input));
+        QVERIFY2(result.ok == (item.expected != E), qPrintable(QString::number(item.input)));
+        QVERIFY2(result.value == item.expected, qPrintable(QString::number(item.input)));
+        QCOMPARE(result.message, item.expected == E ? outOfRange
+                : item.input <= 2047 ? QStringLiteral("SOSTAT") : QString());
+    }
+    for (const SostatVector& item : kReverseVectors) {
+        const PointResult result = PointCalculator::ptnoFromBitbyte(QString::number(item.input));
+        QVERIFY2(result.ok == (item.expected != E), qPrintable(QString::number(item.input)));
+        QVERIFY2(result.value == item.expected, qPrintable(QString::number(item.input)));
+        QCOMPARE(result.message, item.expected == E ? outOfRange
+                : item.input <= 2047 ? QStringLiteral("2WAY sem timestamp (Secao 21)")
+                : item.input >= 7000 ? pseudoNote : QString());
+    }
+    for (const char* text : {"-1", "abc", ""}) {
+        for (const PointResult& result : {PointCalculator::bitbyteFromPtno(QString::fromLatin1(text)),
+                 PointCalculator::ptnoFromBitbyte(QString::fromLatin1(text))}) {
+            QVERIFY2(!result.ok, text);
+            QCOMPARE(result.message, QStringLiteral("Entrada invalida"));
+        }
+    }
+
+    // What the window shows under the result.
+    const AppBackend backend;
+    QCOMPARE(backend.bitbyteFromPtno(QStringLiteral("36086")).value(QStringLiteral("value")).toInt(), 5798);
+    QCOMPARE(backend.bitbyteFromPtno(QStringLiteral("36086")).value(QStringLiteral("note")).toString(), QString());
+    QCOMPARE(backend.ptnoFromBitbyte(QStringLiteral("0")).value(QStringLiteral("note")).toString(),
+        QStringLiteral("2WAY sem timestamp (Secao 21) (pelo bloco do endereco; o tipo de SOE real esta no banco, "
+                       "SOETYP)"));
+    QCOMPARE(backend.ptnoFromBitbyte(QStringLiteral("7000")).value(QStringLiteral("note")).toString(), pseudoNote);
+}
+
+// -5..70000 in both directions: every input that gave a number up to 1.4.0 gives the same number; the only
+// change is 888 inputs per direction that were an error and now convert.
+void CalculatorTests::sostatNoRegression()
+{
+    int newForward = 0;
+    int newReverse = 0;
+    for (int x = -5; x <= 70000; ++x) {
+        const QString text = QString::number(x);
+        const PointResult forward = PointCalculator::bitbyteFromPtno(text);
+        const PointResult reverse = PointCalculator::ptnoFromBitbyte(text);
+        QVERIFY2(forward.ok == (forward.value != E) && reverse.ok == (reverse.value != E), qPrintable(text));
+        if (x < 0) {
+            QVERIFY2(!forward.ok && !reverse.ok, qPrintable(text));
+            continue;
+        }
+        if (oldBitbyteFromPtno(x) != E) {
+            QVERIFY2(forward.value == oldBitbyteFromPtno(x), qPrintable(text));
+        } else if (forward.ok) {
+            ++newForward;
+        }
+        if (oldPtnoFromBitbyte(x) != E) {
+            QVERIFY2(reverse.value == oldPtnoFromBitbyte(x), qPrintable(text));
+        } else if (reverse.ok) {
+            ++newReverse;
+        }
+    }
+    QCOMPARE(newForward, 888);
+    QCOMPARE(newReverse, 888);
 }
 
 // Input grammar shared by the three apps (same table in the Java and Python repos): Unicode whitespace is

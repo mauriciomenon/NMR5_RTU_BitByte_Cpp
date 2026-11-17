@@ -221,9 +221,10 @@ QVariantMap AppBackend::pointResultMap(const PointResult& result)
         {QStringLiteral("ok"), true},
         {QStringLiteral("value"), result.value},
         {QStringLiteral("message"), result.message},
-        {QStringLiteral("display"), result.message.isEmpty()
-            ? QString::number(result.value)
-            : QStringLiteral("%1 (%2)").arg(result.value).arg(result.message)},
+        // Line shown under the result. "With/without timestamp" comes only from the address block.
+        {QStringLiteral("note"), result.message.contains(QStringLiteral("timestamp"))
+            ? result.message + QStringLiteral(" (pelo bloco do endereco; o tipo de SOE real esta no banco, SOETYP)")
+            : result.message},
     };
 }
 

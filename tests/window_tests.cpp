@@ -25,6 +25,7 @@ private slots:
     void initTestCase();
     void mainWindowFitsSmallScreen();
     void calculatorFieldsFollowTheEditedOne();
+    void pointConverterShowsResultAndNotes();
     void chartWindowOpens();
 
 private:
@@ -191,6 +192,42 @@ void WindowTests::calculatorFieldsFollowTheEditedOne()
     QVERIFY(type(window, "fieldLimInf", QStringLiteral("4")));
     QCOMPARE(window->property("transducer").toString(), QStringLiteral("4-20"));
     QCOMPARE(fieldText(window, "fieldBias"), QStringLiteral("-25"));
+}
+
+void WindowTests::pointConverterShowsResultAndNotes()
+{
+    auto* window = loadMain();
+    QVERIFY(window);
+    QVERIFY(QTest::qWaitForWindowExposed(window));
+    window->requestActivate();
+    QVERIFY(QTest::qWaitForWindowActive(window));
+
+    // The fixed notes say which column is which and where the rule holds, and wrap inside the 300 px column.
+    QVERIFY(fieldText(window, "pointLegend").contains(QStringLiteral("PTNO (endereco IEC = BITBYT no banco)")));
+    QVERIFY(fieldText(window, "pointLegend").contains(QStringLiteral("BitByte (ponto NM = PNTNO no banco)")));
+    const QString scope = fieldText(window, "pointScopeNote");
+    QVERIFY(scope.startsWith(QStringLiteral("Regra da Secao 21 do SDRM (IEC-870-5 nao balanceado). Vale para as UTRs padrao.")));
+    QVERIFY(scope.endsWith(QStringLiteral("os pontos 4WAY usam PNTNO = 4096 + 2 x (BITBYT - 25000).")));
+    auto* scopeItem = window->findChild<QQuickItem*>(QStringLiteral("pointScopeNote"));
+    QTRY_VERIFY(scopeItem->width() > 0);
+    QVERIFY(scopeItem->width() <= 300);
+    QVERIFY(scopeItem->property("lineCount").toInt() > 1);
+
+    // 36086 was "Entrada fora dos intervalos validos" up to 1.4.0.
+    QVERIFY(type(window, "pointField", QStringLiteral("36086")));
+    QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>(QStringLiteral("toBitbyteButton")), "clicked"));
+    QCOMPARE(fieldText(window, "pointResult"), QStringLiteral("5798"));
+    QCOMPARE(fieldText(window, "pointNote"), QString());
+
+    QVERIFY(type(window, "pointField", QStringLiteral("7000")));
+    QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>(QStringLiteral("toPtnoButton")), "clicked"));
+    QCOMPARE(fieldText(window, "pointResult"), QStringLiteral("0"));
+    QVERIFY(fieldText(window, "pointNote").startsWith(QStringLiteral("Faixa de pseudo ponto (7000-8192)")));
+
+    QVERIFY(type(window, "pointField", QStringLiteral("4104")));
+    QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>(QStringLiteral("toPtnoButton")), "clicked"));
+    QCOMPARE(fieldText(window, "pointResult"), QStringLiteral("Entrada fora dos intervalos validos"));
+    QCOMPARE(fieldText(window, "pointNote"), QString());
 }
 
 void WindowTests::chartWindowOpens()

@@ -19,6 +19,4 @@ private:
     [[nodiscard]] static int ptnoFromBitbyteValue(int bitbyte);
     [[nodiscard]] static QString ptnoMessage(int ptno);
     [[nodiscard]] static QString bitbyteMessage(int bitbyte);
-    [[nodiscard]] static int bitbyteFromPtnoBlock(int value, int rangeStart, int resultOffset);
-    [[nodiscard]] static int ptnoFromBitbyteBlock(int value, int rangeStart, int resultOffset);
 };
