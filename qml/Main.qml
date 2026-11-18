@@ -58,6 +58,106 @@ ApplicationWindow {
     Component.onCompleted: {
         Theme.setTheme(backend.savedTheme())
         resetAll()
+        if (backend.displayWarning.cause) {
+            displayWarningDialog.open()
+        }
+    }
+
+    // Linux, Wayland used as the fallback (REGRA_X11.md): 3 short lines, the command selectable with Copiar, a
+    // clickable Ajuda and OK (Enter); Esc closes.
+    Dialog {
+        id: displayWarningDialog
+        objectName: "displayWarningDialog"
+        readonly property var warning: backend.displayWarning
+        title: warning.title || ""
+        modal: true
+        width: Math.min(root.width - 40, 640)
+        anchors.centerIn: parent
+        closePolicy: Popup.CloseOnEscape
+        onOpened: warningOk.forceActiveFocus()
+        background: Rectangle {
+            color: Theme.colors.window
+            border.color: Theme.colors.tableBorder
+            radius: 8
+        }
+        header: Label {
+            text: displayWarningDialog.title
+            color: Theme.colors.text
+            font.pixelSize: 16
+            font.bold: true
+            leftPadding: 18
+            topPadding: 14
+        }
+
+        contentItem: ColumnLayout {
+            spacing: 10
+            Label {
+                objectName: "warningFirstLine"
+                Layout.fillWidth: true
+                text: displayWarningDialog.warning.firstLine || ""
+                color: Theme.colors.warning
+                font.bold: true
+                wrapMode: Text.Wrap
+            }
+            TextEdit {
+                objectName: "warningCause"
+                Layout.fillWidth: true
+                text: displayWarningDialog.warning.cause || ""
+                color: Theme.colors.text
+                readOnly: true
+                selectByMouse: true
+                wrapMode: TextEdit.Wrap
+                Accessible.name: text
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                visible: !!displayWarningDialog.warning.command
+                spacing: 8
+                Label {
+                    text: (displayWarningDialog.warning.distro || "") + ":"
+                    color: Theme.colors.text
+                }
+                TextField {
+                    id: warningCommand
+                    objectName: "warningCommand"
+                    Layout.fillWidth: true
+                    text: displayWarningDialog.warning.command || ""
+                    readOnly: true
+                    selectByMouse: true
+                    Accessible.name: "Comando"
+                }
+                Button {
+                    text: "Copiar"
+                    onClicked: tables.copyText(warningCommand.text)
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.topMargin: 4
+                Label {
+                    id: warningHelp
+                    objectName: "warningHelp"
+                    textFormat: Text.StyledText
+                    text: "<a href=\"" + (displayWarningDialog.warning.helpUrl || "") + "\">Ajuda</a>"
+                    linkColor: Theme.colors.accent
+                    Accessible.name: "Ajuda"
+                    onLinkActivated: function(link) { Qt.openUrlExternally(link) }
+                    HoverHandler {
+                        cursorShape: warningHelp.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    }
+                }
+                Item { Layout.fillWidth: true }
+                Button {
+                    id: warningOk
+                    objectName: "warningOk"
+                    text: "OK"
+                    highlighted: true
+                    Keys.onReturnPressed: displayWarningDialog.accept()
+                    Keys.onEnterPressed: displayWarningDialog.accept()
+                    onClicked: displayWarningDialog.accept()
+                }
+            }
+        }
     }
 
     Dialog {
@@ -859,7 +959,7 @@ ApplicationWindow {
 
                     SectionBox {
                         id: resultSection
-                        title: "Valor (UTR -> SCADA)"
+                        title: "Valor (UTR → SCADA)"
                         implicitHeight: resultContent.implicitHeight + 54
                         ColumnLayout {
                             id: resultContent

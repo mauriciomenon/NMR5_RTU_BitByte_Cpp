@@ -1,4 +1,5 @@
 #include "AppBackend.h"
+#include "DisplayMode.h"
 #include "TableProvider.h"
 
 #include <QGuiApplication>
@@ -7,6 +8,9 @@
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QtGlobal>
+
+#include <cstdio>
+#include <optional>
 
 namespace
 {
@@ -32,6 +36,14 @@ QString buildLabel()
 
 int main(int argc, char* argv[])
 {
+#ifdef Q_OS_LINUX
+    // X11 first, Wayland as the fallback (REGRA_X11.md); neither: message on stderr and exit code 2.
+    const DisplayMode::Choice display = DisplayMode::choose();
+    if (display.backend == DisplayMode::Backend::None) {
+        std::fprintf(stderr, "%s\n", qPrintable(display.error));
+        return 2;
+    }
+#endif
     // Crisp text on HiDPI screens: the exact screen scale (125%, 150%...) instead of a rounded one, and glyphs
     // rasterized by the platform at that scale instead of scaled distance-field glyphs. Qt 6 makes the process
     // per-monitor DPI aware (v2) on Windows by itself.
@@ -52,6 +64,20 @@ int main(int argc, char* argv[])
 
     AppBackend backend;
     TableProvider tables;
+    // Display warning: Wayland took the place of X11 (repeated at every start while the cause stays), or the
+    // preview variable for screenshots. The same text goes to the terminal.
+    std::optional<DisplayMode::Warning> warning;
+#ifdef Q_OS_LINUX
+    if (qEnvironmentVariable(DisplayMode::PreviewVar) == QStringLiteral("1")) {
+        warning = DisplayMode::previewWarning(DisplayMode::readOsRelease());
+    } else if (display.backend != DisplayMode::Backend::User && QGuiApplication::platformName() != QStringLiteral("xcb")) {
+        warning = display.warning;
+    }
+#endif
+    if (warning) {
+        std::fprintf(stderr, "%s\n", qPrintable(warning->text()));
+        backend.setProperty("displayWarning", warning->toMap());
+    }
     QQmlApplicationEngine engine;
     auto context = engine.rootContext();
     context->setContextProperty(QStringLiteral("backend"), &backend);

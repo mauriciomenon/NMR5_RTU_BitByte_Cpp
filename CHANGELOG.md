@@ -20,6 +20,12 @@ Rodada 3 dos cinco apps NMR5: mesmo calculo, mesmos textos e mesmo Guia NMR5 no 
   ambiguidade do PNTNO 0-2047; figuras regeneradas.
 - Retoques: cabecalhos e numeros de linha das tabelas na fonte base do app (antes 10 px); grafico da escala com
   `ENG` no eixo e na tabela, rotulos na fonte do app e janela menor (820 x 600).
+- Linux: X11 primeiro e Wayland so como reserva, com o aviso "Modo de exibicao" na abertura (causa, comando da
+  distro com `Copiar`, link `Ajuda` para a secao "Linux: X11 e Wayland" do README); sem X11 e sem Wayland,
+  mensagem no terminal e saida com codigo 2.
+- Tabelas (UTRs, cabos, canais e a do `Grafico`): numeros a direita, faixas e codigos (0-2047, 0x4ccc, IP)
+  centralizados, texto a esquerda, com o cabecalho alinhado a coluna. Setas na tela como `→` (ex.:
+  `Valor (UTR → SCADA)`).
 
 ## 1.5.0 - 2026-11-17
 

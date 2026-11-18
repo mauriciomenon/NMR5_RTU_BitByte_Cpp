@@ -314,7 +314,7 @@ QVariantMap AppBackend::analogUpdate(
         }
         // Unique only for a known transducer: with typed limits the same BIAS/SCALE fit many current ranges.
         if (!bipolar && transducer == QStringLiteral("outro")) {
-            return makeError(QStringLiteral("BIAS/SCALE -> Range so com transdutor 4-20 ou 0-20 mA escolhido."));
+            return makeError(QStringLiteral("BIAS/SCALE → Range so com transdutor 4-20 ou 0-20 mA escolhido."));
         }
         const double low = bipolar ? -20.0 : (transducer == QStringLiteral("4-20") ? 4.0 : 0.0);
         const AnalogRange range = AnalogCalculator::rangeFromBiasScale(biasValue, scaleValue, low, 20.0);

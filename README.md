@@ -134,7 +134,7 @@ qualquer campo os outros sao recalculados na hora, e o que foi digitado nunca e 
    caminho e unico e exato, com o tipo escolhido: 4-20 `max = SCALE`, `min = (4*BIAS + SCALE)/5`; 0-20
    `min = BIAS`, `max = SCALE`; bipolar `min = 2*BIAS - SCALE`, `max = SCALE`. Com tipo `Outro` nao ha inverso
    (o mesmo `BIAS`/`SCALE` serve para varias correntes): aparece o erro e a faixa nao muda.
-3. `Valor (UTR -> SCADA)`: `Medido` (engenharia), `mA`, `INT16` (-32768 a 32767) e `HEX16` (`0000` a `ffff`,
+3. `Valor (UTR → SCADA)`: `Medido` (engenharia), `mA`, `INT16` (-32768 a 32767) e `HEX16` (`0000` a `ffff`,
    com ou sem `0x`; acima de `7fff` e negativa). Qualquer um dos quatro pode ser digitado; os outros seguem.
    Ao mudar a escala ou o transdutor, o ultimo valor digitado fica e os outros sao recalculados.
 
@@ -200,6 +200,25 @@ Arquivos: `rtu_rows.csv`, `cable_rows.csv`, `rtu_channel_rows.csv`. UTF-8, separ
 linha (cabecalho) e mesmo numero de colunas do arquivo original; aspas duplas para valores com virgula (ex.:
 `"127,6"`). Se o arquivo estiver invalido (cabecalho diferente, linha com colunas a mais ou a menos, vazio) o
 app usa a tabela embutida, sem aviso na tela. Feche e abra o app depois de editar.
+
+## Linux: X11 e Wayland
+
+O programa abre em X11 sempre que houver servidor X (`DISPLAY`), inclusive num desktop Wayland (via XWayland).
+Sem servidor X, ou sem uma biblioteca X11 que o pacote nao leva, usa Wayland como reserva e mostra na abertura o
+aviso "Modo de exibicao" com a causa e o comando de instalacao da distro (o mesmo texto vai para o terminal). Sem
+X11 e sem Wayland: mensagem no terminal e saida com codigo 2.
+
+Para escolher o modo: `QT_QPA_PLATFORM=xcb` ou `QT_QPA_PLATFORM=wayland` (sem aviso).
+
+| Distro | Bibliotecas X11 do programa | Servidor X num desktop Wayland |
+|---|---|---|
+| Debian / Ubuntu | `sudo apt install libxcb1 libx11-6 libx11-xcb1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-util1 libxcb-randr0 libxcb-render0 libxcb-shape0 libxcb-shm0 libxcb-sync1 libxcb-xfixes0 libxcb-xkb1` | `sudo apt install xwayland` |
+| Fedora / RHEL | `sudo dnf install libxcb libX11 libX11-xcb libxkbcommon-x11 xcb-util-cursor xcb-util-wm xcb-util-image xcb-util-keysyms xcb-util-renderutil xcb-util` | `sudo dnf install xorg-x11-server-Xwayland` |
+| Arch | `sudo pacman -S libxcb libx11 libxkbcommon-x11 xcb-util-cursor xcb-util-wm xcb-util-image xcb-util-keysyms xcb-util-renderutil xcb-util` | `sudo pacman -S xorg-xwayland` |
+| openSUSE | `sudo zypper install libxcb1 libX11-6 libX11-xcb1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-util1 libxcb-randr0 libxcb-render0 libxcb-shape0 libxcb-shm0 libxcb-sync1 libxcb-xfixes0 libxcb-xkb1` | `sudo zypper install xwayland` |
+
+O `.deb` ja instala as bibliotecas. O `.zip` e o `.run` levam parte delas em `lib/`; `libxcb`, `libX11`,
+`libX11-xcb` e `libxcb-randr/shm/sync/xfixes` vem sempre do sistema. O aviso nomeia so as que faltam.
 
 ## Versoes testadas
 

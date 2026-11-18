@@ -23,4 +23,11 @@ public:
     // value become one space.
     [[nodiscard]] static QString rowsText(
         const QVariantList& rows, const QStringList& keys, const QStringList& headers = {});
+
+    // REGRA_VISUAL: kind of a cell; a column takes the highest kind of its cells ("", "-" and "--" do not count).
+    enum CellKind { EmptyCell, NumberCell, CodeCell, TextCell };
+    [[nodiscard]] static CellKind cellKind(const QString& text);
+    // Qt::Alignment of each column of "keys" (group "children" included): numbers right, ranges and short codes
+    // (0-2047, 0x4ccc, IP) centered, text left.
+    [[nodiscard]] static QVariantList columnAlignments(const QVariantList& rows, const QStringList& keys);
 };

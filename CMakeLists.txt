@@ -66,12 +66,16 @@ target_link_libraries(nmr5_calculators
 add_library(nmr5_backend STATIC
     src/AppBackend.cpp
     src/AppBackend.h
+    src/DisplayMode.cpp
+    src/DisplayMode.h
 )
 
 target_link_libraries(nmr5_backend
     PUBLIC
         nmr5_calculators
         Qt6::Core
+        # dlopen of the X11 libraries (src/DisplayMode.cpp).
+        ${CMAKE_DL_LIBS}
 )
 
 qt_add_executable(nmr5_rtu

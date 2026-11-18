@@ -1,5 +1,6 @@
 #include "AnalogCalculator.h"
 #include "AppBackend.h"
+#include "DisplayMode.h"
 #include "PointCalculator.h"
 #include "TableData.h"
 #include "TableProvider.h"
@@ -91,6 +92,8 @@ private slots:
     void updateEveryValueField();
     void updatePointsUnipolar();
     void updatePointsBipolar();
+    void displayModeDecision();
+    void tableColumnAlignment();
 };
 
 void CalculatorTests::analogMeasuredInput()
@@ -1685,7 +1688,7 @@ void CalculatorTests::updateInverseErrors()
     QCOMPARE(text(update("outro", "unipolar", "2", "20", QStringLiteral("0"), QStringLiteral("100"),
                       QStringLiteral("-5"), QStringLiteral("100"), "bias_scale", "measured", QStringLiteral("50")),
                  "message"),
-        QStringLiteral("BIAS/SCALE -> Range so com transdutor 4-20 ou 0-20 mA escolhido."));
+        QStringLiteral("BIAS/SCALE → Range so com transdutor 4-20 ou 0-20 mA escolhido."));
     QCOMPARE(text(update("4-20", "unipolar", "4", "20", QStringLiteral("0"), QStringLiteral("x"), QString(), QString(),
                       "range", "measured", QStringLiteral("50")),
                  "message"),
@@ -1791,6 +1794,91 @@ void CalculatorTests::updatePointsBipolar()
         QCOMPARE(text(point, "hex"), hex.at(i));
         QCOMPARE(text(point, "scadaText"), scada.at(i));
     }
+}
+
+// REGRA_X11.md: (environment, os-release, missing X11 libraries, X server answered) -> backend and message.
+void CalculatorTests::displayModeDecision()
+{
+    using DisplayMode::Backend;
+    const QMap<QString, QString> wsl{{QStringLiteral("DISPLAY"), QStringLiteral(":0")},
+        {QStringLiteral("WAYLAND_DISPLAY"), QStringLiteral("wayland-0")}};
+    const QMap<QString, QString> noX{{QStringLiteral("WAYLAND_DISPLAY"), QStringLiteral("wayland-0")}};
+    const QString debian = QStringLiteral("PRETTY_NAME=\"Debian GNU/Linux 13 (trixie)\"\nID=debian\n");
+
+    // X11 first when the X server answers; no warning shown then.
+    QCOMPARE(DisplayMode::decide(wsl, debian, {}, true).backend, Backend::Xcb);
+    QCOMPARE(DisplayMode::decide({{QStringLiteral("DISPLAY"), QStringLiteral(":0")}}, debian, {}, true).backend, Backend::Xcb);
+
+    // No DISPLAY: Wayland with the 3 lines (no "Falta:" label) and the XWayland package of the distro.
+    const DisplayMode::Choice fallback = DisplayMode::decide(noX, debian, {}, false);
+    QCOMPARE(fallback.backend, Backend::Wayland);
+    QCOMPARE(fallback.warning.lines(), QStringList({QStringLiteral("X11 indisponivel; usando Wayland."),
+        QStringLiteral("Servidor X nao definido (DISPLAY)"),
+        QStringLiteral("Debian GNU/Linux 13 (trixie): sudo apt install xwayland")}));
+    QVERIFY(fallback.warning.text().endsWith(
+        QStringLiteral("xwayland\nAjuda: https://github.com/mauriciomenon/NMR5_RTU_BitByte_Cpp#linux-x11-e-wayland")));
+    QCOMPARE(DisplayMode::previewWarning(debian), fallback.warning);
+    const struct {
+        const char* os;
+        const char* command;
+    } families[] = {
+        {"ID=ubuntu\nID_LIKE=debian", "sudo apt install xwayland"},
+        {"ID=fedora", "sudo dnf install xorg-x11-server-Xwayland"},
+        {"ID=\"rocky\"\nID_LIKE=\"rhel centos fedora\"", "sudo dnf install xorg-x11-server-Xwayland"},
+        {"ID=arch", "sudo pacman -S xorg-xwayland"},
+        {"ID=manjaro\nID_LIKE=arch", "sudo pacman -S xorg-xwayland"},
+        {"ID=\"opensuse-tumbleweed\"\nID_LIKE=\"opensuse suse\"", "sudo zypper install xwayland"},
+    };
+    for (const auto& item : families) {
+        const DisplayMode::Warning w = DisplayMode::decide(noX, QString::fromLatin1(item.os), {}, false).warning;
+        QVERIFY2(w.command == QLatin1String(item.command) && w.distro == QStringLiteral("Linux"), item.os);
+    }
+    // Other distro: only what is missing, no command line.
+    QCOMPARE(DisplayMode::decide(noX, QStringLiteral("PRETTY_NAME=\"Void Linux\"\nID=void"), {}, false).warning.lines().size(), 2);
+
+    // X11 libraries missing (dlopen failed): named on line 2, their packages in the command.
+    const DisplayMode::Choice libs = DisplayMode::decide(
+        wsl, debian, {QStringLiteral("libxcb-cursor.so.0")}, false);
+    QCOMPARE(libs.backend, Backend::Wayland);
+    QCOMPARE(libs.warning.cause, QStringLiteral("libxcb-cursor.so.0 nao instalada"));
+    QCOMPARE(libs.warning.command, QStringLiteral("sudo apt install libxcb-cursor0"));
+    const DisplayMode::Warning two = DisplayMode::decide(wsl, QStringLiteral("ID=fedora"),
+        {QStringLiteral("libxcb-cursor.so.0"), QStringLiteral("libxcb-shm.so.0")}, false).warning;
+    QCOMPARE(two.cause, QStringLiteral("libxcb-cursor.so.0, libxcb-shm.so.0 nao instaladas"));
+    QCOMPARE(two.command, QStringLiteral("sudo dnf install xcb-util-cursor libxcb"));
+    // DISPLAY set but no X server behind it.
+    QCOMPARE(DisplayMode::decide(wsl, debian, {}, false).warning.cause, QStringLiteral("Servidor X sem resposta (DISPLAY=:0)"));
+
+    // The user's QT_QPA_PLATFORM is kept, without warning.
+    QMap<QString, QString> user = wsl;
+    user.insert(QStringLiteral("QT_QPA_PLATFORM"), QStringLiteral("wayland"));
+    QCOMPARE(DisplayMode::decide(user, debian, {}, true).backend, Backend::User);
+
+    // Neither X11 nor Wayland: error for stderr (exit code 2 in main.cpp).
+    const DisplayMode::Choice none = DisplayMode::decide({}, debian, {}, false);
+    QCOMPARE(none.backend, Backend::None);
+    QVERIFY(none.error.startsWith(QStringLiteral("Sem X11 e sem Wayland. Servidor X nao definido (DISPLAY)")));
+}
+
+// REGRA_VISUAL: numbers right, ranges and short codes centered, text left.
+void CalculatorTests::tableColumnAlignment()
+{
+    QCOMPARE(TableData::cellKind(QStringLiteral("6553")), TableData::NumberCell);
+    QCOMPARE(TableData::cellKind(QStringLiteral("-0.00152593")), TableData::NumberCell);
+    QCOMPARE(TableData::cellKind(QStringLiteral("1.23457e+06")), TableData::NumberCell);
+    QCOMPARE(TableData::cellKind(QStringLiteral("127,6")), TableData::NumberCell);
+    QCOMPARE(TableData::cellKind(QStringLiteral("0x4ccc")), TableData::CodeCell);
+    QCOMPARE(TableData::cellKind(QStringLiteral("0-2047")), TableData::CodeCell);
+    QCOMPARE(TableData::cellKind(QStringLiteral("10.0.0.1")), TableData::CodeCell);
+    QCOMPARE(TableData::cellKind(QStringLiteral("--")), TableData::EmptyCell);
+    QCOMPARE(TableData::cellKind(QStringLiteral("UTR501")), TableData::TextCell);
+    QCOMPARE(TableData::cellKind(QStringLiteral("C-D")), TableData::TextCell);
+    const int left = Qt::AlignLeft;
+    const int right = Qt::AlignRight;
+    // UTR, SOM, Logic, Link, Localizacao, Unidade, Cota [m], Eixo.
+    QCOMPARE(TableData::columnAlignments(TableData::rtuRows(),
+                 {"utr", "som", "logic", "link", "localizacao", "unidade", "cota", "eixo"}),
+        QVariantList({left, left, right, right, left, left, right, left}));
 }
 
 QTEST_APPLESS_MAIN(CalculatorTests)

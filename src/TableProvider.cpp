@@ -153,3 +153,8 @@ QString TableProvider::rowsText(const QVariantList& rows, const QStringList& key
 {
     return TableData::rowsText(rows, keys, headers);
 }
+
+QVariantList TableProvider::columnAlignments(const QVariantList& rows, const QStringList& keys) const
+{
+    return TableData::columnAlignments(rows, keys);
+}

@@ -28,6 +28,7 @@ public:
     Q_INVOKABLE QVariantList expandedRows(const QVariantList& rows, const QVariantMap& openGroups) const;
     Q_INVOKABLE QVariantList filteredRows(const QVariantList& rows, const QString& search) const;
     Q_INVOKABLE QString rowsText(const QVariantList& rows, const QStringList& keys, const QStringList& headers) const;
+    Q_INVOKABLE QVariantList columnAlignments(const QVariantList& rows, const QStringList& keys) const;
 
 signals:
     void rowsChanged();

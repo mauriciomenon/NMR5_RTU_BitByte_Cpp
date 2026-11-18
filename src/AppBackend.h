@@ -11,6 +11,8 @@ enum class AnalogInputMode;
 class AppBackend final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString analogModeMeasured READ analogModeMeasured CONSTANT)
+    // Linux display warning (DisplayMode::Warning::toMap), empty when there is none; set by main.cpp before load.
+    Q_PROPERTY(QVariantMap displayWarning MEMBER displayWarning_ NOTIFY displayWarningChanged)
 
 public:
     explicit AppBackend(QObject* parent = nullptr);
@@ -50,7 +52,11 @@ public:
     // Guia NMR5 (Ajuda > Guia NMR5): guia.html from the resources; its images are under qrc:/guia/img/.
     Q_INVOKABLE QString guideHtml() const;
 
+signals:
+    void displayWarningChanged();
+
 private:
+    QVariantMap displayWarning_;
     [[nodiscard]] static QVariantMap makeError(const QString& message);
     [[nodiscard]] static QVariantMap pointResultMap(const PointResult& result);
 };

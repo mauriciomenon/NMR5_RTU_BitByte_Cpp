@@ -516,3 +516,39 @@ QString TableData::rowsText(const QVariantList& rows, const QStringList& keys, c
     }
     return lines.join(QLatin1Char('\n'));
 }
+
+TableData::CellKind TableData::cellKind(const QString& value)
+{
+    static const QRegularExpression code(
+        QRegularExpression::anchoredPattern(QStringLiteral("[0-9]+-[0-9]+|0x[0-9a-fA-F]+|[0-9]+(?:\\.[0-9]+){3}")));
+    static const QRegularExpression number(QRegularExpression::anchoredPattern(
+        QStringLiteral("[+-]?(?:[0-9]+[.,]?[0-9]*|[.,][0-9]+)(?:e[+-]?[0-9]+)?")));
+    const QString text = value.trimmed();
+    if (text.isEmpty() || text == QStringLiteral("-") || text == QStringLiteral("--")) {
+        return EmptyCell;
+    }
+    if (code.match(text).hasMatch()) {
+        return CodeCell;
+    }
+    return number.match(text).hasMatch() ? NumberCell : TextCell;
+}
+
+QVariantList TableData::columnAlignments(const QVariantList& rows, const QStringList& keys)
+{
+    QList<CellKind> kinds(keys.size(), EmptyCell);
+    const std::function<void(const QVariantList&)> scan = [&](const QVariantList& list) {
+        for (const QVariant& value : list) {
+            const QVariantMap row = value.toMap();
+            for (qsizetype i = 0; i < keys.size(); ++i) {
+                kinds[i] = std::max(kinds[i], cellKind(row.value(keys[i]).toString()));
+            }
+            scan(row.value(QStringLiteral("children")).toList());
+        }
+    };
+    scan(rows);
+    QVariantList alignments;
+    for (const CellKind kind : kinds) {
+        alignments.append(int(kind == NumberCell ? Qt::AlignRight : kind == CodeCell ? Qt::AlignHCenter : Qt::AlignLeft));
+    }
+    return alignments;
+}

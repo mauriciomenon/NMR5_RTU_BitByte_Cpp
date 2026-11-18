@@ -1,4 +1,5 @@
 #include "AppBackend.h"
+#include "DisplayMode.h"
 #include "TableProvider.h"
 
 #include <QtTest/QtTest>
@@ -35,6 +36,7 @@ private slots:
     void converterTextsOnceAndNoOldNames();
     void chartWindowOpens();
     void guideOpensNonModal();
+    void displayWarningDialog();
 
 private:
     QQuickWindow* loadMain();
@@ -296,6 +298,8 @@ void WindowTests::converterTextsOnceAndNoOldNames()
     for (QString text : texts) {
         text.remove(QStringLiteral("NMR5 RTU BitByte"));
         QVERIFY2(!text.contains(QStringLiteral("PTNO")) && !text.contains(QStringLiteral("BitByte")), qPrintable(text));
+        // REGRA_VISUAL: the arrow on screen is U+2192, never "->".
+        QVERIFY2(!text.contains(QStringLiteral("->")), qPrintable(text));
     }
 
     auto* calcColumn = window->findChild<QQuickItem*>(QStringLiteral("calcScroll"));
@@ -411,6 +415,39 @@ void WindowTests::chartWindowOpens()
     QTRY_VERIFY(chart->isVisible());
     QCOMPARE(chart->property("points").toList().size(), 5);
     QVERIFY(chart->findChild<QQuickItem*>(QStringLiteral("scaleCanvas")));
+}
+
+// Linux display warning (REGRA_X11.md): opens at start with the 3 lines, Copiar, Ajuda and OK; Enter and Esc close.
+void WindowTests::displayWarningDialog()
+{
+    QVERIFY(loadMain());
+    QVERIFY(!engine->rootObjects().constFirst()->findChild<QObject*>(QStringLiteral("displayWarningDialog"))->property("opened").toBool());
+
+    const DisplayMode::Warning warning
+        = DisplayMode::previewWarning(QStringLiteral("PRETTY_NAME=\"Debian GNU/Linux 13 (trixie)\"\nID=debian\n"));
+    backend.setProperty("displayWarning", warning.toMap());
+    auto* window = loadMain();
+    QVERIFY(window);
+    QVERIFY(QTest::qWaitForWindowExposed(window));
+    auto* dialog = window->findChild<QObject*>(QStringLiteral("displayWarningDialog"));
+    QVERIFY(dialog);
+    QTRY_VERIFY(dialog->property("opened").toBool());
+    QCOMPARE(dialog->property("title").toString(), QStringLiteral("Modo de exibicao"));
+    QCOMPARE(fieldText(window, "warningFirstLine"), QStringLiteral("X11 indisponivel; usando Wayland."));
+    QCOMPARE(fieldText(window, "warningCause"), QStringLiteral("Servidor X nao definido (DISPLAY)"));
+    QCOMPARE(fieldText(window, "warningCommand"), QStringLiteral("sudo apt install xwayland"));
+    QVERIFY(fieldText(window, "warningHelp").contains(QStringLiteral("#linux-x11-e-wayland\">Ajuda</a>")));
+    auto* ok = window->findChild<QQuickItem*>(QStringLiteral("warningOk"));
+    QVERIFY(ok);
+    QTRY_VERIFY(ok->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+
+    QVERIFY(QMetaObject::invokeMethod(dialog, "open"));
+    QTRY_VERIFY(dialog->property("opened").toBool());
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!dialog->property("visible").toBool());
+    backend.setProperty("displayWarning", QVariantMap());
 }
 
 int main(int argc, char* argv[])

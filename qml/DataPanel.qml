@@ -34,6 +34,11 @@ ColumnLayout {
     // Emitted when the user selects in this panel, so the window knows which table "Editar" acts on.
     signal activated()
     readonly property var displayed: displayRows()
+    // REGRA_VISUAL: numbers right, ranges and short codes centered, text left; the header follows its column.
+    readonly property var columnAligns: tables.columnAlignments(sizeRows, keys)
+    function columnAlign(columnIndex) {
+        return columnAligns[columnIndex] || Text.AlignLeft
+    }
     spacing: 8
 
     FontMetrics {
@@ -53,8 +58,8 @@ ColumnLayout {
             all.push(sizeRows[r])
             all = all.concat(sizeRows[r].children || [])
         }
-        // The cell text has 6 + 4 px of margin; a few more keep it off the cell border.
-        var padding = 16
+        // The cell text has 6 + 8 px of margin; a few more keep it off the cell border.
+        var padding = 18
         return keys.map(function(key, column) {
             // Room for the sort mark (" ^") in the title and the open/closed mark of a group row.
             var widest = headerMetrics.advanceWidth(headers[column] + " ^")
@@ -305,13 +310,13 @@ ColumnLayout {
 
                             Text {
                                 anchors.fill: parent
-                                anchors.leftMargin: 4
-                                anchors.rightMargin: 4
+                                anchors.leftMargin: 6
+                                anchors.rightMargin: 8
                                 text: headers[index] + (panel.sortColumn === index ? (panel.sortAscending ? " ^" : " v") : "")
                                 color: Theme.colors.text
                                 font.pixelSize: 12
                                 font.bold: true
-                                horizontalAlignment: Text.AlignHCenter
+                                horizontalAlignment: panel.columnAlign(index)
                                 verticalAlignment: Text.AlignVCenter
                                 elide: Text.ElideNone
                                 clip: true
@@ -446,8 +451,9 @@ ColumnLayout {
                             Text {
                                 anchors.fill: parent
                                 anchors.leftMargin: 6
-                                anchors.rightMargin: 4
+                                anchors.rightMargin: 8
                                 verticalAlignment: Text.AlignVCenter
+                                horizontalAlignment: panel.columnAlign(parent.columnIndex)
                                 // The open/closed mark of a group row sits on the cell of groupMarkKey (the pair range).
                                 text: (rowDelegate.isGroup && parent.columnKey === panel.groupMarkKey
                                     ? (rowDelegate.isOpen ? "\u25be " : "\u25b8 ") : "") + parent.cellText

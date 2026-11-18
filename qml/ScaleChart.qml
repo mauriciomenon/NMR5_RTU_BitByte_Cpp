@@ -246,12 +246,14 @@ ApplicationWindow {
                                 : [modelData.engText, modelData.maText, String(modelData.raw), modelData.hex, modelData.scadaText]
                             delegate: Text {
                                 required property var modelData
+                                required property int index
                                 Layout.fillWidth: true
                                 Layout.preferredWidth: 1
                                 text: modelData
                                 color: Theme.colors.text
                                 font.bold: tableRow.modelData.header === true
-                                horizontalAlignment: Text.AlignRight
+                                // Numbers right, the HEXA code centered (REGRA_VISUAL), header as its column.
+                                horizontalAlignment: index === 3 ? Text.AlignHCenter : Text.AlignRight
                                 HoverHandler { id: cellHover; enabled: tableRow.modelData.header === true && String(modelData).indexOf("ENG") >= 0 }
                                 ToolTip.visible: cellHover.hovered
                                 ToolTip.delay: 400
