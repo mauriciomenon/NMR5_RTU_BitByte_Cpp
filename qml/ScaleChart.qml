@@ -10,8 +10,8 @@ ApplicationWindow {
     property string transducerLabel: ""
     readonly property var points: result.ok ? result.points : []
 
-    width: 900
-    height: 680
+    width: 820
+    height: 600
     minimumWidth: 640
     minimumHeight: 520
     visible: false
@@ -129,7 +129,7 @@ ApplicationWindow {
                     }
                 }
 
-                ctx.font = "12px sans-serif"
+                ctx.font = "12px \"" + Qt.application.font.family + "\""
                 ctx.lineWidth = 1
                 // Horizontal grid and engineering labels.
                 ctx.textAlign = "right"
@@ -173,7 +173,7 @@ ApplicationWindow {
                 ctx.fillText("mA", left - 32, top + h + 34)
                 ctx.textAlign = "left"
                 ctx.fillStyle = c.text
-                ctx.fillText("Engenharia (SCADA)", left, top - 16)
+                ctx.fillText("ENG (SCADA)", left, top - 16)
                 // Zero line when the range crosses it.
                 if (yMin < 0 && yMax > 0) {
                     ctx.strokeStyle = c.mutedText
@@ -242,7 +242,7 @@ ApplicationWindow {
                         spacing: 0
                         Repeater {
                             model: modelData.header
-                                ? ["Engenharia", "Corrente (mA)", "INT16", "HEXA", "SCADA (ENG)"]
+                                ? ["ENG", "Corrente (mA)", "INT16", "HEXA", "SCADA (ENG)"]
                                 : [modelData.engText, modelData.maText, String(modelData.raw), modelData.hex, modelData.scadaText]
                             delegate: Text {
                                 required property var modelData
@@ -252,7 +252,7 @@ ApplicationWindow {
                                 color: Theme.colors.text
                                 font.bold: tableRow.modelData.header === true
                                 horizontalAlignment: Text.AlignRight
-                                HoverHandler { id: cellHover; enabled: modelData === "SCADA (ENG)" }
+                                HoverHandler { id: cellHover; enabled: tableRow.modelData.header === true && String(modelData).indexOf("ENG") >= 0 }
                                 ToolTip.visible: cellHover.hovered
                                 ToolTip.delay: 400
                                 ToolTip.text: "Unidades de Engenharia"

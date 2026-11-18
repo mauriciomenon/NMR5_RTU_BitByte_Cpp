@@ -43,7 +43,7 @@ ColumnLayout {
 
     FontMetrics {
         id: headerMetrics
-        font.pixelSize: 10
+        font.pixelSize: 12
         font.bold: true
     }
 
@@ -309,7 +309,7 @@ ColumnLayout {
                                 anchors.rightMargin: 4
                                 text: headers[index] + (panel.sortColumn === index ? (panel.sortAscending ? " ^" : " v") : "")
                                 color: Theme.colors.text
-                                font.pixelSize: 10
+                                font.pixelSize: 12
                                 font.bold: true
                                 horizontalAlignment: Text.AlignHCenter
                                 verticalAlignment: Text.AlignVCenter
@@ -411,7 +411,7 @@ ColumnLayout {
                             anchors.centerIn: parent
                             text: rowDelegate.modelData.child ? "" : rowDelegate.modelData.rowLabel
                             color: Theme.colors.text
-                            font.pixelSize: 10
+                            font.pixelSize: 12
                             font.bold: true
                         }
                     }
