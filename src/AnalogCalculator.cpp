@@ -48,7 +48,8 @@ AnalogResult AnalogCalculator::calculate(
     // NMR5 SCADA: eng = BIAS + (SCALE - BIAS) * INT16 / 32767, so SCALE is the value at INT16 32767, not the slope.
     const double slope = (limSupValue * rangeSpan) / currentSpan;
     const double bias = rangeSupValue - slope;
-    const double scale = bias + slope;
+    // INT16 32767 is the upper current limit, so SCALE is Range sup itself; BIAS + slope lost it on extreme ranges.
+    const double scale = rangeSupValue;
     // Original spreadsheet (Plan1 column C): positive counts INT(mA/20*32767); bipolar negative counts
     // ROUNDDOWN(mA/20*32768), so -20 mA is -32768. Unipolar keeps 32767 on both sides (negative is out of scale).
     const auto fullScale = [bipolar](double value) { return bipolar && value < 0.0 ? -double(RawMin) : double(RawMax); };

@@ -82,6 +82,7 @@ private slots:
     void analogScadaRoundTrip_data();
     void analogScadaRoundTrip();
     void analogSpreadsheetTable();
+    void analogScaleIsRangeSup();
     void analogBipolarEncoding();
     void updateLimitsPerTransducer();
     void updateInverseBiasScale_data();
@@ -1498,6 +1499,22 @@ void CalculatorTests::analogSpreadsheetTable()
         QStringLiteral("0"), QStringLiteral("100"), QStringLiteral("50"), QStringLiteral("measured"));
     QCOMPARE(shown.value(QStringLiteral("biasText")).toString(), QStringLiteral("-25"));
     QCOMPARE(shown.value(QStringLiteral("scaleText")).toString(), QStringLiteral("100"));
+}
+
+void CalculatorTests::analogScaleIsRangeSup()
+{
+    // Extreme range: SCALE is Range sup exactly (1.5.0 rebuilt it as BIAS + slope and lost it).
+    const AnalogResult unipolar
+        = AnalogCalculator::calculate(4.0, 20.0, -1e16, 0.1, 0.0, AnalogInputMode::Measured);
+    QVERIFY(unipolar.ok);
+    QCOMPARE(unipolar.scale, 0.1);
+    const AnalogResult bipolar
+        = AnalogCalculator::calculate(-20.0, 20.0, -1e16, 0.1, 0.0, AnalogInputMode::Measured, true);
+    QVERIFY(bipolar.ok);
+    QCOMPARE(bipolar.scale, 0.1);
+    const QVariantMap shown = AppBackend().calculateAnalog(QStringLiteral("4"), QStringLiteral("20"),
+        QStringLiteral("-10000000000000000"), QStringLiteral("0.1"), QStringLiteral("0"), QStringLiteral("measured"));
+    QCOMPARE(shown.value(QStringLiteral("scaleText")).toString(), QStringLiteral("0.1"));
 }
 
 void CalculatorTests::analogBipolarEncoding()
