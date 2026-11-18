@@ -34,7 +34,7 @@ ApplicationWindow {
     property string pointValue: "--"
     property string pointTitle: ""
     property string pointMessage: ""
-    readonly property string scopeExceptions: "Excecoes: SEMD1, SEMD3, SEMD4, CAG60, UTRCLP e UTRs pseudo. 4WAY de CD01, ECCANDE e 765kV: numeracao propria."
+    readonly property string scopeExceptions: "Excecoes: SEMD1, SEMD3, SEMD4, CAG60, UTRCLP, UTRs pseudo e 4WAY de CD01, ECCANDE e 765kV. Ha pontos divergentes tambem em UTRs padrao (ex.: UTR670-1)."
     // Analog calculator: every field is editable and the others follow the one the user edits; the typed
     // text is never replaced. transducer "0-20", "4-20" or "outro" (typed limits).
     property string transducer: "4-20"
@@ -581,7 +581,7 @@ ApplicationWindow {
                             objectName: "pointScopeNote"
                             Layout.fillWidth: true
                             Layout.maximumWidth: 294
-                            text: "Regra do SDRM Secao 21, valida para as UTRs padrao."
+                            text: "Regra do SDRM Secao 21. Para um ponto especifico, o banco e a referencia."
                             color: Theme.colors.mutedText
                             wrapMode: Text.WordWrap
                         }

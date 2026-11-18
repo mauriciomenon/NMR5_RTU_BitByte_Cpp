@@ -105,7 +105,7 @@ PointResult PointCalculator::ptnoFromBitbyte(const QString& value)
         return invalid();
     }
     if (bitbyte <= kSostatPtnoMax) {
-        return {.ok = true, .value = result, .message = QStringLiteral("Bloco 2WAY sem timestamp (Secao 21).")};
+        return {.ok = true, .value = result, .message = QStringLiteral("Bloco 2WAY sem timestamp (Secao 21). Se for analogico (SOANLG): BITBYT = PNTNO.")};
     }
     if (bitbyte >= kPseudoBitbyteMin) {
         return {.ok = true,

@@ -28,7 +28,7 @@ const QString pseudoNote = QStringLiteral(
 // TEXTOS_sostat.md section 3: the five title + message pairs of the converter (same in the five apps).
 const QString invalidMessage = QStringLiteral("Entrada invalida ou fora das faixas do SDRM.");
 const QString analogNote = QStringLiteral("Faixa 0-2047: mesmo numero (analogico, SOANLG).");
-const QString twoWayNote = QStringLiteral("Bloco 2WAY sem timestamp (Secao 21).");
+const QString twoWayNote = QStringLiteral("Bloco 2WAY sem timestamp (Secao 21). Se for analogico (SOANLG): BITBYT = PNTNO.");
 
 } // namespace
 

@@ -211,7 +211,7 @@ void WindowTests::pointConverterShowsResultAndNotes()
     QVERIFY(QTest::qWaitForWindowActive(window));
 
     // One scope line; the exceptions only in the tooltip of the "?" (a click keeps it open).
-    QCOMPARE(fieldText(window, "pointScopeNote"), QStringLiteral("Regra do SDRM Secao 21, valida para as UTRs padrao."));
+    QCOMPARE(fieldText(window, "pointScopeNote"), QStringLiteral("Regra do SDRM Secao 21. Para um ponto especifico, o banco e a referencia."));
     auto* hint = window->findChild<QObject*>(QStringLiteral("scopeHint"));
     QVERIFY(hint);
     QCOMPARE(hint->property("text").toString(), QStringLiteral("?"));
@@ -222,8 +222,8 @@ void WindowTests::pointConverterShowsResultAndNotes()
     auto* tip = window->findChild<QObject*>(QStringLiteral("scopeTip"));
     QVERIFY(tip);
     QCOMPARE(tip->property("text").toString(),
-        QStringLiteral("Excecoes: SEMD1, SEMD3, SEMD4, CAG60, UTRCLP e UTRs pseudo. 4WAY de CD01, ECCANDE e 765kV: "
-                       "numeracao propria."));
+        QStringLiteral("Excecoes: SEMD1, SEMD3, SEMD4, CAG60, UTRCLP, UTRs pseudo e 4WAY de CD01, ECCANDE e 765kV. "
+                       "Ha pontos divergentes tambem em UTRs padrao (ex.: UTR670-1)."));
     QVERIFY(!tip->property("visible").toBool());
     QVERIFY(QMetaObject::invokeMethod(hint, "clicked"));
     QTRY_VERIFY(tip->property("visible").toBool());
@@ -254,6 +254,14 @@ void WindowTests::pointConverterShowsResultAndNotes()
         QStringLiteral("Faixa de pseudo ponto: BITBYT 0 nas UTRs padrao. SEMD1, SEMD3 e SEMD4 tem pontos reais aqui."));
     QCOMPARE(message->property("wrapMode").toInt(), 1); // Text.WordWrap: wraps inside the 320 px column
     QTRY_VERIFY2(message->width() <= 320, qPrintable(QString::number(message->width())));
+
+    // PNTNO 0-2047: 2WAY block, or the same number when the point is analog.
+    QVERIFY(type(window, "pointField", QStringLiteral("2")));
+    QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>(QStringLiteral("toPtnoButton")), "clicked"));
+    QCOMPARE(fieldText(window, "pointResult"), QStringLiteral("10001"));
+    QCOMPARE(window->property("pointTitle").toString(), QStringLiteral("Resultado"));
+    QCOMPARE(window->property("pointMessage").toString(),
+        QStringLiteral("Bloco 2WAY sem timestamp (Secao 21). Se for analogico (SOANLG): BITBYT = PNTNO."));
 
     QVERIFY(type(window, "pointField", QStringLiteral("4104")));
     QVERIFY(QMetaObject::invokeMethod(window->findChild<QObject*>(QStringLiteral("toPtnoButton")), "clicked"));
