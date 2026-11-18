@@ -5,7 +5,7 @@ BIAS/SCALE, INT16/HEX16) e mostra as tabelas de localizacao das UTRs, de cores d
 protocolos das UTRs. Feita em C++20 com Qt 6 (QML). Existe a mesma ferramenta em Java
 (`NMR5_RTU_BitByte_Java`) e em Python (`NMR5_RTU_BitByte_Python`), com as mesmas telas e os mesmos resultados.
 
-Versao atual: `1.5.0`
+Versao atual: `1.6.0`
 
 > Atencao: ate a 1.3.1 o `SCALE` mostrado estava errado sempre que `BIAS` diferente de 0 (ex.: todo ponto
 > 4-20 mA). `BIAS` e as conversoes estavam certos. Use a 1.3.2 ou mais nova e confira o `SCALE` dos pontos
@@ -84,8 +84,9 @@ Ate a 1.4.0 a tela chamava o BITBYT de "PTNO" e o PNTNO de "BitByte"; os numeros
 
 Regra da Secao 21 do SDRM (IEC-870-5 nao balanceado). Vale para as UTRs padrao. Nao vale para SEMD1, SEMD3, SEMD4, CAG60 e UTRCLP (numeracao propria: consultar o banco), nem para UTRs pseudo (CCR*, UTRRTC*, UTRDTS*, UTRCMD, UTRDUP, UTRIDB, UTRIBCAL, AGC*, STAUTR: BITBYT = 0). Nas UTRs CD01, ECCANDE (em parte), 765kV-P e 765kV-A os pontos 4WAY usam PNTNO = 4096 + 2 x (BITBYT - 25000). Na faixa de pseudo ponto, SEMD1, SEMD3 e SEMD4 tem pontos reais com BITBYT preenchido: so o banco responde.
 
-Na tela fica uma linha, "Regra do SDRM Secao 21, valida para as UTRs padrao.", e o `?` ao lado mostra as excecoes
-(passar o mouse, focar com Tab ou clicar).
+Na tela fica uma linha, "Regra do SDRM Secao 21. Para um ponto especifico, o banco e a referencia.", e o `?` ao lado
+mostra as excecoes (passar o mouse, focar com Tab ou clicar): "Excecoes: SEMD1, SEMD3, SEMD4, CAG60, UTRCLP, UTRs
+pseudo e 4WAY de CD01, ECCANDE e 765kV. Ha pontos divergentes tambem em UTRs padrao (ex.: UTR670-1)."
 
 Faixas aceitas pelo conversor:
 
@@ -109,7 +110,7 @@ nao existem. Mensagens ("Titulo: texto"):
 | --- | --- | --- |
 | Entrada nao inteira, negativa ou fora das faixas | `--` | Erro: Entrada invalida ou fora das faixas do SDRM. |
 | BITBYT → PNTNO, BITBYT 0-2047 | o mesmo numero | Resultado: Faixa 0-2047: mesmo numero (analogico, SOANLG). |
-| PNTNO → BITBYT, PNTNO 0-2046 par | 10000 + PNTNO / 2 | Resultado: Bloco 2WAY sem timestamp (Secao 21). |
+| PNTNO → BITBYT, PNTNO 0-2046 par | 10000 + PNTNO / 2 | Resultado: Bloco 2WAY sem timestamp (Secao 21). Se for analogico (SOANLG): BITBYT = PNTNO. |
 | PNTNO → BITBYT, PNTNO 7000-8192 | 0 | Aviso: Faixa de pseudo ponto: BITBYT 0 nas UTRs padrao. SEMD1, SEMD3 e SEMD4 tem pontos reais aqui. |
 | Qualquer outro resultado valido | o numero | nenhuma |
 
@@ -139,7 +140,9 @@ qualquer campo os outros sao recalculados na hora, e o que foi digitado nunca e 
 
 `BIAS` e `SCALE` sao os do SCADA NMR5, que le o ponto como `eng = BIAS + (SCALE - BIAS) * INT16 / 32767`:
 `BIAS` e o valor de engenharia em `INT16` 0 (0 mA) e `SCALE` o valor em `INT16` 32767 (limite superior de
-corrente). `SCALE` nao e a inclinacao. Exemplos: 4-20 mA, 0..100 -> `BIAS` -25, `SCALE` 100; 4-20 mA,
+corrente), ou seja, o proprio `Range sup` (desde a 1.6.0 copiado direto; antes era recomposto como
+`BIAS` + inclinacao e perdia precisao em faixas extremas: 4-20 mA, -1e16..0.1 dava `SCALE` errado). `SCALE` nao
+e a inclinacao. Exemplos: 4-20 mA, 0..100 -> `BIAS` -25, `SCALE` 100; 4-20 mA,
 0..80 -> `BIAS` -20, `SCALE` 80; 0-20 mA, 0..100 -> `BIAS` 0, `SCALE` 100; bipolar -100..100 -> `BIAS` 0,
 `SCALE` 100.
 
@@ -155,7 +158,7 @@ bits, `INT16` e `HEX16` mostram `--`. Decimais com virgula ou ponto (`3,5` ou `3
 milhar). Valores com 6 algarismos significativos. Erros de digitacao aparecem na linha de status (ex.:
 `Range inf: valor numerico invalido.`) e nenhum outro campo muda ate o valor ficar valido.
 
-`Grafico` (ou `NMR5 RTU > Grafico da escala`) abre o grafico da planilha: a reta do SCADA (engenharia x `INT16`,
+`Grafico` (ou `NMR5 RTU > Grafico da escala`) abre o grafico da planilha: a reta do SCADA (`ENG` x `INT16`,
 com mA embaixo), cheia na faixa do transdutor e tracejada fora dela, o valor atual em destaque e a tabela de 5
 pontos da planilha (min, 25%, 50%, 75%, max; no bipolar com faixa simetrica: -max, -50%, `BIAS`, +50%, max)
 com engenharia, mA, `INT16`, `HEXA` e o valor que o SCADA mostra. Acompanha a calculadora enquanto fica aberto.
@@ -259,7 +262,7 @@ build. Ultima validacao: 2026-11-15.
 
 | Ferramenta | Versao | Usado para | Onde esta fixado | Como atualizar |
 | --- | --- | --- | --- | --- |
-| Versao do app | 1.5.0 | CMake `PROJECT_VERSION`, tela Sobre, nomes dos pacotes | `scripts/VERSION` | Editar o arquivo e a linha "Versao atual" deste README. O teste `nmr5_version_check` falha se divergirem. |
+| Versao do app | 1.6.0 | CMake `PROJECT_VERSION`, tela Sobre, nomes dos pacotes | `scripts/VERSION` | Editar o arquivo e a linha "Versao atual" deste README. O teste `nmr5_version_check` falha se divergirem. |
 | Windows | 11 Pro 10.0.26300 amd64 | Build e pacote Windows | sistema | Windows Update. |
 | Visual Studio | 2026, versao principal 18 (validado com 18.12.0 Community), carga C++ | Compilador e linker MSVC | `tools/versions.env` chave `W11_VS_MAJOR`, conferido com `vswhere` | Visual Studio Installer. O atalho imprime a linha `winget` se faltar. |
 | MSVC | toolset minimo 14.51, o dos runners do GitHub (validado no PC com 14.52.37025, `cl` 19.52.37029) | Compilar app, testes e launcher | `tools/versions.env` chave `W11_MSVC_TOOLSET_MIN` | Visual Studio Installer. |
