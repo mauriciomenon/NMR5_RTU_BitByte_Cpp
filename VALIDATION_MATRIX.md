@@ -41,7 +41,7 @@ Expected outputs in `dist\w11\<arch>\`:
 
 Smoke: start the single-file exe twice (first run extracts to
 `%LOCALAPPDATA%\NMR5_RTU_cache`), confirm one `nmr5-rtu-bitbyte-cpp.exe` process with the
-`NMR5 RTU BitByte (C++) <version>` window after about 6 s and no console window.
+`NMR5 RTU BitByte <version> - C++` window after about 6 s and no console window.
 
 ## Debian command set
 
@@ -63,8 +63,9 @@ Expected outputs in `dist/debian/<arch>/`:
 The build itself fails unless the bundle passes two checks in
 `scripts/bundle_debian.sh`: `ldd` resolves every library inside the bundle (or
 to a listed host base library), and the app started offscreen in a clean
-environment maps no Qt/ICU file from the system. The GitHub CI job
-`debian-clean` runs the `.run` in a Debian 13 container with no Qt packages.
+environment maps no Qt/ICU file from the system. The GitHub CI job `debian`
+only runs shellcheck, a Release build and `ctest` in a Debian 13 container; it
+makes no package and does not run the `.run`.
 
 `timeout` exit code 124 means the app was still running, which is the pass
 condition.

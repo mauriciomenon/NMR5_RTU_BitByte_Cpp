@@ -2,8 +2,9 @@
 
 Ferramenta de apoio ao SCADA NMR5: converte BITBYT <-> PNTNO, calcula pontos analogicos (Raw Counts,
 BIAS/SCALE, INT16/HEX16) e mostra as tabelas de localizacao das UTRs, de cores dos cabos e de canais e
-protocolos das UTRs. Feita em C++20 com Qt 6 (QML). Existe a mesma ferramenta em Java
-(`NMR5_RTU_BitByte_Java`) e em Python (`NMR5_RTU_BitByte_Python`), com as mesmas telas e os mesmos resultados.
+protocolos das UTRs. Feita em C++20 com Qt 6 (QML). E um dos cinco apps NMR5 (Web, Python, Java, C++ e
+Rust): mesmo calculo, mesmos textos e mesmo Guia NMR5. Os apps Java (`NMR5_RTU_BitByte_Java`) e Python
+(`NMR5_RTU_BitByte_Python`) tem as mesmas telas e os mesmos resultados.
 
 Versao atual: `1.6.0`
 
@@ -240,8 +241,8 @@ administrador foi feito na 1.3.0.
 - PNTNO -> BITBYT so responde onde a conta e unica: PNTNO de pseudo ponto (7000 a 8192) da sempre BITBYT 0 com
   aviso, e PNTNO impar ou de bloco vazio da erro.
 - O conversor nao sabe de qual UTR e o ponto: aplica a regra da Secao 21 do SDRM, que nao vale para todas as
-  UTRs (ver "Alcance" em Como usar). Os blocos 20000-20255 e 33000-33255 vem so do SDRM: nenhum ponto do banco
-  DB4 os usa.
+  UTRs (ver o paragrafo "Regra da Secao 21 do SDRM" em Como usar). Os blocos 20000-20255 e 33000-33255 vem so
+  do SDRM: nenhum ponto do banco DB4 os usa.
 - Engenharia -> `INT16` trunca, entao ida e volta diferem ate 1 contagem. `BIAS`/`SCALE` -> faixa so com tipo
   0-20 ou 4-20 (ou bipolar); com limites digitados (`Outro`) nao ha inverso.
 - Nao ha tema "do sistema": o tema e escolhido em `Configuracoes > Tema` (igual nos apps Java e Python).
@@ -599,9 +600,11 @@ build oficial, gravados no binario pelo CMake; fora dos atalhos de build aparece
 - `src/TableData.*`: dados compilados das tabelas de UTRs, canais/protocolos e cabos.
 - `src/InputText.h`: regra de entrada dos campos numericos (espacos Unicode nas pontas, so caracteres ASCII).
 - `src/TableProvider.*`: filtro e exposicao das tabelas para QML.
+- `src/DisplayMode.*`: no Linux, X11 primeiro e Wayland como reserva, com o aviso "Modo de exibicao".
 - `qml/Main.qml`: interface QML com paineis de calculadora e tabelas; janela "Canais e protocolos das UTRs" aberta pelo menu `Tabelas`.
 - `tools/gen_rtu_channel_table.py`: gera `data/rtu_channel_rows.csv` a partir de `docs/nmr5_db4_2026-07-14/` e `data/rtu_rows.csv`.
 - `qml/DataPanel.qml`, `qml/CopyMenu.qml`: tabela (ordenacao, selecao, grupos) e menu de copia usado no clique direito e no menu `Editar`.
+- `qml/ScaleChart.qml`: janela `Grafico da escala` (reta do SCADA e tabela de 5 pontos).
 - `qml/Theme.qml`: tokens de cor e selecao interna dos temas da interface.
 - `data/*.csv`: tabelas de UTRs, canais/protocolos e cabos, embutidas no executavel; um CSV externo valido na pasta de dados do app tem prioridade (ver `src/TableProvider.cpp`).
 - `guia/`: Guia NMR5 (`guia.html` e figuras 1x/2x), conteudo gerado fora deste repo e igual nos cinco apps; copiar sem editar.
@@ -616,7 +619,9 @@ build oficial, gravados no binario pelo CMake; fora dos atalhos de build aparece
 - `tools/versions.env`: manifesto unico de versoes, URLs e SHA-256 das ferramentas.
 - `tools/sfx/`: launcher do exe unico do Windows e arquivos do `.run` e do bundle do Debian.
 - `tools/installer/nmr5_rtu.nsi`: script NSIS do instalador do Windows.
+- `tools/windows/version.rc.in`: recurso de versao do exe do Windows (Propriedades > Detalhes), preenchido pelo CMake.
 - `.github/workflows/ci.yml`: verificacoes leves do GitHub (sem pacote).
+- `.github/workflows/publication_check.yml`: checagem de publicacao do GitHub (autoria, credito de IA, arquivos de segredo e caminhos de usuario).
 - `runtimes/`: instaladores de runtime.
 - `tests/calculator_tests.cpp`: testes QtTest dos calculos principais.
 - `tests/window_tests.cpp`: teste QtTest da janela principal numa tela pequena (offscreen).

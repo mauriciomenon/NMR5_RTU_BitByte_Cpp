@@ -13,7 +13,7 @@ posicoes de secoes sem checagem visual contra o baseline aprovado em
 
 ## Premissas de dominio
 
-- Valores analogicos raw usam atualmente faixa positiva de 15 bits: `0..32767`.
+- Valores analogicos raw usam atualmente faixa positiva de 15 bits: `0..32767`; no bipolar, `-32768..32767`.
 - O HEX de 16 bits representa o inteiro raw atual formatado com quatro digitos.
 - Intervalos BITBYT e PNTNO seguem a Secao 21 do SDRM (IEC-870-5 nao balanceado); valem so para as UTRs padrao.
 - Linhas de UTR e cabos usam CSV versionado com fallback compilado.
@@ -39,7 +39,8 @@ posicoes de secoes sem checagem visual contra o baseline aprovado em
 
 1. Capturar screenshot e revisar visualmente antes de tocar no layout de novo.
 2. Validar temas novos em Windows e Linux antes de considerar baseline multiplataforma.
-3. Validar constantes BITBYT/PNTNO contra fonte Java ou documentacao operacional.
+3. Validar constantes BITBYT/PNTNO contra fonte Java ou documentacao operacional. Feito na 1.5.0: faixas
+   conferidas com a Secao 21 do SDRM (ver CHANGELOG).
 4. Decidir se a faixa raw precisa virar configuracao.
 5. Validar CSVs de UTR/cabos em Windows e Linux, mantendo fallback compilado.
 6. Trocar contratos QML por interface mais tipada somente se a API crescer.
