@@ -2,6 +2,11 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `scripts/VERSION` (fonte unica).
 
+## Proxima versao - nao publicada
+
+- Icone novo ("SCADA" sobre "NMR5"; em 16-24 px so "NMR5") no exe, no exe unico, no instalador, no menu do Linux e
+  na janela (no Linux a janela nao tinha icone).
+
 ## 1.6.0 - 2026-11-18
 
 Rodada 3 dos cinco apps NMR5: mesmo calculo, mesmos textos e mesmo Guia NMR5 no Web, Python, Java, C++ e Rust.

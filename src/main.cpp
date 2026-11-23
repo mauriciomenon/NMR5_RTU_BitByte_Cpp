@@ -1,4 +1,5 @@
 #include "AppBackend.h"
+#include "AppIcon.h"
 #include "DisplayMode.h"
 #include "TableProvider.h"
 
@@ -59,6 +60,7 @@ int main(int argc, char* argv[])
     QGuiApplication::setApplicationDisplayName(QStringLiteral("NMR5 RTU BitByte " NMR5_VERSION " - C++"));
     // Lets Linux desktops match the window to the installed .desktop file (icon, taskbar grouping).
     QGuiApplication::setDesktopFileName(QStringLiteral(NMR5_SLUG));
+    QGuiApplication::setWindowIcon(appIcon());
     QGuiApplication::setApplicationVersion(QStringLiteral(NMR5_VERSION));
     QQuickStyle::setStyle(QStringLiteral("Fusion"));
 

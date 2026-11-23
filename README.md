@@ -620,6 +620,7 @@ build oficial, gravados no binario pelo CMake; fora dos atalhos de build aparece
 - `tools/sfx/`: launcher do exe unico do Windows e arquivos do `.run` e do bundle do Debian.
 - `tools/installer/nmr5_rtu.nsi`: script NSIS do instalador do Windows.
 - `tools/windows/version.rc.in`: recurso de versao do exe do Windows (Propriedades > Detalhes), preenchido pelo CMake.
+- `tools/icon/`: icone da janela e da barra de tarefas em PNG de 16 a 256 px (`src/AppIcon.h`); o mesmo desenho esta em `tools/sfx/nmr5_rtu.ico` (exe e instalador) e em `tools/linux/nmr5-rtu-bitbyte-cpp.png` (menu do Linux).
 - `.github/workflows/ci.yml`: verificacoes leves do GitHub (sem pacote).
 - `.github/workflows/publication_check.yml`: checagem de publicacao do GitHub (autoria, credito de IA, arquivos de segredo e caminhos de usuario).
 - `runtimes/`: instaladores de runtime.

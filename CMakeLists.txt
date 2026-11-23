@@ -79,6 +79,7 @@ target_link_libraries(nmr5_backend
 )
 
 qt_add_executable(nmr5_rtu
+    src/AppIcon.h
     src/main.cpp
     src/TableData.cpp
     src/TableData.h
@@ -99,6 +100,10 @@ qt_add_resources(nmr5_rtu table_data
 file(GLOB NMR5_GUIDE_IMAGES RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_DEPENDS guia/img/*.png)
 set(NMR5_GUIDE_FILES guia/guia.html ${NMR5_GUIDE_IMAGES})
 qt_add_resources(nmr5_rtu guide PREFIX "/" FILES ${NMR5_GUIDE_FILES})
+
+# Window icon (src/AppIcon.h): the PNG sizes of tools/sfx/nmr5_rtu.ico, as ":/icon/nmr5_<size>.png".
+file(GLOB NMR5_ICON_FILES RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_DEPENDS tools/icon/*.png)
+qt_add_resources(nmr5_rtu app_icon PREFIX "/icon" BASE tools/icon FILES ${NMR5_ICON_FILES})
 
 qt_add_qml_module(nmr5_rtu
     URI NMR5
@@ -151,7 +156,7 @@ target_compile_definitions(nmr5_rtu PRIVATE
     NMR5_GITLAB_URL="${NMR5_GITLAB_URL}"
 )
 if(WIN32)
-    # Same icon resource as the single-file launcher; Qt uses IDI_ICON1 as the window icon.
+    # Same icon resource as the single-file launcher: exe icon in Explorer, Start menu and Apps list.
     target_sources(nmr5_rtu PRIVATE tools/sfx/app.rc)
     # Version resource (Properties > Details); the single-file exe copies it from here.
     configure_file(tools/windows/version.rc.in "${CMAKE_CURRENT_BINARY_DIR}/nmr5_rtu_version.rc" @ONLY)
@@ -205,6 +210,7 @@ if(BUILD_TESTING)
             Qt6::Test
     )
     qt_add_resources(nmr5_window_tests guide PREFIX "/" FILES ${NMR5_GUIDE_FILES})
+    qt_add_resources(nmr5_window_tests app_icon PREFIX "/icon" BASE tools/icon FILES ${NMR5_ICON_FILES})
     # The test builds its own NMR5 module folder from qml/*.qml.
     target_compile_definitions(nmr5_window_tests PRIVATE NMR5_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME nmr5_window_tests COMMAND nmr5_window_tests)

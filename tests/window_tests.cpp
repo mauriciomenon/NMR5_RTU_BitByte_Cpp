@@ -1,4 +1,5 @@
 #include "AppBackend.h"
+#include "AppIcon.h"
 #include "DisplayMode.h"
 #include "TableProvider.h"
 
@@ -37,6 +38,7 @@ private slots:
     void chartWindowOpens();
     void guideOpensNonModal();
     void displayWarningDialog();
+    void windowHasAppIcon();
 
 private:
     QQuickWindow* loadMain();
@@ -448,6 +450,19 @@ void WindowTests::displayWarningDialog()
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(!dialog->property("visible").toBool());
     backend.setProperty("displayWarning", QVariantMap());
+}
+
+// Title bar and taskbar icon, set as in main.cpp: the PNGs of the resource, small (16 px) to large (256 px).
+void WindowTests::windowHasAppIcon()
+{
+    QGuiApplication::setWindowIcon(appIcon());
+    auto* window = loadMain();
+    QVERIFY(window);
+    const QIcon icon = window->icon();
+    QVERIFY(!icon.isNull());
+    const QList<QSize> sizes = icon.availableSizes();
+    QVERIFY2(sizes.contains(QSize(16, 16)) && sizes.contains(QSize(256, 256)),
+        qPrintable(QStringLiteral("%1 sizes").arg(sizes.size())));
 }
 
 int main(int argc, char* argv[])
