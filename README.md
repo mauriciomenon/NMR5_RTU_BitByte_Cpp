@@ -15,6 +15,25 @@ Versao atual: `1.6.0`
 - Codigo e releases: <https://github.com/mauriciomenon/NMR5_RTU_BitByte_Cpp>
 - Espelho GitLab: <https://gitlab.com/mauricio.menon/nmr5_rtu_bitbyte_cpp>
 
+## Build rapido
+
+Na raiz do repo, com tudo commitado (com alteracao nao commitada o comando para e lista os arquivos). Um comando
+por sistema: confere as ferramentas, compila, roda os testes, gera os pacotes e so no fim troca a pasta de
+produtos.
+
+| Sistema | Comando | Produtos | Ultima conferencia |
+|---|---|---|---|
+| Windows 11 amd64 | `pwsh -NoProfile -File .\build_w11_amd64.ps1` | `dist\w11\amd64\`: `.exe` unico, `.zip`, instalador | 2026-11-24, 2 min 56 s |
+| Windows 11 arm64 | `pwsh -NoProfile -File .\build_w11_arm64.ps1` | `dist\w11\arm64\` | so em maquina arm64 |
+| Debian 13 amd64 (do Windows, via WSL) | `pwsh -NoProfile -File .\build_debian_amd64_wsl.ps1` | `dist\debian\amd64\` | nao rodado nesta versao |
+| Debian 13 amd64 / arm64 | `./build_debian_amd64.sh` / `./build_debian_arm64.sh` | `dist/debian/<arch>/` | nao rodado nesta versao |
+| macOS arm64 / amd64 | `./build_macos_arm64.sh` / `./build_macos_amd64.sh` | `dist/macos/<arch>/` | nao testado (sem Mac) |
+| Arch amd64 / arm64 | `./build_arch_amd64.sh` / `./build_arch_arm64.sh` | `dist/arch/<arch>/` | nao testado |
+
+Windows precisa do Visual Studio 2026 com C++ e do Qt 6.12.0 em `C:\Qt\6.12.0\msvc2022_64` (ou `$env:QT_ROOT`);
+CMake, Ninja e NSIS o comando baixa sozinho para `.tools\`.
+Limpar: `pwsh -NoProfile -File .\clean.ps1`. Detalhes: `README-BUILD.txt`.
+
 ## Como baixar
 
 Pagina de downloads: <https://github.com/mauriciomenon/NMR5_RTU_BitByte_Cpp/releases> (a release mais nova fica
