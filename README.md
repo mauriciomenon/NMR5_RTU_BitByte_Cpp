@@ -22,7 +22,7 @@ produtos.
 
 | Sistema | Comando | Produtos | Ultima conferencia |
 |---|---|---|---|
-| Windows 11 amd64 | `pwsh -NoProfile -File .\build_w11_amd64.ps1` | `dist\w11\amd64\`: `.exe` unico, `.zip`, instalador | 2026-11-24, 2 min 56 s |
+| Windows 11 amd64 | `pwsh -NoProfile -File .\build_w11_amd64.ps1` | `dist\w11\amd64\`: `.exe` unico, `.zip`, instalador | 2026-11-26, 1 min 54 s (2 nucleos) |
 | Windows 11 arm64 | `pwsh -NoProfile -File .\build_w11_arm64.ps1` | `dist\w11\arm64\` | so em maquina arm64 |
 | Debian 13 amd64 (do Windows, via WSL) | `pwsh -NoProfile -File .\build_debian_amd64_wsl.ps1` | `dist\debian\amd64\` | nao rodado nesta versao |
 | Debian 13 amd64 / arm64 | `./build_debian_amd64.sh` / `./build_debian_arm64.sh` | `dist/debian/<arch>/` | nao rodado nesta versao |
@@ -213,6 +213,7 @@ O `.deb` ja instala as bibliotecas. O `.zip` e o `.run` levam parte delas em `li
 
 | Item | Testado |
 | --- | --- |
+| 2.0.0 (2026-11-26) | Windows 11 Pro 10.0.26300 amd64, Qt 6.12.1, MSVC 19.52: build oficial com os 10 testes passando (um QtTest por modulo de `src/core`, a janela offscreen e a versao). Exe unico capturado por PrintWindow (cliente 1060 x 760) ao lado do app Rust 2.0.0: as cinco abas, `Editar` e `Configuracoes > Tema` abertos, clique direito numa celula, conversor com resultado e com erro, busca com `Ir`, `Grafico da escala`, `Sobre`, `Guia NMR5` e `Editar` nos 7 temas; linhas a 0-2 px das do app Rust. Varredura de dados pessoais do zip, do exe unico e do instalador extraidos: nenhum caminho de usuario. Debian, macOS, Arch e arm64 nao rodados nesta versao. Instalador nao executado. |
 | 1.5.0 (2026-11-17) | Windows 11 Pro 10.0.26300 amd64, Qt 6.12.0, MSVC 19.52: exe unico de release guiado so por UI Automation: BITBYT 36086 -> PNTNO 5798, dica do `?` com as excecoes, temas Claro e Escuro no tamanho padrao e maximizada, `Ajuda > Guia NMR5` aberto sem bloquear a janela principal (conversao feita com o guia aberto). Debian 13 (WSL): build, testes e conferencia do pacote (`LICENSE` e `copyright`); nao aberto em tela. Instalador nao executado (so extraido e conferido). |
 | 1.3.1 (2026-11-16) | Windows 11 Pro 10.0.26300 amd64, Qt 6.12.0, MSVC 19.52, tela 1920x1200: exe unico de release aberto de uma pasta com espaco e acento, sem administrador; janela a 100% igual a 1.3.0 e, com escala 140% (equivale a um notebook 1920x1080 a 125%), janela dentro da tela e calculadora com rolagem. Debian 13 (WSL): build, testes e conferencia do pacote; nao aberto em tela. |
 | 1.3.0 (2026-11-15) | Mesmo Windows: conversoes PTNO/BitByte nos limites das faixas, calculadora (modo `Medido` e mensagens de erro pela tela; `mA`, `INT16` e `HEX16` pelos testes automaticos), os 6 temas, Sobre, pesquisa, grupos de cabos, copia pelo menu `Editar`, janela de canais, duas aberturas ao mesmo tempo do exe unico. Instalador (2026-11-15): atualizacao a partir da 1.2.0 instalada, app aberto da pasta instalada, desinstalacao removeu pasta, registro e atalho. |
