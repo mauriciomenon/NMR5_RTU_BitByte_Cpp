@@ -76,10 +76,36 @@ target_compile_definitions(nmr5_core PRIVATE
     NMR5_BUILD_DATE="${NMR5_BUILD_DATE}"
 )
 
+# The windows (Qt Widgets), a library so the smoke test drives the same code as the app.
+add_library(nmr5_ui STATIC
+    src/ui/app_icon.h
+    src/ui/chart.cpp
+    src/ui/chart.h
+    src/ui/main_window.cpp
+    src/ui/main_window.h
+    src/ui/table.cpp
+    src/ui/table.h
+    src/ui/tabs.cpp
+    src/ui/tabs.h
+    src/ui/ui.cpp
+    src/ui/ui.h
+    src/ui/windows.cpp
+    src/ui/windows.h
+)
+target_include_directories(nmr5_ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/ui)
+target_link_libraries(nmr5_ui PUBLIC nmr5_core Qt6::Widgets)
+# Guia NMR5 (Ajuda > Guia NMR5): generated content shared by the five apps; copy it as is, never edit here. The @2x
+# images are picked on HiDPI screens.
+file(GLOB NMR5_GUIDE_IMAGES RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_DEPENDS guia/img/*.png)
+qt_add_resources(nmr5_ui guide PREFIX "/" FILES guia/guia.html ${NMR5_GUIDE_IMAGES})
+# Window icon: the PNG sizes of tools/sfx/nmr5_rtu.ico, as ":/icon/nmr5_<size>.png".
+file(GLOB NMR5_ICON_FILES RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_DEPENDS tools/icon/*.png)
+qt_add_resources(nmr5_ui app_icon PREFIX "/icon" BASE tools/icon FILES ${NMR5_ICON_FILES})
+
 qt_add_executable(nmr5_rtu
     src/ui/main.cpp
 )
-target_link_libraries(nmr5_rtu PRIVATE nmr5_core Qt6::Widgets)
+target_link_libraries(nmr5_rtu PRIVATE nmr5_ui)
 
 if(APPLE)
     set_property(TARGET nmr5_rtu PROPERTY MACOSX_DEPLOYMENT_TARGET "26.0")
@@ -115,6 +141,16 @@ if(BUILD_TESTING)
                 ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>")
         endif()
     endforeach()
+
+    # The windows on the offscreen platform: menus, tabs, tables, converter, calculator, chart and dialogs.
+    add_executable(nmr5_ui_smoke_tests tests/ui_smoke_tests.cpp)
+    target_link_libraries(nmr5_ui_smoke_tests PRIVATE nmr5_ui Qt6::Test)
+    add_test(NAME nmr5_ui_smoke_tests COMMAND nmr5_ui_smoke_tests)
+    set_tests_properties(nmr5_ui_smoke_tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    if(WIN32)
+        set_property(TEST nmr5_ui_smoke_tests APPEND PROPERTY
+            ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>")
+    endif()
 endif()
 
 install(TARGETS nmr5_rtu
