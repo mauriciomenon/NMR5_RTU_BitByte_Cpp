@@ -42,7 +42,7 @@ Versao: scripts/VERSION (fonte unica).
 
 Requisitos:
   Windows: Visual Studio 2026 (versao 18) com "Desenvolvimento para desktop com C++" (arm64: + MSVC ARM64)
-           e Qt 6.12.0 em C:\Qt\6.12.0\msvc2022_64 (arm64: msvc2022_arm64) ou na pasta de $env:QT_ROOT.
+           e Qt 6.12.1 em C:\Qt\6.12.1\msvc2022_64 (arm64: msvc2022_arm64) ou na pasta de $env:QT_ROOT.
            CMake, Ninja e NSIS sao baixados sozinhos para .tools\ (SHA-256 conferido).
   Debian:  pacotes apt de tools/versions.env (DEBIAN_BUILD_PACKAGES); se faltar algo o comando imprime
            a linha "sudo apt install ..." completa.

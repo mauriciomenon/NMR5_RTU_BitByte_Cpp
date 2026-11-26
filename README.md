@@ -6,7 +6,7 @@ protocolos das UTRs. Feita em C++20 com Qt 6 (QML). E um dos cinco apps NMR5 (We
 Rust): mesmo calculo, mesmos textos e mesmo Guia NMR5. Os apps Java (`NMR5_RTU_BitByte_Java`) e Python
 (`NMR5_RTU_BitByte_Python`) tem as mesmas telas e os mesmos resultados.
 
-Versao atual: `1.6.0`
+Versao atual: `2.0.0`
 
 > Atencao: ate a 1.3.1 o `SCALE` mostrado estava errado sempre que `BIAS` diferente de 0 (ex.: todo ponto
 > 4-20 mA). `BIAS` e as conversoes estavam certos. Use a 1.3.2 ou mais nova e confira o `SCALE` dos pontos
@@ -30,7 +30,7 @@ produtos.
 | macOS arm64 / amd64 | `./build_macos_arm64.sh` / `./build_macos_amd64.sh` | `dist/macos/<arch>/` | nao testado (sem Mac) |
 | Arch amd64 / arm64 | `./build_arch_amd64.sh` / `./build_arch_arm64.sh` | `dist/arch/<arch>/` | nao testado |
 
-Windows precisa do Visual Studio 2026 com C++ e do Qt 6.12.0 em `C:\Qt\6.12.0\msvc2022_64` (ou `$env:QT_ROOT`);
+Windows precisa do Visual Studio 2026 com C++ e do Qt 6.12.1 em `C:\Qt\6.12.1\msvc2022_64` (ou `$env:QT_ROOT`);
 CMake, Ninja e NSIS o comando baixa sozinho para `.tools\`.
 Limpar: `pwsh -NoProfile -File .\clean.ps1`. Detalhes: `README-BUILD.txt`.
 
@@ -247,7 +247,7 @@ O `.deb` ja instala as bibliotecas. O `.zip` e o `.run` levam parte delas em `li
 | 1.5.0 (2026-11-17) | Windows 11 Pro 10.0.26300 amd64, Qt 6.12.0, MSVC 19.52: exe unico de release guiado so por UI Automation: BITBYT 36086 -> PNTNO 5798, dica do `?` com as excecoes, temas Claro e Escuro no tamanho padrao e maximizada, `Ajuda > Guia NMR5` aberto sem bloquear a janela principal (conversao feita com o guia aberto). Debian 13 (WSL): build, testes e conferencia do pacote (`LICENSE` e `copyright`); nao aberto em tela. Instalador nao executado (so extraido e conferido). |
 | 1.3.1 (2026-11-16) | Windows 11 Pro 10.0.26300 amd64, Qt 6.12.0, MSVC 19.52, tela 1920x1200: exe unico de release aberto de uma pasta com espaco e acento, sem administrador; janela a 100% igual a 1.3.0 e, com escala 140% (equivale a um notebook 1920x1080 a 125%), janela dentro da tela e calculadora com rolagem. Debian 13 (WSL): build, testes e conferencia do pacote; nao aberto em tela. |
 | 1.3.0 (2026-11-15) | Mesmo Windows: conversoes PTNO/BitByte nos limites das faixas, calculadora (modo `Medido` e mensagens de erro pela tela; `mA`, `INT16` e `HEX16` pelos testes automaticos), os 6 temas, Sobre, pesquisa, grupos de cabos, copia pelo menu `Editar`, janela de canais, duas aberturas ao mesmo tempo do exe unico. Instalador (2026-11-15): atualizacao a partir da 1.2.0 instalada, app aberto da pasta instalada, desinstalacao removeu pasta, registro e atalho. |
-| Runtime | O app leva Qt 6.12.0 e o runtime VC++ 14.52 (Windows) ou Qt 6.8.2 (Debian 13). |
+| Runtime | O app leva Qt 6.12.1 e o runtime VC++ 14.52 (Windows) ou Qt 6.8.2 (Debian 13). |
 
 O instalador da 1.3.1 e o mesmo script NSIS da 1.3.0 (so o app dentro mudou); o teste de instalacao com
 administrador foi feito na 1.3.0.
@@ -301,13 +301,13 @@ build. Ultima validacao: 2026-11-15.
 
 | Ferramenta | Versao | Usado para | Onde esta fixado | Como atualizar |
 | --- | --- | --- | --- | --- |
-| Versao do app | 1.6.0 | CMake `PROJECT_VERSION`, tela Sobre, nomes dos pacotes | `scripts/VERSION` | Editar o arquivo e a linha "Versao atual" deste README. O teste `nmr5_version_check` falha se divergirem. |
+| Versao do app | 2.0.0 | CMake `PROJECT_VERSION`, tela Sobre, nomes dos pacotes | `scripts/VERSION` | Editar o arquivo e a linha "Versao atual" deste README. O teste `nmr5_version_check` falha se divergirem. |
 | Windows | 11 Pro 10.0.26300 amd64 | Build e pacote Windows | sistema | Windows Update. |
 | Visual Studio | 2026, versao principal 18 (validado com 18.12.0 Community), carga C++ | Compilador e linker MSVC | `tools/versions.env` chave `W11_VS_MAJOR`, conferido com `vswhere` | Visual Studio Installer. O atalho imprime a linha `winget` se faltar. |
 | MSVC | toolset minimo 14.51, o dos runners do GitHub (validado no PC com 14.52.37025, `cl` 19.52.37029) | Compilar app, testes e launcher | `tools/versions.env` chave `W11_MSVC_TOOLSET_MIN` | Visual Studio Installer. |
 | Windows SDK | 10.0.28000.0 | Cabecalhos e `rc.exe` | sistema (impresso no log do build) | Visual Studio Installer. |
 | Runtime VC++ no pacote | o redist mais novo do Visual Studio do build (hoje 14.52.37029) | DLLs ao lado do `nmr5-rtu-bitbyte-cpp.exe` | `scripts/package_w11.ps1` (pasta mais nova em `VC\Redist\MSVC`) | Acompanha o Visual Studio. |
-| Qt (Windows) | 6.12.0 `msvc2022_64` / `msvc2022_arm64` | Bibliotecas Qt, `windeployqt` | `tools/versions.env` chave `W11_QT_VERSION`, pasta em `$env:QT_ROOT` | Instalar o novo kit pelo Qt Online Installer (exige conta Qt, nao da para baixar sozinho) e trocar a versao no manifesto. |
+| Qt (Windows) | 6.12.1 `msvc2022_64` / `msvc2022_arm64` | Bibliotecas Qt, `windeployqt` | `tools/versions.env` chave `W11_QT_VERSION`, pasta em `$env:QT_ROOT` | Instalar o novo kit pelo Qt Online Installer (exige conta Qt, nao da para baixar sozinho) e trocar a versao no manifesto. |
 | CMake (Windows) | 4.5.0 | Configurar, build, instalar, `ctest` | `tools/versions.env` chave `W11_CMAKE_VERSION` mais URL e SHA-256 por arquitetura | Trocar versao, URL e SHA-256 (arquivo `cmake-<versao>-SHA-256.txt` da Kitware). |
 | Ninja (Windows) | 1.13.2 | Gerador de build | `tools/versions.env` chave `W11_NINJA_VERSION` mais URL e SHA-256 por arquitetura | Trocar versao, URL e SHA-256 (calculado do zip oficial, o projeto nao publica checksum). |
 | NSIS (Windows) | 3.12 | Gerar o instalador `-installer.exe` (`tools/installer/nmr5_rtu.nsi`) | `tools/versions.env` chave `W11_NSIS_VERSION` mais URL e SHA-256 (um zip x86 para as duas arquiteturas) | Trocar versao, URL e SHA-256 (calculado do zip oficial do SourceForge, o projeto nao publica SHA-256). |
@@ -319,7 +319,7 @@ build. Ultima validacao: 2026-11-15.
 | Ninja (Debian) | 1.12.1 | Gerador de build | `tools/versions.env` chave `DEBIAN_NINJA_VERSION`, pacote apt | Idem. |
 | dpkg-dev | o do Debian 13 | `dpkg-shlibdeps` para o `Depends` do `.deb` | apt | `sudo apt upgrade`. |
 | Qt (macOS) | 6.12.0 (kit oficial universal arm64 + x86_64) | Bibliotecas Qt, `macdeployqt` | `tools/versions.env` chave `MACOS_QT_VERSION`, pasta em `$QT_ROOT`; alvo minimo macOS 26.0 em `CMakeLists.txt:4` | Trocar a versao no manifesto. No PC: Qt Online Installer (ou Homebrew, sem versao fixa). |
-| C++ | C++20 | Padrao da linguagem | `CMakeLists.txt` (`CMAKE_CXX_STANDARD`) | Editar o arquivo. |
+| C++ | C++23 | Padrao da linguagem | `CMakeLists.txt` (`CMAKE_CXX_STANDARD`) | Editar o arquivo. |
 | CI GitHub: runner | ubuntu-26.04 | Hospeda o container Debian do CI | `tools/versions.env` chave `CI_RUNNER_IMAGE` e `.github/workflows/ci.yml` | Editar os dois. |
 | CI GitHub e GitLab: container | debian:trixie@sha256:9c6e381421d0f48d1b8133e573f33c185ee16cbf505eda9c4a8a4791b25ea8a6 | Shellcheck, build Release e `ctest` (GitHub); atalho `build_debian_amd64.sh` completo (GitLab) | `tools/versions.env` chave `CI_CONTAINER_IMAGE`, `.github/workflows/ci.yml` e `.gitlab-ci.yml` | Trocar o digest nos tres arquivos. |
 | CI GitHub: `actions/checkout` | v7.0.1 `3d3c42e5aac5ba805825da76410c181273ba90b1` | Clonar o repositorio | `.github/workflows/ci.yml` | Trocar SHA e comentario da tag. |
@@ -495,7 +495,7 @@ a mao nos outros casos:
 |---|---|---|
 | Codigo e cores dos cabos de UTRs (`data/cable_rows.csv`, `src/TableData.cpp`) | Documento Itaipu `6006-DC-7199-E R1`, "Tabla de correspondencia para diagramas de interconexiones - cables para TADMIC y SCADA", copia em `docs/6006-DC-7199-E_R1.pdf` | Teste `cableTableMatchesSourceDocument` fixa as linhas agrupadas do documento; em 2026-11-13 o fio do grupo II Laranja foi corrigido de 61-99 para 61-69 |
 | Localizacao das UTRs (`data/rtu_rows.csv`, `src/TableData.cpp`) | Configuracao do SCADA NMR5 (UTRs e seus canais/enlaces de comunicacao); nao ha documento publicado | Logic = `RTUNUM` e Link = `PHYADD` conferidos com a base NMR5 de 2026-07-14 nas UTRs IEC 60870-5-101; UTR506 e UTR506-1 usam IEC 60870-5-104 e mantem o Link historico, com observacao abaixo da tabela; SEMD1 e SEMD3 tem so Logic e Link (da base), os demais campos ficam `-` |
-| Canais e protocolos das UTRs (`data/rtu_channel_rows.csv`, `src/TableData.cpp`) | Base SCADA NMR5 de 2026-07-14, `RANGER_SORTU` + `RANGER_SOPCP` (copia em `docs/nmr5_db4_2026-07-14/`); gerado por `uv run --no-project python tools/gen_rtu_channel_table.py` | Teste `channelTable` fixa 66 linhas e os valores de UTR501, UTR506, UTR506-1 e SEMD3 |
+| Canais e protocolos das UTRs (`data/rtu_channel_rows.csv`, `src/TableData.cpp`) | Base SCADA NMR5 de 2026-07-14, `RANGER_SORTU` + `RANGER_SOPCP` (copia em `docs/banco_scada/`); gerado por `uv run --no-project python tools/gen_rtu_channel_table.py` | Teste `channelTable` fixa 66 linhas e os valores de UTR501, UTR506, UTR506-1 e SEMD3 |
 
 O CSV e o `TableData.cpp` precisam mudar juntos (o teste `compiledTablesMatchCsv` falha se divergirem). Ao alterar uma tabela, cite a fonte aqui e atualize o teste.
 
@@ -506,7 +506,7 @@ O CSV e o `TableData.cpp` precisam mudar juntos (o teste `compiledTablesMatchCsv
 - Visual Studio 2026 (versao 18, `W11_VS_MAJOR` do manifesto; Community ou Build Tools) com a carga
   "Desenvolvimento para desktop com C++": MSVC, Windows 11 SDK. Para arm64,
   tambem as ferramentas MSVC ARM64.
-- Qt 6.12.0 pelo Qt Online Installer: kit `MSVC 2022 64-bit` (ou
+- Qt 6.12.1 pelo Qt Online Installer: kit `MSVC 2022 64-bit` (ou
   `MSVC 2022 ARM64`). CMake e Ninja podem vir do mesmo instalador
   (`C:\Qt\Tools`) ou do `winget`:
 
@@ -578,12 +578,12 @@ ctest --test-dir build --output-on-failure
 Windows, em um Developer PowerShell do Visual Studio:
 
 ```powershell
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=C:\Qt\6.12.0\msvc2022_64
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=C:\Qt\6.12.1\msvc2022_64
 cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-No Windows o `build\nmr5-rtu-bitbyte-cpp.exe` so abre com `C:\Qt\6.12.0\msvc2022_64\bin`
+No Windows o `build\nmr5-rtu-bitbyte-cpp.exe` so abre com `C:\Qt\6.12.1\msvc2022_64\bin`
 no `PATH`; para um app que abre sozinho use o atalho de build.
 
 ## Validacao local
@@ -621,7 +621,7 @@ build oficial, gravados no binario pelo CMake; fora dos atalhos de build aparece
 - `src/TableProvider.*`: filtro e exposicao das tabelas para QML.
 - `src/DisplayMode.*`: no Linux, X11 primeiro e Wayland como reserva, com o aviso "Modo de exibicao".
 - `qml/Main.qml`: interface QML com paineis de calculadora e tabelas; janela "Canais e protocolos das UTRs" aberta pelo menu `Tabelas`.
-- `tools/gen_rtu_channel_table.py`: gera `data/rtu_channel_rows.csv` a partir de `docs/nmr5_db4_2026-07-14/` e `data/rtu_rows.csv`.
+- `tools/gen_rtu_channel_table.py`: gera `data/rtu_channel_rows.csv` a partir de `docs/banco_scada/` e `data/rtu_rows.csv`.
 - `qml/DataPanel.qml`, `qml/CopyMenu.qml`: tabela (ordenacao, selecao, grupos) e menu de copia usado no clique direito e no menu `Editar`.
 - `qml/ScaleChart.qml`: janela `Grafico da escala` (reta do SCADA e tabela de 5 pontos).
 - `qml/Theme.qml`: tokens de cor e selecao interna dos temas da interface.
