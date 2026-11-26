@@ -2,8 +2,46 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `scripts/VERSION` (fonte unica).
 
-## Proxima versao - nao publicada
+## 2.0.0 - nao publicada
 
+Interface nova, a mesma do app Rust 2.0.0, em Qt Widgets (era QML).
+
+### Alterado
+- Janela em cinco abas: Pontos Analogicos, Pontos Digitais, Localizacao das UTRs, Canais e Protocolos e Cabos
+  (`Ctrl+1` a `Ctrl+5`). Menus Arquivo, Editar, Exibir, Configuracoes e Ajuda, nativos (atalhos, teclado, dicas).
+  Janela maximizada mantem o desenho: o conteudo para em 1240 px de largura e fica centralizado.
+- Textos da tela com acentos e iguais aos do app Rust.
+- Pontos Analogicos: transdutor (0-20 mA, 4-20 mA) e faixa (Unipolar, Bipolar) por botoes; oito campos (Valor de
+  ENG minimo e maximo, BIAS, SCALE, Valor de ENG, Corrente, INT16 e HEX16) e qualquer um recalcula os outros
+  enquanto se digita, sem apagar o que foi digitado. Estado em uma linha: "Dentro da escala" ou "Fora da escala
+  (4-20 mA Unipolar)"; erros curtos ("Valor de ENG invalido.", "INT16 fora de -32768 a 32767.", "Minimo igual ao
+  maximo.", "Resultado fora da faixa numerica.").
+- Grafico pequeno ao lado dos campos, acompanhando o calculo, com a linha "BIAS: -25   SCALE: 100   (6553, 0)".
+  `Grafico` (`Ctrl+G`) abre a janela grande, onde o ponto vermelho pode ser arrastado sobre a reta e atualiza
+  campos, tabela e os dois graficos. INT16 negativo em Unipolar alarga o eixo.
+- Tabela da calculadora: Ponto (0% a 100%), Valor de ENG, Corrente (mA), INT16, HEX16 e SCADA, com ate 4 casas
+  decimais; a linha "Atual" entra na ordem do INT16, em negrito.
+- Pontos Digitais: uma linha por sentido (BITBYTE → PNTNO e PNTNO → BITBYTE) com campo, `Converter` e resultado;
+  so "Entrada invalida." ao lado do resultado. Tabela "Faixas definidas" com a equacao de cada bloco e a
+  referencia no fim da aba.
+- Tabelas: colunas de mesma largura, numeros e codigos centralizados, uma celula por clique, duplo clique copia a
+  celula, ordenar por clique no cabecalho, sem coluna de numero e sem barra de rolagem. Clique direito: Copiar
+  valor, Copiar linha, Copiar tabela; no cabecalho, Copiar cabecalho.
+- Localizacao das UTRs: SOM com tres digitos em cada numero (A001R001), "Casa de Força"; busca com `Ir` (ou Enter)
+  que marca as celulas encontradas pela cor do texto. A busca saiu de Canais e Cabos.
+- Canais e Protocolos virou aba. IP e Porta sairam das colunas: dica da linha e "Copiar IP e porta"; UTR506 e
+  UTR506-1 tem "*" explicado na nota.
+- Cabos: quadradinho da cor ao lado do nome em Cor, P&B e Cor Anilha; grupos Laranja e Violeta abrem e fecham os 9
+  condutores por clique, Enter ou Espaco.
+- Sete temas (Gruvbox, Escuro, Claro, Cinza, Azul, Dracula e Rust); o padrao e o Rust. Quadradinho a direita das
+  abas troca o tema. O tema escolhido fica em `%APPDATA%\NMR5\nmr5-rtu-bitbyte-cpp.ini`.
+- Sobre, Guia NMR5 e Grafico em janelas proprias, nao modais; titulos terminam em "- NMR5 RTU BitByte". Sobre com
+  "Versao 2.0.0 - commit <hash> - <data>" no build oficial. Guia NMR5 com "Abrir no navegador".
+- Tabelas lidas so dos CSV embutidos no app. Removido: CSV externo em `data/` ao lado do exe ou na pasta atual e a
+  copia das tabelas no codigo.
+- Erros e avisos do Qt vao para `%LOCALAPPDATA%\NMR5\nmr5-rtu-bitbyte-cpp-erro.log` (o exe nao tem console).
+- Extrato do banco do SCADA em `docs/banco_scada/`.
+- Qt 6.12.1 no Windows; C++23.
 - Icone novo ("SCADA" sobre "NMR5"; em 16-24 px so "NMR5") no exe, no exe unico, no instalador, no menu do Linux e
   na janela (no Linux a janela nao tinha icone).
 

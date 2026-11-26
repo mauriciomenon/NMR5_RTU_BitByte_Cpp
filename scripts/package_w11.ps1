@@ -50,8 +50,11 @@ try {
         throw "windeployqt.exe not found; set WINDEPLOYQT or put Qt bin on PATH"
     }
     # --no-compiler-runtime: the VC++ DLLs are copied below; never drop a vc_redist installer into bin.
-    & $WinDeployQt --release --no-compiler-runtime --qmldir (Join-Path $RootDir "qml") $ExePath
+    & $WinDeployQt --release --no-compiler-runtime $ExePath
     if ($LASTEXITCODE) { throw "windeployqt failed ($LASTEXITCODE)" }
+    # The Windows 11 style draws the native menus and fields; without its plugin Qt falls back to another style.
+    $StylePlugin = Join-Path (Split-Path $ExePath -Parent) "styles\qmodernwindowsstyle.dll"
+    if (-not (Test-Path $StylePlugin)) { throw "windeployqt left out the Windows 11 style: $StylePlugin" }
 
     # App-local VC++ runtime so the app starts on PCs without the VC++ Redistributable.
     $RedistDir = $env:VCToolsRedistDir

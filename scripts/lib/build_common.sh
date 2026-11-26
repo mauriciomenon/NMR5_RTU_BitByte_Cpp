@@ -72,7 +72,7 @@ bootstrap_debian() {
         case "$pkg" in
             cmake) want="$DEBIAN_CMAKE_VERSION" ;;
             ninja-build) want="$DEBIAN_NINJA_VERSION" ;;
-            qt6-* | qml6-*) want="$DEBIAN_QT_VERSION" ;;
+            qt6-*) want="$DEBIAN_QT_VERSION" ;;
             *) want="" ;;
         esac
         printf '  apt  %-34s %s\n' "$pkg" "${have:-MISSING}"
@@ -96,9 +96,7 @@ bootstrap_debian() {
     for tool in g++ cmake ctest cpack ninja qtpaths6 dpkg-shlibdeps; do
         printf '  tool %-14s %s  %s\n' "$tool" "$(command -v "$tool")" "$("$tool" --version | head -n 1)"
     done
-    printf '  tool %-14s %s\n' qmlimportscanner "$(qtpaths6 --query QT_INSTALL_LIBEXECS)/qmlimportscanner"
-    printf '  Qt %s, plugins %s, QML %s\n' "$(qtpaths6 --query QT_VERSION)" \
-        "$(qtpaths6 --query QT_INSTALL_PLUGINS)" "$(qtpaths6 --query QT_INSTALL_QML)"
+    printf '  Qt %s, plugins %s\n' "$(qtpaths6 --query QT_VERSION)" "$(qtpaths6 --query QT_INSTALL_PLUGINS)"
 }
 
 # shellcheck disable=SC2120

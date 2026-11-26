@@ -29,7 +29,7 @@ bundle_dir="$stage_dist_dir/nmr5-rtu-bitbyte-cpp"
 "$root_dir/tools/sfx/make_run.sh" "nmr5-rtu-bitbyte-cpp-$version" "nmr5-rtu-bitbyte-cpp/nmr5-rtu-bitbyte-cpp" "$stage_dist_dir" nmr5-rtu-bitbyte-cpp \
     "$stage_dist_dir/$base_name.run"
 zip_app_dir "$bundle_dir" "$stage_dist_dir/$base_name.zip"
-# Thin product: the bare binary (QML and CSV tables compiled in); needs the Qt apt packages.
+# Thin product: the bare binary (CSV tables compiled in); needs the Qt apt packages.
 copy_without_rpath "$cmake_cmd" "$stage_build_dir/nmr5-rtu-bitbyte-cpp" "$stage_dist_dir/$base_name-thin"
 # Package-manager product: the .deb keeps system Qt in Depends, apt installs the runtime.
 cpack --config "$stage_build_dir/CPackConfig.cmake" -G DEB -B "$stage_dist_dir"
