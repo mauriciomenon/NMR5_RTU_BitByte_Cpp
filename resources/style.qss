@@ -1,0 +1,223 @@
+/* theme::styleSheet() fills every role name from the palette of the theme on screen (src/core/theme.h). */
+QMainWindow, QDialog, QWidget {
+    background: $bg;
+    color: $text;
+    font-size: 14px;
+}
+
+/* The Sobre, Modo de exibicao and Grafico windows. */
+QDialog, chart--ChartWindow, chart--ChartWindow chart--ChartWidget {
+    background: $dialog;
+}
+
+QLabel {
+    background: transparent;
+}
+
+/* 28 px and the line under it (main_window.cpp): the 29 px menu bar of the Rust app. */
+QMenuBar {
+    background: $menu;
+    min-height: 28px;
+    max-height: 28px;
+}
+
+/* Open menus, right-click menus and hover texts in the same role as the Rust app (main.rs menus and tooltips). */
+QMenu, QToolTip {
+    background: $menu;
+}
+
+/* Items laid out by the style sheet as the Rust menus (12 px left and 24 px right for the submenu arrow, hover role): any rule reaching QMenu (the
+   QWidget colors above) without QMenu::item makes Qt size the items for one style and draw them with another, and
+   the shortcut ran over the longer names ("Selecionar tudo"). 5 px above and below keep the 29 px native rows. */
+QMenu {
+    border: 1px solid $line;
+}
+
+QMenu::item {
+    padding: 5px 24px 5px 12px;
+    background: transparent;
+}
+
+QMenu::item:selected {
+    background: $hover;
+}
+
+QMenu::item:disabled {
+    color: $muted;
+}
+
+QMenu::separator {
+    height: 1px;
+    background: $line;
+    margin: 4px 0;
+}
+
+QLabel#sectionTitle {
+    font-weight: 700;
+}
+
+QLabel#converterLabel {
+    font-weight: 600;
+}
+
+/* Every text under a table, legend, note and status message. */
+QLabel#note, QLabel#noteMuted, QLabel#filterActive, QLabel#converterError {
+    font-size: 12px;
+}
+
+QLabel#fieldLabel, QLabel#noteMuted, QLabel#aboutMuted {
+    color: $muted;
+}
+
+QLabel#statusOk {
+    color: $ok;
+}
+
+QLabel#statusBad {
+    color: $bad;
+}
+
+/* First line of the Linux notice. */
+QLabel#noticeTitle {
+    color: $bad;
+    font-weight: 700;
+}
+
+QLabel#converterError {
+    color: $error;
+}
+
+QLabel#chartTitle {
+    font-size: 17px;
+    font-weight: 700;
+}
+
+QLabel#aboutTitle {
+    font-size: 20px;
+    font-weight: 700;
+}
+
+QLabel#aboutVersion {
+    font-weight: 600;
+}
+
+QFrame#sectionLine {
+    border: 0;
+    background: $line;
+}
+
+/* The selected text keeps the field's text color on the theme's selection color, as the Rust app (input.rs). */
+QLineEdit {
+    background: $field;
+    color: $text;
+    border: 1px solid $field_border;
+    border-radius: 4px;
+    /* With the 2 px margin of the field, the text starts 8 px after the border, as in the Rust app. */
+    padding: 5px 6px;
+    selection-background-color: $selected;
+    selection-color: $text;
+}
+
+QLineEdit[readOnly="true"] {
+    background: $field_ro;
+}
+
+QLineEdit:focus {
+    border: 1px solid $focus;
+}
+
+/* Result boxes: border twice as thick, same height as the other fields. */
+QLineEdit#resultField, QLineEdit#converterResult,
+QLineEdit#resultField:focus, QLineEdit#converterResult:focus {
+    border-width: 2px;
+    padding: 4px 6px;
+}
+
+QLineEdit#converterResult {
+    font-weight: 700;
+}
+
+QLineEdit#searchInput {
+    min-width: 280px;
+}
+
+/* 33 px high, as the buttons of the Rust app. */
+QPushButton {
+    background: $button;
+    border: 1px solid $button_border;
+    border-radius: 4px;
+    padding: 6px 12px;
+}
+
+QPushButton:hover {
+    background: $hover;
+}
+
+/* Chosen option, Converter and OK. */
+QPushButton#segment:checked, QPushButton#primaryButton {
+    background: $primary;
+    color: $on_primary;
+    border-color: $primary;
+}
+
+QPushButton#themeCycleButton {
+    background: $accent;
+    border: 0;
+    border-radius: 2px;
+    padding: 0;
+}
+
+QPushButton#themeCycleButton:hover {
+    background: $accent_hover;
+}
+
+QTabWidget::pane {
+    border: 0;
+    border-top: 1px solid $line;
+}
+
+QTabWidget::tab-bar {
+    left: 0;
+}
+
+/* 33 px high with the 2 px line of the chosen tab, as the Rust app. */
+QTabBar::tab {
+    background: transparent;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    padding: 6px 12px;
+    margin-right: 4px;
+}
+
+QTabBar::tab:selected {
+    font-weight: 700;
+    border-bottom: 2px solid $primary;
+}
+
+QTableWidget {
+    background: $table;
+    alternate-background-color: $table_alt;
+    border: 1px solid $line;
+    selection-background-color: $selected;
+    selection-color: $selected_text;
+}
+
+/* Room before and after the text of every cell: with the 3 px margin of the view, the 12 px of the Rust app. */
+QTableWidget::item {
+    padding: 0 9px;
+    border-bottom: 1px solid $line;
+}
+
+/* The Pontos Digitais table is one size below the base. */
+QTableWidget#rangesTable {
+    font-size: 13px;
+}
+
+QHeaderView::section {
+    background: $header;
+    color: $header_text;
+    border: 0;
+    border-bottom: 1px solid $line;
+    padding: 4px 12px;
+    font-weight: 700;
+}

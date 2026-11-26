@@ -1,4 +1,4 @@
-#include "DisplayMode.h"
+#include "display.h"
 
 #include <QFile>
 
@@ -8,7 +8,7 @@
 #include <dlfcn.h>
 #endif
 
-namespace DisplayMode {
+namespace display {
 
 namespace {
 
@@ -68,7 +68,7 @@ int family(const QString& osRelease)
 
 QStringList Warning::lines() const
 {
-    QStringList result{QString::fromLatin1(FirstLine), cause};
+    QStringList result{firstLine, cause};
     if (!command.isEmpty()) {
         result.append(distro + QStringLiteral(": ") + command);
     }
@@ -77,19 +77,7 @@ QStringList Warning::lines() const
 
 QString Warning::text() const
 {
-    return (lines() << QStringLiteral("Ajuda: ") + QString::fromLatin1(HelpUrl)).join(QLatin1Char('\n'));
-}
-
-QVariantMap Warning::toMap() const
-{
-    return {
-        {QStringLiteral("title"), QString::fromLatin1(Title)},
-        {QStringLiteral("firstLine"), QString::fromLatin1(FirstLine)},
-        {QStringLiteral("cause"), cause},
-        {QStringLiteral("distro"), distro},
-        {QStringLiteral("command"), command},
-        {QStringLiteral("helpUrl"), QString::fromLatin1(HelpUrl)},
-    };
+    return (lines() << QStringLiteral("Ajuda: ") + helpUrl).join(QLatin1Char('\n'));
 }
 
 QString osField(const QString& osRelease, const QString& key)
@@ -113,15 +101,15 @@ QString osField(const QString& osRelease, const QString& key)
 Choice decide(const QMap<QString, QString>& env, const QString& osRelease, const QStringList& missing, bool xServer)
 {
     if (env.contains(QStringLiteral("QT_QPA_PLATFORM"))) {
-        return {.backend = Backend::User};
+        return {.backend = Backend::user};
     }
     const QString display = env.value(QStringLiteral("DISPLAY"));
     const QString wayland = env.value(QStringLiteral("WAYLAND_DISPLAY"));
     Warning warning;
     if (display.isEmpty()) {
-        warning.cause = QStringLiteral("Servidor X nao definido (DISPLAY)");
+        warning.cause = QStringLiteral("Servidor X não definido (DISPLAY)");
     } else if (!missing.isEmpty()) {
-        warning.cause = missing.join(QStringLiteral(", ")) + (missing.size() > 1 ? QStringLiteral(" nao instaladas") : QStringLiteral(" nao instalada"));
+        warning.cause = missing.join(QStringLiteral(", ")) + (missing.size() > 1 ? QStringLiteral(" não instaladas") : QStringLiteral(" não instalada"));
     } else {
         warning.cause = QStringLiteral("Servidor X sem resposta (DISPLAY=%1)").arg(display);
     }
@@ -143,14 +131,14 @@ Choice decide(const QMap<QString, QString>& env, const QString& osRelease, const
         warning.command = QString::fromLatin1(Installers[index]) + QLatin1Char(' ') + packages.join(QLatin1Char(' '));
     }
     if (!display.isEmpty() && missing.isEmpty() && xServer) {
-        return {.backend = Backend::Xcb, .warning = warning};
+        return {.backend = Backend::xcb, .warning = warning};
     }
     if (wayland.isEmpty()) {
-        return {.backend = Backend::None,
-            .error = QStringLiteral("Sem X11 e sem Wayland. %1; WAYLAND_DISPLAY nao definido. Ajuda: %2")
-                         .arg(warning.cause, QString::fromLatin1(HelpUrl))};
+        return {.backend = Backend::none,
+            .error = QStringLiteral("Sem X11 e sem Wayland. %1; WAYLAND_DISPLAY não definido. Ajuda: %2")
+                         .arg(warning.cause, helpUrl)};
     }
-    return {.backend = Backend::Wayland, .warning = warning};
+    return {.backend = Backend::wayland, .warning = warning};
 }
 
 Warning previewWarning(const QString& osRelease)
@@ -220,16 +208,23 @@ Choice choose()
             env.insert(QString::fromLatin1(name), qEnvironmentVariable(name));
         }
     }
+    // The user's choice is kept without probing X (a dead remote DISPLAY could block the start).
+    if (env.contains(QStringLiteral("QT_QPA_PLATFORM"))) {
+        return {.backend = Backend::user};
+    }
     const bool display = !env.value(QStringLiteral("DISPLAY")).isEmpty();
     const QStringList missing = display ? missingX11Libraries() : QStringList();
     const bool answers = display && missing.isEmpty() && xServerAnswers();
     Choice choice = decide(env, readOsRelease(), missing, answers);
-    if (choice.backend == Backend::Xcb || choice.backend == Backend::Wayland) {
-        qputenv("QT_QPA_PLATFORM", Platforms);
+    // X11 known to fail: Wayland first, so Qt does not print its own xcb errors next to the warning.
+    if (choice.backend == Backend::xcb) {
+        qputenv("QT_QPA_PLATFORM", platforms);
+    } else if (choice.backend == Backend::wayland) {
+        qputenv("QT_QPA_PLATFORM", waylandFirst);
     }
     return choice;
 }
 
 #endif
 
-} // namespace DisplayMode
+} // namespace display

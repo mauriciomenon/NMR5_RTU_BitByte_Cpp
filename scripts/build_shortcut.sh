@@ -33,12 +33,12 @@ if [[ "$have_os" != "$os" || "$have_arch" != "$want_arch" ]]; then
     exit 2
 fi
 require_clean_tree
-# Build number and date shown in Sobre (read by CMakeLists.txt); only official builds set them.
+# Commit and date shown in Sobre ("commit <hash> - <date>", read by CMakeLists.txt); only official builds set them.
 if git -C "$root_dir" rev-parse --git-dir >/dev/null 2>&1; then
-    NMR5_BUILD_NUMBER="$(git -C "$root_dir" rev-list --count HEAD)"
+    NMR5_BUILD_COMMIT="$(git -C "$root_dir" rev-parse HEAD)"
     NMR5_BUILD_DATE="$(date -u +%Y-%m-%d)"
-    export NMR5_BUILD_NUMBER NMR5_BUILD_DATE
-    echo "Build: $NMR5_BUILD_NUMBER ($NMR5_BUILD_DATE)"
+    export NMR5_BUILD_COMMIT NMR5_BUILD_DATE
+    echo "Build: commit $NMR5_BUILD_COMMIT - $NMR5_BUILD_DATE"
 fi
 
 if [[ "$os" == "debian" ]]; then

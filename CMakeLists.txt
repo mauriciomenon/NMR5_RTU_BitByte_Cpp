@@ -35,17 +35,51 @@ endif()
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets)
 qt_standard_project_setup()
 
-# The app window (Qt Widgets).
+# Plain logic of the app (Qt Core only), tested module by module: the modules of the Rust lib.rs.
+add_library(nmr5_core STATIC
+    src/core/analog.cpp
+    src/core/analog.h
+    src/core/app.cpp
+    src/core/app.h
+    src/core/bitbyte.cpp
+    src/core/bitbyte.h
+    src/core/data.cpp
+    src/core/data.h
+    src/core/display.cpp
+    src/core/display.h
+    src/core/layout.cpp
+    src/core/layout.h
+    src/core/search.cpp
+    src/core/search.h
+    src/core/theme.cpp
+    src/core/theme.h
+)
+target_include_directories(nmr5_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/core)
+# dlopen of the X11 libraries (src/core/display.cpp).
+target_link_libraries(nmr5_core PUBLIC Qt6::Core ${CMAKE_DL_LIBS})
+target_compile_definitions(nmr5_core PUBLIC NMR5_VERSION="${PROJECT_VERSION}")
+# The tables (one CSV each, the only copy of the data) and the style sheet the themes fill, built into the exe.
+qt_add_resources(nmr5_core core_files PREFIX "/" BASE resources FILES resources/style.qss)
+qt_add_resources(nmr5_core data_files PREFIX "/"
+    FILES data/rtu_rows.csv data/rtu_channel_rows.csv data/cable_rows.csv)
+
+# "commit <hash> - <date>" of Sobre: the official build shortcuts export NMR5_BUILD_COMMIT (git rev-parse HEAD) and
+# NMR5_BUILD_DATE (UTC, AAAA-MM-DD); any other build shows "dev".
+set(NMR5_BUILD_COMMIT "$ENV{NMR5_BUILD_COMMIT}")
+set(NMR5_BUILD_DATE "$ENV{NMR5_BUILD_DATE}")
+if(NOT NMR5_BUILD_COMMIT MATCHES "^[0-9a-f]+$" OR NOT NMR5_BUILD_DATE MATCHES "^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$")
+    set(NMR5_BUILD_COMMIT "")
+    set(NMR5_BUILD_DATE "")
+endif()
+target_compile_definitions(nmr5_core PRIVATE
+    NMR5_BUILD_COMMIT="${NMR5_BUILD_COMMIT}"
+    NMR5_BUILD_DATE="${NMR5_BUILD_DATE}"
+)
+
 qt_add_executable(nmr5_rtu
     src/ui/main.cpp
 )
-
-# Window icon: the PNG sizes of tools/sfx/nmr5_rtu.ico, as ":/icon/nmr5_<size>.png".
-file(GLOB NMR5_ICON_FILES RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_DEPENDS tools/icon/*.png)
-qt_add_resources(nmr5_rtu app_icon PREFIX "/icon" BASE tools/icon FILES ${NMR5_ICON_FILES})
-
-target_link_libraries(nmr5_rtu PRIVATE Qt6::Widgets)
-target_compile_definitions(nmr5_rtu PRIVATE NMR5_VERSION="${PROJECT_VERSION}")
+target_link_libraries(nmr5_rtu PRIVATE nmr5_core Qt6::Widgets)
 
 if(APPLE)
     set_property(TARGET nmr5_rtu PROPERTY MACOSX_DEPLOYMENT_TARGET "26.0")
@@ -66,6 +100,21 @@ if(BUILD_TESTING)
     add_test(NAME nmr5_version_check
         COMMAND ${CMAKE_COMMAND} "-DROOT=${CMAKE_CURRENT_SOURCE_DIR}" "-DCONFIGURED=${PROJECT_VERSION}"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/check_version.cmake")
+
+    find_package(Qt6 REQUIRED COMPONENTS Test)
+    # One QtTest executable per module of src/core, as the tests of each Rust module.
+    foreach(module IN ITEMS analog app bitbyte data display layout search theme)
+        add_executable(nmr5_${module}_tests tests/${module}_tests.cpp)
+        target_link_libraries(nmr5_${module}_tests PRIVATE nmr5_core Qt6::Test)
+        # External references read from the source tree (docs/banco_scada, the Web vectors).
+        target_compile_definitions(nmr5_${module}_tests PRIVATE NMR5_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+        add_test(NAME nmr5_${module}_tests COMMAND nmr5_${module}_tests)
+        if(WIN32)
+            # Load the Qt DLLs we linked against, not whichever Qt is first on PATH.
+            set_tests_properties(nmr5_${module}_tests PROPERTIES
+                ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>")
+        endif()
+    endforeach()
 endif()
 
 install(TARGETS nmr5_rtu
