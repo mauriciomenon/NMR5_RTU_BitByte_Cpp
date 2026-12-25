@@ -2,6 +2,11 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `scripts/VERSION` (fonte unica).
 
+## 2.0.1 - 2026-12-25
+
+- Celula selecionada com a cor do tema na janela real do Windows 11. Na 2.0.0 o estilo do sistema ignorava a cor e so
+  desenhava uma barra.
+
 ## 2.0.0 - 2026-12-25
 
 Interface nova, a mesma do app Rust 2.0.0, em Qt Widgets (era QML).

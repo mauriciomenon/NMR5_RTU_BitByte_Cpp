@@ -5,7 +5,7 @@ INT16/HEX16) e mostra as tabelas de localizacao das UTRs, de canais e protocolos
 C++23 com Qt 6 Widgets. E um dos cinco apps NMR5 (Web, Python, Java, C++ e Rust): mesmo calculo, mesmos textos e
 mesmo Guia NMR5. A tela e a estrutura do codigo seguem o app Rust 2.0.0 (`NMR5_RTU_BitByte_Rust`).
 
-Versao atual: `2.0.0`
+Versao atual: `2.0.1`
 
 > Atencao: ate a 1.3.1 o `SCALE` mostrado estava errado sempre que `BIAS` diferente de 0 (ex.: todo ponto
 > 4-20 mA). `BIAS` e as conversoes estavam certos. Use a 1.3.2 ou mais nova e confira o `SCALE` dos pontos
@@ -184,7 +184,7 @@ nao existem ("Entrada invalida."); PNTNO 0-2046 par e lido como 2WAY sem timesta
   janela do guia, abre o mesmo guia no navegador padrao (copia em `%LOCALAPPDATA%\NMR5\guia\`).
 - `Ajuda > Sobre`: nome, versao, commit e data do build ("dev" fora do build oficial), funcao, C++, compilador e
   Qt, autor, licenca e os links clicaveis do GitHub e do GitLab. O titulo da janela principal e curto
-  (`NMR5 RTU BitByte 2.0.0 - C++`); as outras terminam em `- NMR5 RTU BitByte` (`Sobre - NMR5 RTU BitByte`). O
+  (`NMR5 RTU BitByte 2.0.1 - C++`); as outras terminam em `- NMR5 RTU BitByte` (`Sobre - NMR5 RTU BitByte`). O
   nome do pacote e da pasta de instalacao continua `NMR5 RTU BitByte (C++)`.
 
 Erros e avisos que o exe (sem console) perderia vao para `%LOCALAPPDATA%\NMR5\nmr5-rtu-bitbyte-cpp-erro.log`
@@ -272,7 +272,7 @@ build. Ultima validacao: 2026-11-15.
 
 | Ferramenta | Versao | Usado para | Onde esta fixado | Como atualizar |
 | --- | --- | --- | --- | --- |
-| Versao do app | 2.0.0 | CMake `PROJECT_VERSION`, tela Sobre, nomes dos pacotes | `scripts/VERSION` | Editar o arquivo e a linha "Versao atual" deste README. O teste `nmr5_version_check` falha se divergirem. |
+| Versao do app | 2.0.1 | CMake `PROJECT_VERSION`, tela Sobre, nomes dos pacotes | `scripts/VERSION` | Editar o arquivo e a linha "Versao atual" deste README. O teste `nmr5_version_check` falha se divergirem. |
 | Windows | 11 Pro 10.0.26300 amd64 | Build e pacote Windows | sistema | Windows Update. |
 | Visual Studio | 2026, versao principal 18 (validado com 18.12.0 Community), carga C++ | Compilador e linker MSVC | `tools/versions.env` chave `W11_VS_MAJOR`, conferido com `vswhere` | Visual Studio Installer. O atalho imprime a linha `winget` se faltar. |
 | MSVC | toolset minimo 14.51, o dos runners do GitHub (validado no PC com 14.52.37025, `cl` 19.52.37029) | Compilar app, testes e launcher | `tools/versions.env` chave `W11_MSVC_TOOLSET_MIN` | Visual Studio Installer. |

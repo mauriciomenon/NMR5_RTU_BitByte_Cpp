@@ -33,6 +33,15 @@ data::Rows truncated(const data::Rows& rows, qsizetype count)
     return out;
 }
 
+/// The theme's selected color under a selected cell, as the Rust app. Painted here: the Windows 11 style draws only a bar
+/// and a frame, and ignores the background of the option.
+void fillSelected(QPainter* painter, const QStyleOptionViewItem& option)
+{
+    if (option.state & QStyle::State_Selected) {
+        painter->fillRect(option.rect, ui::color(theme::palette().selected));
+    }
+}
+
 /// Draw the cell of `index` without its text (background, selection) for a delegate that writes the text itself;
 /// returns the text, the style option and the text color.
 struct Background {
@@ -44,6 +53,7 @@ struct Background {
 Background drawBackground(QPainter* painter, const QStyleOptionViewItem& option,
                           const std::function<void(QStyleOptionViewItem*)>& init)
 {
+    fillSelected(painter, option);
     Background b{.option = option};
     init(&b.option);
     b.text = b.option.text;
@@ -377,12 +387,16 @@ void CableTable::keyPressEvent(QKeyEvent* event)
     DataTable::keyPressEvent(event);
 }
 
+void CellDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const
+{
+    fillSelected(painter, option);
+    QStyledItemDelegate::paint(painter, option, index);
+}
+
 void CellDelegate::initStyleOption(QStyleOptionViewItem* option, const QModelIndex& index) const
 {
     QStyledItemDelegate::initStyleOption(option, index);
     if (option->state & QStyle::State_Selected) {
-        // The Windows 11 style only frames a selected cell: fill it with the theme's color, as the Rust app.
-        option->backgroundBrush = ui::color(theme::palette().selected);
         option->palette.setColor(QPalette::Text, ui::color(theme::palette().selectedText));
         option->state &= ~(QStyle::State_Selected | QStyle::State_HasFocus);
     }
@@ -408,7 +422,7 @@ void SwatchDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option
     const QString name = index.data().toString().trimmed();
     const auto swatchColor = data::colorSwatch(name);
     if (!swatchColor) {
-        QStyledItemDelegate::paint(painter, option, index);
+        CellDelegate::paint(painter, option, index);
         return;
     }
     const Background b = drawBackground(painter, option, [&](QStyleOptionViewItem* o) { initStyleOption(o, index); });

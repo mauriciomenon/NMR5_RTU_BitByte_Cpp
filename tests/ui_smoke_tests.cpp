@@ -16,8 +16,10 @@
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QScrollArea>
+#include <QScopeGuard>
 #include <QScrollBar>
 #include <QSettings>
+#include <QStyleFactory>
 #include <QTabWidget>
 #include <QTemporaryDir>
 #include <QTest>
@@ -274,6 +276,12 @@ private slots:
     {
         m_window->tabWidget->setCurrentIndex(2);
         table::DataTable* rtu = m_window->rtuTable;
+        // The style of the real window: the offscreen platform would use another one, which does fill the cell.
+        const std::unique_ptr<QStyle> windows11(QStyleFactory::create(u"windows11"_s));
+        if (windows11) {
+            rtu->setStyle(windows11.get());
+        }
+        const auto restore = qScopeGuard([rtu] { rtu->setStyle(nullptr); });
         const QRect cell = rtu->visualRect(rtu->model()->index(1, 1));
         const auto background = [&] {
             return rtu->viewport()->grab().toImage().pixelColor(cell.left() + 4, cell.center().y());
