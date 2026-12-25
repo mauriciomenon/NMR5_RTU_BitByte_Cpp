@@ -18,9 +18,9 @@ if(cmakelists MATCHES "project\\([A-Za-z0-9_]+ +VERSION +[0-9]")
     string(APPEND errors "CMakeLists.txt hard-codes the project version\n")
 endif()
 
-file(READ "${ROOT}/src/main.cpp" main_cpp)
+file(READ "${ROOT}/src/ui/main.cpp" main_cpp)
 if(NOT main_cpp MATCHES "setApplicationVersion\\(QStringLiteral\\(NMR5_VERSION\\)\\)")
-    string(APPEND errors "src/main.cpp must set the version from NMR5_VERSION\n")
+    string(APPEND errors "src/ui/main.cpp must set the version from NMR5_VERSION\n")
 endif()
 
 file(READ "${ROOT}/README.md" readme)
@@ -48,19 +48,13 @@ endif()
 
 # Names: slug "nmr5-rtu-bitbyte-cpp" and display name "NMR5 RTU BitByte (C++)" are written out in the
 # files below (CMake cannot feed them all). Each "file|text" must be found, so a rename cannot stop
-# half way. The Qt organization/application names and the data folder must NOT change: they locate
-# the user's settings and CSV overrides.
+# half way.
 set(name_checks
     "CMakeLists.txt|set(NMR5_SLUG \"nmr5-rtu-bitbyte-cpp\")"
     "CMakeLists.txt|set(NMR5_DISPLAY_NAME \"NMR5 RTU BitByte (C++)\")"
     "CMakeLists.txt|OUTPUT_NAME \"\${NMR5_SLUG}\""
     "CMakeLists.txt|set(CPACK_PACKAGE_NAME \"\${NMR5_SLUG}\")"
     "CMakeLists.txt|set(CPACK_DEBIAN_PACKAGE_REPLACES \"nmr5-rtu\")"
-    "src/main.cpp|setApplicationDisplayName(QStringLiteral(\"NMR5 RTU BitByte \" NMR5_VERSION \" - C++\"))"
-    "src/main.cpp|setOrganizationName(QStringLiteral(\"NMR5\"))"
-    "src/main.cpp|setApplicationName(QStringLiteral(\"NMR5 RTU\"))"
-    "src/TableProvider.cpp|../share/nmr5-rtu/data/"
-    "qml/Main.qml|title: Qt.application.displayName"
     "tools/installer/nmr5_rtu.nsi|!define APP_NAME \"NMR5 RTU BitByte (C++)\""
     "tools/installer/nmr5_rtu.nsi|!define APP_SLUG \"nmr5-rtu-bitbyte-cpp\""
     "tools/installer/nmr5_rtu.nsi|\\NMR5RTU\""

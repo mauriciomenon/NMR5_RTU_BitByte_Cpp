@@ -1,8 +1,9 @@
 [Desktop Entry]
 Type=Application
 Name=NMR5 RTU BitByte (C++)
-Comment=Conversao BITBYT/PNTNO, calculo analogico e tabelas de UTRs e cabos do SCADA NMR5
+Comment=Conversão BITBYTE/PNTNO, calculadora analógica, UTRs e cabos do SCADA NMR5.
 Exec=nmr5-rtu-bitbyte-cpp
 Icon=nmr5-rtu-bitbyte-cpp
 Terminal=false
 Categories=Utility;
+StartupWMClass=nmr5-rtu-bitbyte-cpp

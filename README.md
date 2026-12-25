@@ -1,12 +1,11 @@
 # NMR5 RTU BitByte (C++)
 
-Ferramenta de apoio ao SCADA NMR5: converte BITBYT <-> PNTNO, calcula pontos analogicos (Raw Counts,
-BIAS/SCALE, INT16/HEX16) e mostra as tabelas de localizacao das UTRs, de cores dos cabos e de canais e
-protocolos das UTRs. Feita em C++20 com Qt 6 (QML). E um dos cinco apps NMR5 (Web, Python, Java, C++ e
-Rust): mesmo calculo, mesmos textos e mesmo Guia NMR5. Os apps Java (`NMR5_RTU_BitByte_Java`) e Python
-(`NMR5_RTU_BitByte_Python`) tem as mesmas telas e os mesmos resultados.
+Ferramenta de apoio ao SCADA NMR5: converte BITBYTE <-> PNTNO, calcula pontos analogicos (BIAS/SCALE,
+INT16/HEX16) e mostra as tabelas de localizacao das UTRs, de canais e protocolos e de cores dos cabos. Feita em
+C++23 com Qt 6 Widgets. E um dos cinco apps NMR5 (Web, Python, Java, C++ e Rust): mesmo calculo, mesmos textos e
+mesmo Guia NMR5. A tela e a estrutura do codigo seguem o app Rust 2.0.0 (`NMR5_RTU_BitByte_Rust`).
 
-Versao atual: `1.6.0`
+Versao atual: `2.0.0`
 
 > Atencao: ate a 1.3.1 o `SCALE` mostrado estava errado sempre que `BIAS` diferente de 0 (ex.: todo ponto
 > 4-20 mA). `BIAS` e as conversoes estavam certos. Use a 1.3.2 ou mais nova e confira o `SCALE` dos pontos
@@ -23,14 +22,14 @@ produtos.
 
 | Sistema | Comando | Produtos | Ultima conferencia |
 |---|---|---|---|
-| Windows 11 amd64 | `pwsh -NoProfile -File .\build_w11_amd64.ps1` | `dist\w11\amd64\`: `.exe` unico, `.zip`, instalador | 2026-11-24, 2 min 56 s |
+| Windows 11 amd64 | `pwsh -NoProfile -File .\build_w11_amd64.ps1` | `dist\w11\amd64\`: `.exe` unico, `.zip`, instalador | 2026-11-26, 1 min 54 s (2 nucleos) |
 | Windows 11 arm64 | `pwsh -NoProfile -File .\build_w11_arm64.ps1` | `dist\w11\arm64\` | so em maquina arm64 |
 | Debian 13 amd64 (do Windows, via WSL) | `pwsh -NoProfile -File .\build_debian_amd64_wsl.ps1` | `dist\debian\amd64\` | nao rodado nesta versao |
 | Debian 13 amd64 / arm64 | `./build_debian_amd64.sh` / `./build_debian_arm64.sh` | `dist/debian/<arch>/` | nao rodado nesta versao |
 | macOS arm64 / amd64 | `./build_macos_arm64.sh` / `./build_macos_amd64.sh` | `dist/macos/<arch>/` | nao testado (sem Mac) |
 | Arch amd64 / arm64 | `./build_arch_amd64.sh` / `./build_arch_arm64.sh` | `dist/arch/<arch>/` | nao testado |
 
-Windows precisa do Visual Studio 2026 com C++ e do Qt 6.12.0 em `C:\Qt\6.12.0\msvc2022_64` (ou `$env:QT_ROOT`);
+Windows precisa do Visual Studio 2026 com C++ e do Qt 6.12.1 em `C:\Qt\6.12.1\msvc2022_64` (ou `$env:QT_ROOT`);
 CMake, Ninja e NSIS o comando baixa sozinho para `.tools\`.
 Limpar: `pwsh -NoProfile -File .\clean.ps1`. Detalhes: `README-BUILD.txt`.
 
@@ -45,7 +44,7 @@ no topo; os arquivos estao em "Assets"). `<versao>` abaixo e a versao atual e `<
 | --- | --- | --- |
 | Uso normal, sem ser administrador do PC | `nmr5-rtu-bitbyte-cpp-<versao>-w11-amd64.exe` | Arquivo unico: salvar em qualquer pasta e dar duplo clique. Nao instala nada e nao pede administrador. |
 | Quer atalho no menu Iniciar e desinstalador | `nmr5-rtu-bitbyte-cpp-<versao>-w11-amd64-installer.exe` | Instalador: pede administrador, instala em `C:\Program Files\NMR5 RTU BitByte (C++)\`, cria o atalho `NMR5 RTU BitByte (C++)` no menu Iniciar. Atualiza uma versao anterior sozinho. Desinstalar em Configuracoes > Apps. |
-| Quer a pasta do app (pendrive, editar CSV) | `nmr5-rtu-bitbyte-cpp-<versao>-w11-amd64.zip` | Extrair tudo e abrir `bin\nmr5-rtu-bitbyte-cpp.exe`. Nao pede administrador. |
+| Quer a pasta do app (pendrive) | `nmr5-rtu-bitbyte-cpp-<versao>-w11-amd64.zip` | Extrair tudo e abrir `bin\nmr5-rtu-bitbyte-cpp.exe`. Nao pede administrador. |
 
 Os tres levam tudo o que o app precisa (Qt e runtime VC++); nao e preciso instalar mais nada.
 
@@ -74,152 +73,122 @@ mas eles nao estao na release (ver [VALIDATION_MATRIX.md](VALIDATION_MATRIX.md))
 
 ## Requisitos
 
-- Windows 11 de 64 bits (`amd64`); Windows 10 de 64 bits deve funcionar, mas nao foi testado. Sem administrador: exe unico ou zip. Com administrador: instalador.
-- Tela: a janela nunca abre maior que a area util da tela. Em telas menores (notebook com escala 125% ou 150%,
-  1366x768) a coluna das calculadoras ganha barra de rolagem e as tabelas rolam para o lado.
+- Windows 11 de 64 bits (`amd64`); Windows 10 de 64 bits deve funcionar, mas nao foi testado. Sem administrador: exe
+  unico ou zip. Com administrador: instalador.
 - Debian 13 com ambiente grafico (X11 ou Wayland).
 
 ## Como usar
 
-Menus da janela principal:
+A janela tem cinco abas: `Pontos Analogicos`, `Pontos Digitais`, `Localizacao das UTRs`, `Canais e Protocolos` e
+`Cabos` (`Ctrl+1` a `Ctrl+5`, ou o menu `Exibir`). Na tela os textos tem acentos e sao os mesmos do app Rust. Com
+a janela maximizada o conteudo para em 1240 px de largura e fica centralizado.
 
-| Menu | O que faz |
-| --- | --- |
-| `NMR5 RTU > Grafico da escala` | Abre o grafico e a tabela de 5 pontos da calculadora analogica (igual ao botao `Grafico`). |
-| `NMR5 RTU > Limpar filtros/calculos` | Limpa o conversor BITBYT/PNTNO, volta a calculadora para 4-20 mA unipolar (4 a 20), 0..100, `Medido` 50 e limpa a pesquisa. |
-| `Editar` | `Copiar valor`, `Copiar linha`, `Copiar linha com cabecalho` e `Selecionar tudo` da ultima tabela em que se clicou. |
-| `Tabelas > Canais e protocolos` | Abre a janela da tabela de canais e protocolos das UTRs. |
-| `Configuracoes > Tema` | Escolhe o tema: Gruvbox (padrao), Escuro, Claro, Cinza, Azul, Dracula. Fica gravado para a proxima vez. A bolinha colorida ao lado do botao `Ir` passa para o proximo tema. |
-| `Ajuda > Guia NMR5` | Abre o guia dos pontos analogicos e digitais (SDRM, banco e contas do SCADA) numa janela propria; a janela principal continua usavel. |
-| `Ajuda > Sobre` | Nome, versao, numero e data do build, funcao, versoes de Qt e C++, autor, licenca e links do GitHub e do GitLab (clicaveis, abrem no navegador). |
+### Pontos Analogicos (calculadora BIAS/SCALE)
 
-### Conversao de Pontos SCADA (BITBYT <-> PNTNO)
+1. `Transdutor`: `0-20 mA` ou `4-20 mA`. `Faixa`: `Unipolar` ou `Bipolar`. Bipolar e sempre o tipo 0-20 mA em
+   -20..+20 mA (escolher Bipolar marca `0-20 mA`; escolher `4-20 mA` volta para Unipolar); o valor minimo e o de
+   -20 mA, BIAS o de 0 mA e INT16 vai de -32768 a 32767.
+2. `Escala (UTR → SCADA)`: `Valor de ENG minimo`, `Valor de ENG maximo`, `BIAS` e `SCALE` (ENG = unidades de
+   engenharia). Digitar minimo e maximo calcula BIAS e SCALE; digitar BIAS e SCALE, como lidos do banco, devolve
+   minimo e maximo (4-20 mA: min = (4 x BIAS + SCALE) / 5; 0-20 mA: min = BIAS; Bipolar: min = 2 x BIAS - SCALE;
+   max = SCALE).
+3. `Valor`: `Valor de ENG`, `Corrente (mA)`, `INT16` (-32768 a 32767) e `HEX16` (0x0000 a 0xffff, com ou sem
+   `0x`). Qualquer um dos quatro recalcula os outros tres.
+4. Cada campo editado recalcula o resto enquanto se digita, sem apagar o que foi digitado e sem janelas de erro. A
+   linha abaixo dos campos mostra "Dentro da escala", "Fora da escala (4-20 mA Unipolar)" ou o motivo de um numero
+   invalido ("Valor de ENG invalido.", "Corrente (mA) invalida.", "INT16 fora de -32768 a 32767.", "HEX16 fora de
+   0x0000 a 0xffff.", "Minimo igual ao maximo.", "BIAS igual a SCALE.", "Resultado fora da faixa numerica.").
+   Aceita virgula ou ponto decimal.
+5. Grafico pequeno, ao lado dos campos: a reta do SCADA com os 5 pontos da tabela e o valor calculado, sempre
+   atualizado. Embaixo dele, "BIAS: -25   SCALE: 100   (6553, 0)" (INT16 e Valor de ENG calculados).
+6. `Tabela`: os pontos 0%, 25%, 50%, 75% e 100% da faixa com Valor de ENG, Corrente (mA), INT16, HEX16 e SCADA (o
+   que o SCADA le para aquele INT16), com ate 4 casas decimais. A linha `Atual` e o valor calculado, em negrito, na
+   ordem do INT16; quando ele cai num dos cinco pontos a linha vira `Atual (50%)`.
+7. `Grafico` (ou `Exibir > Grafico da escala`, `Ctrl+G`): janela com o grafico grande, a faixa, minimo, maximo,
+   BIAS, SCALE e o valor calculado (INT16, HEX16 e SCADA). O ponto vermelho pode ser arrastado sobre a reta: anda
+   contagem a contagem e atualiza os campos, a tabela e os dois graficos.
 
-Um campo so, `BITBYT (endereco IEC) ou PNTNO (ponto NM)`, com os nomes das colunas do banco (tabela `SOSTAT`) e
-do SDRM. Digite o numero e clique em `BITBYT → PNTNO` (o numero digitado e o BITBYT; Enter faz o mesmo) ou em
-`PNTNO → BITBYT` (o numero digitado e o PNTNO). `Limpar` limpa. O resultado aparece com rotulo e numero (ex.:
-`PNTNO do BITBYT 36086` e `5798`) e pode ser selecionado e copiado; a mensagem, quando ha, fica na linha de baixo.
+INT16 = parte inteira de (corrente / 20) x 32767 (sem arredondar, igual as outras versoes); em Bipolar o lado
+negativo usa x 32768 arredondado para zero, como a planilha original. Fora da escala: corrente fora da faixa do
+transdutor ou INT16 fora da faixa (negativo em Unipolar; fora de 16 bits o HEX16 mostra `--`).
 
-Ate a 1.4.0 a tela chamava o BITBYT de "PTNO" e o PNTNO de "BitByte"; os numeros sao os mesmos.
+BIAS e SCALE sao os valores do SCADA NMR5 (tabela RANGER_SOANLG): `eng = BIAS + (SCALE - BIAS) x INT16 / 32767`.
+BIAS e o valor de engenharia em INT16 = 0 e SCALE o valor em INT16 = 32767 (fundo de escala, nao a inclinacao).
+Exemplo: 4-20 mA, 0..100 -> BIAS -25, SCALE 100. O SCALE e o proprio valor maximo, exato mesmo com faixas extremas
+(4-20 mA, -1e16..0.1 -> SCALE 0.1).
 
-Regra da Secao 21 do SDRM (IEC-870-5 nao balanceado). Vale para as UTRs padrao. Nao vale para SEMD1, SEMD3, SEMD4, CAG60 e UTRCLP (numeracao propria: consultar o banco), nem para UTRs pseudo (CCR*, UTRRTC*, UTRDTS*, UTRCMD, UTRDUP, UTRIDB, UTRIBCAL, AGC*, STAUTR: BITBYT = 0). Nas UTRs CD01, ECCANDE (em parte), 765kV-P e 765kV-A os pontos 4WAY usam PNTNO = 4096 + 2 x (BITBYT - 25000). Na faixa de pseudo ponto, SEMD1, SEMD3 e SEMD4 tem pontos reais com BITBYT preenchido: so o banco responde.
+### Pontos Digitais (conversor BITBYTE/PNTNO)
 
-Na tela fica uma linha, "Regra do SDRM Secao 21. Para um ponto especifico, o banco e a referencia.", e o `?` ao lado
-mostra as excecoes (passar o mouse, focar com Tab ou clicar): "Excecoes: SEMD1, SEMD3, SEMD4, CAG60, UTRCLP, UTRs
-pseudo e 4WAY de CD01, ECCANDE e 765kV. Ha pontos divergentes tambem em UTRs padrao (ex.: UTR670-1)."
+Uma linha por sentido: `BITBYTE → PNTNO` (o numero digitado e o BITBYTE, o endereco IEC) e `PNTNO → BITBYTE` (o
+numero digitado e o PNTNO, o ponto NM). Digite o numero e clique em `Converter` (ou Enter); o resultado aparece no
+campo ao lado e pode ser selecionado e copiado. A unica mensagem e "Entrada invalida.", ao lado do resultado, para
+texto, numero negativo ou fora das faixas. Na tela o campo se chama BITBYTE; a coluna do banco e BITBYT.
 
-Faixas aceitas pelo conversor:
+Regra da Secao 21 do SDRM (IEC-870-5 nao balanceado). Vale para as UTRs padrao. Nao vale para SEMD1, SEMD3, SEMD4,
+CAG60 e UTRCLP (numeracao propria: consultar o banco), nem para UTRs pseudo (CCR*, UTRRTC*, UTRDTS*, UTRCMD, UTRDUP,
+UTRIDB, UTRIBCAL, AGC*, STAUTR: BITBYT = 0). Nas UTRs CD01, ECCANDE (em parte), 765kV-P e 765kV-A os pontos 4WAY
+usam PNTNO = 4096 + 2 x (BITBYT - 25000). Na faixa de pseudoponto, SEMD1, SEMD3 e SEMD4 tem pontos reais com BITBYT
+preenchido: so o banco responde. No fim da aba, `Referencia` traz a fonte e a lista das excecoes.
 
-| Tipo | BITBYT (endereco IEC) | PNTNO (ponto NM) | Regra |
-| --- | --- | --- | --- |
-| Analogico | 0-2047 | 0-2047 | PNTNO = BITBYT (so BITBYT → PNTNO) |
-| 2WAY sem timestamp | 10000-11023 | 0-2046 | PNTNO = (BITBYT - 10000) x 2 |
-| 2WAY com timestamp | 15000-16023 | 2048-4094 | PNTNO = (BITBYT - 15000) x 2 + 2048 |
-| 4WAY sem timestamp | 20000-20255 | 4096-4599 | d = BITBYT - 20000; PNTNO = int(d/8) x 16 + d mod 8 + 4096 |
-| 4WAY com timestamp | 25000-25255 | 4608-5111 | d = BITBYT - 25000; PNTNO = int(d/8) x 16 + d mod 8 + 4608 |
-| LACH sem timestamp | 33000-33255 | 5120-5623 | d = BITBYT - 33000; PNTNO = int(d/8) x 16 + d mod 8 + 5120 |
-| LACH com timestamp | 36000-36255 | 5632-6135 | d = BITBYT - 36000; PNTNO = int(d/8) x 16 + d mod 8 + 5632 |
-| Pseudo ponto | - | 7000-8192 | PNTNO → BITBYT da 0 |
+`Faixas definidas`, com d = BITBYTE - S_F (S_F e o inicio da faixa do bloco) e div/mod = quociente e resto da
+divisao inteira:
 
-Com/sem timestamp: nome do bloco no SDRM (o SOETYP do ponto esta no banco).
+| Tipo | S_F | BITBYTE | PNTNO | Equacao |
+| --- | --- | --- | --- | --- |
+| Analogico | | 0-2047 | 0-2047 | PNTNO = BITBYTE |
+| 2WAY sem timestamp | 10000 | 10000-11023 | 0-2046 | PNTNO = 2·d |
+| 2WAY com timestamp | 15000 | 15000-16023 | 2048-4094 | PNTNO = 2048 + 2·d |
+| 4WAY sem timestamp | 20000 | 20000-20255 | 4096-4599 | PNTNO = 4096 + 16·(d div 8) + (d mod 8) |
+| 4WAY com timestamp | 25000 | 25000-25255 | 4608-5111 | PNTNO = 4608 + 16·(d div 8) + (d mod 8) |
+| LACH sem timestamp | 33000 | 33000-33255 | 5120-5623 | PNTNO = 5120 + 16·(d div 8) + (d mod 8) |
+| LACH com timestamp | 36000 | 36000-36255 | 5632-6135 | PNTNO = 5632 + 16·(d div 8) + (d mod 8) |
+| Pseudoponto | | - | 7000-8192 | PNTNO → BITBYTE e 0 |
 
-Na volta (PNTNO → BITBYT), PNTNO impar em 0-4095 e os restos 8 a 15 de cada grupo de 16 dos blocos 4WAY e LACH
-nao existem. Mensagens ("Titulo: texto"):
+Na volta (PNTNO → BITBYTE), PNTNO impar em 0-4095 e os restos 8 a 15 de cada grupo de 16 dos blocos 4WAY e LACH
+nao existem ("Entrada invalida."); PNTNO 0-2046 par e lido como 2WAY sem timestamp.
 
-| Caso | Numero | Mensagem |
-| --- | --- | --- |
-| Entrada nao inteira, negativa ou fora das faixas | `--` | Erro: Entrada invalida ou fora das faixas do SDRM. |
-| BITBYT → PNTNO, BITBYT 0-2047 | o mesmo numero | Resultado: Faixa 0-2047: mesmo numero (analogico, SOANLG). |
-| PNTNO → BITBYT, PNTNO 0-2046 par | 10000 + PNTNO / 2 | Resultado: Bloco 2WAY sem timestamp (Secao 21). Se for analogico (SOANLG): BITBYT = PNTNO. |
-| PNTNO → BITBYT, PNTNO 7000-8192 | 0 | Aviso: Faixa de pseudo ponto: BITBYT 0 nas UTRs padrao. SEMD1, SEMD3 e SEMD4 tem pontos reais aqui. |
-| Qualquer outro resultado valido | o numero | nenhuma |
+### Tabelas e busca
 
-Espacos nas pontas sao ignorados. Ate a 1.4.0 o app so conhecia parte dos blocos 4WAY e LACH (25000-25063,
-36000-36063 e 36088-36095) e respondia "Entrada fora dos intervalos validos" para enderecos validos que existem no
-banco, como 36086/5798 e 25133/4869. Nenhum resultado que ja era numero mudou.
+- `Localizacao das UTRs` (66 linhas: 64 UTRs, `SEMD1` e `SEMD3`): UTR, SOM, Logic, Link, localizacao, unidade,
+  cota e eixo. O SOM tem tres digitos em cada numero (A001R001).
+- `Canais e Protocolos`: canal, canal alternativo, endereco no canal, protocolo, tipo do canal e baud de cada UTR.
+  IP e porta das UTRs IEC 60870-5-104 (UTR506 e UTR506-1, marcadas com `*`) aparecem na dica da linha e em
+  `Copiar IP e porta` do clique direito.
+- `Cabos`, `Codigo e Cores dos Cabos de UTRs (6006-DC-7199-E R1)`: um quadradinho da cor ao lado de cada nome; as
+  linhas Laranja e Violeta sao grupos, e um clique na linha (ou Enter/Espaco nela) abre e fecha os 9 condutores.
+- As linhas ficam na ordem dos dados; clique no titulo de uma coluna para ordenar (numeros em ordem numerica).
+  As colunas tem a mesma largura e nenhuma fica cortada.
+- Busca: so a aba `Localizacao das UTRs` tem o campo `Buscar na tabela`, que filtra a tabela enquanto se digita,
+  por qualquer coluna, sem diferenciar maiusculas nem acentos (`forca` acha `Casa de Força`). Aparece "Filtro
+  ativo"; o `x` do campo limpa. `Ir` (ou Enter) marca as celulas encontradas pela cor do texto.
+- Copiar: clique direito numa celula > `Copiar valor`, `Copiar linha` ou `Copiar tabela` (cabecalho e linhas na
+  tela); clique direito no cabecalho > `Copiar cabecalho` ou `Copiar tabela`. Duplo clique copia a celula. Os
+  valores vao separados por TAB (colam no Excel uma coluna por valor). Vale tambem para a tabela da calculadora e
+  a das faixas. As tabelas sao os arquivos de `data/` embutidos no app: uma fonte so, sem arquivo lido de outra
+  pasta.
 
-### Conversao Raw Counts - Bias/Scale (calculadora analogica)
+### Menus
 
-Segue a planilha original "Escala de conversao entre a UTR e o SCADA". Nao ha botao `Calcular`: ao digitar em
-qualquer campo os outros sao recalculados na hora, e o que foi digitado nunca e apagado nem reescrito.
+- `Arquivo > Limpar filtros/calculos`: limpa o conversor, a calculadora (volta a 4-20 mA, 0..100, valor 0), a
+  busca e as selecoes. `Arquivo > Sair` (`Ctrl+Q`).
+- `Editar`: `Copiar` (`Ctrl+C`: o texto do campo em foco, senao as celulas selecionadas, ou a tabela inteira depois
+  de `Selecionar tudo`, ou as celulas marcadas por `Ir`), `Copiar tabela` (`Ctrl+Shift+C`, a tabela da aba aberta)
+  e `Selecionar tudo` (`Ctrl+A`: o texto do campo em foco, senao a tabela da aba).
+- `Exibir`: as cinco abas (`Ctrl+1` a `Ctrl+5`) e `Grafico da escala` (`Ctrl+G`).
+- `Configuracoes > Tema`: Gruvbox, Escuro, Claro, Cinza, Azul, Dracula e Rust (as cores do app Rust, padrao da
+  primeira execucao). O tema fica gravado em `%APPDATA%\NMR5\nmr5-rtu-bitbyte-cpp.ini` (Windows) ou
+  `~/.config/NMR5/nmr5-rtu-bitbyte-cpp.ini` (Linux) e volta na proxima vez. O quadradinho colorido a direita das
+  abas tambem troca o tema.
+- `Ajuda > Guia NMR5` (`F1`): janela propria, nao modal, com o guia de pontos analogicos e digitais do SCADA NMR5
+  (mesmo texto nos 5 apps, pasta `guia/`). `Ajuda > Guia no navegador`, ou o botao `Abrir no navegador` no alto da
+  janela do guia, abre o mesmo guia no navegador padrao (copia em `%LOCALAPPDATA%\NMR5\guia\`).
+- `Ajuda > Sobre`: nome, versao, commit e data do build ("dev" fora do build oficial), funcao, C++, compilador e
+  Qt, autor, licenca e os links clicaveis do GitHub e do GitLab. O titulo da janela principal e curto
+  (`NMR5 RTU BitByte 2.0.0 - C++`); as outras terminam em `- NMR5 RTU BitByte` (`Sobre - NMR5 RTU BitByte`). O
+  nome do pacote e da pasta de instalacao continua `NMR5 RTU BitByte (C++)`.
 
-1. `Transdutor`: `Tipo (mA)` `0-20`, `4-20` ou `Outro` e `Faixa` `Unipolar` (comeca em 0: corrente de 0 ou
-   4 a 20 mA, `INT16` de 0 a 32767) ou `Bipolar` (tem - e +: sempre -20 a +20 mA, tipo 0-20, `INT16` de
-   -32768 a 32767). Escolher `Bipolar` passa o tipo para 0-20 e escolher 4-20 volta para `Unipolar`. O tipo
-   preenche `Lim. inferior` e `Lim. superior`; limites digitados escolhem o tipo que bate (4 e 20 -> 4-20) ou
-   `Outro` (ex.: 1 e 5 mA). No bipolar os limites tem de ser simetricos. `Faixa INT16` mostra os limites.
-2. `Escala do equipamento`: `Range inf` e `Range sup` (valor de engenharia nos limites de corrente; no bipolar,
-   em -20 e +20 mA) e `BIAS` e `SCALE`. A faixa define a escala e `BIAS`/`SCALE` acompanham, para cadastrar o
-   ponto. Enquanto `BIAS` ou `SCALE` e digitado (lidos do banco do SCADA) e a faixa que acompanha, so onde o
-   caminho e unico e exato, com o tipo escolhido: 4-20 `max = SCALE`, `min = (4*BIAS + SCALE)/5`; 0-20
-   `min = BIAS`, `max = SCALE`; bipolar `min = 2*BIAS - SCALE`, `max = SCALE`. Com tipo `Outro` nao ha inverso
-   (o mesmo `BIAS`/`SCALE` serve para varias correntes): aparece o erro e a faixa nao muda.
-3. `Valor (UTR → SCADA)`: `Medido` (engenharia), `mA`, `INT16` (-32768 a 32767) e `HEX16` (`0000` a `ffff`,
-   com ou sem `0x`; acima de `7fff` e negativa). Qualquer um dos quatro pode ser digitado; os outros seguem.
-   Ao mudar a escala ou o transdutor, o ultimo valor digitado fica e os outros sao recalculados.
-
-`BIAS` e `SCALE` sao os do SCADA NMR5, que le o ponto como `eng = BIAS + (SCALE - BIAS) * INT16 / 32767`:
-`BIAS` e o valor de engenharia em `INT16` 0 (0 mA) e `SCALE` o valor em `INT16` 32767 (limite superior de
-corrente), ou seja, o proprio `Range sup` (desde a 1.6.0 copiado direto; antes era recomposto como
-`BIAS` + inclinacao e perdia precisao em faixas extremas: 4-20 mA, -1e16..0.1 dava `SCALE` errado). `SCALE` nao
-e a inclinacao. Exemplos: 4-20 mA, 0..100 -> `BIAS` -25, `SCALE` 100; 4-20 mA,
-0..80 -> `BIAS` -20, `SCALE` 80; 0-20 mA, 0..100 -> `BIAS` 0, `SCALE` 100; bipolar -100..100 -> `BIAS` 0,
-`SCALE` 100.
-
-Contagem como na planilha: corrente positiva `INT(mA/20*32767)`; no bipolar, negativa `ROUNDDOWN(mA/20*32768)`
-(-20 mA = -32768) e `INT16` negativo volta como `INT16*20/32768` mA. No unipolar a contagem negativa usa 32767
-e e `FORA ESCALA`. `INT16` e `HEX16` de 0 a 32767 dao o valor que o SCADA mostra (formula acima); como a ida
-(engenharia -> `INT16`) trunca, a volta difere no maximo 1 contagem (ex.: 4-20 mA, 0..100: 75 -> 26213 ->
-74.9977).
-
-A linha de status mostra `<mA> mA | <%> range | <%> raw`. Com corrente fora dos limites do transdutor ou
-contagem fora da `Faixa INT16` ela comeca com `FORA ESCALA` e fica em destaque; se a contagem nao cabe em 16
-bits, `INT16` e `HEX16` mostram `--`. Decimais com virgula ou ponto (`3,5` ou `3.5`; nao use separador de
-milhar). Valores com 6 algarismos significativos. Erros de digitacao aparecem na linha de status (ex.:
-`Range inf: valor numerico invalido.`) e nenhum outro campo muda ate o valor ficar valido.
-
-`Grafico` (ou `NMR5 RTU > Grafico da escala`) abre o grafico da planilha: a reta do SCADA (`ENG` x `INT16`,
-com mA embaixo), cheia na faixa do transdutor e tracejada fora dela, o valor atual em destaque e a tabela de 5
-pontos da planilha (min, 25%, 50%, 75%, max; no bipolar com faixa simetrica: -max, -50%, `BIAS`, +50%, max)
-com engenharia, mA, `INT16`, `HEXA` e o valor que o SCADA mostra. Acompanha a calculadora enquanto fica aberto.
-
-### Tabelas
-
-- Janela principal: `Localizacao das UTRs` (66 UTRs, com SEMD1 e SEMD3 no fim; a observacao abaixo dela explica
-  o protocolo das UTR506 e UTR506-1) e `Codigo e Cores dos Cabos de UTRs` (documento 6006-DC-7199-E R1).
-  As linhas dos grupos Laranja e Violeta da tabela de cabos abrem e fecham os 9 condutores do grupo com um
-  clique (ou Enter/Espaco com a linha selecionada).
-- `Tabelas > Canais e protocolos`: janela propria com UTR, Logic, canal, canal alternativo, endereco no canal,
-  protocolo (IEC 60870-5-101 ou IEC 60870-5-104), tipo do canal, baud, IP e porta, da base SCADA NMR5 de
-  2026-07-14.
-- Pesquisa: `Pesquisar nas tabelas` (janela principal, vale para UTRs e cabos) e `Pesquisar` (janela de canais)
-  filtram enquanto se digita, em todas as colunas, sem diferenciar maiusculas, minusculas e acentos (`forca`
-  acha `Força`). `Filtro ativo` mostra o texto; `Limpar` (ou o `x` da janela de canais) volta tudo. Um grupo de
-  cabos aparece quando o texto esta em um dos seus condutores.
-- Ordenar: clique no titulo da coluna (de novo inverte). Numeros sao ordenados como numeros.
-- Selecionar: clique em uma celula; Ctrl+clique soma ou tira uma linha; Shift+clique ou Shift+seta seleciona um
-  intervalo; Ctrl+A seleciona tudo. Um clique no botao com o nome da tabela leva o teclado para ela.
-- Copiar: clique direito (ou tecla Menu, Shift+F10, ou menu `Editar`): `Copiar valor`, `Copiar linha` (valores
-  separados por TAB: colados no Excel, cada um cai numa coluna), `Copiar linha com cabecalho`, `Selecionar
-  tudo`. Ctrl+C copia o valor da celula (com varias linhas selecionadas, as linhas); Ctrl+Shift+C copia as
-  linhas; duplo clique copia o valor.
-- Cada coluna tem a largura do seu maior texto; nada e cortado. Janela estreita: a tabela rola para o lado.
-
-### Tabelas em CSV externo (opcional)
-
-As tres tabelas vem embutidas no programa. Para usar uma versao editada sem recompilar, edite o CSV na pasta do
-app; ele tem prioridade sobre a tabela embutida:
-
-| Produto | Pasta dos CSV |
-| --- | --- |
-| zip | `share\nmr5-rtu\data\` (ja vem com os tres arquivos) |
-| instalador | `C:\Program Files\NMR5 RTU BitByte (C++)\share\nmr5-rtu\data\` (editar exige administrador; a reinstalacao sobrescreve) |
-| exe unico | nao use: o cache e extraido de novo quando um arquivo muda e a edicao se perde. Use o zip. |
-
-Arquivos: `rtu_rows.csv`, `cable_rows.csv`, `rtu_channel_rows.csv`. UTF-8, separador virgula, mesma primeira
-linha (cabecalho) e mesmo numero de colunas do arquivo original; aspas duplas para valores com virgula (ex.:
-`"127,6"`). Se o arquivo estiver invalido (cabecalho diferente, linha com colunas a mais ou a menos, vazio) o
-app usa a tabela embutida, sem aviso na tela. Feche e abra o app depois de editar.
+Erros e avisos que o exe (sem console) perderia vao para `%LOCALAPPDATA%\NMR5\nmr5-rtu-bitbyte-cpp-erro.log`
+(Linux: `~/.local/state/nmr5/`).
 
 ## Linux: X11 e Wayland
 
@@ -244,10 +213,11 @@ O `.deb` ja instala as bibliotecas. O `.zip` e o `.run` levam parte delas em `li
 
 | Item | Testado |
 | --- | --- |
+| 2.0.0 (2026-11-26) | Windows 11 Pro 10.0.26300 amd64, Qt 6.12.1, MSVC 19.52: build oficial com os 10 testes passando (um QtTest por modulo de `src/core`, a janela offscreen e a versao). Exe unico capturado por PrintWindow (cliente 1060 x 760) ao lado do app Rust 2.0.0: as cinco abas, `Editar` e `Configuracoes > Tema` abertos, clique direito numa celula, conversor com resultado e com erro, busca com `Ir`, `Grafico da escala`, `Sobre`, `Guia NMR5` e `Editar` nos 7 temas; linhas a 0-2 px das do app Rust. Varredura de dados pessoais do zip, do exe unico e do instalador extraidos: nenhum caminho de usuario. Debian, macOS, Arch e arm64 nao rodados nesta versao. Instalador nao executado. |
 | 1.5.0 (2026-11-17) | Windows 11 Pro 10.0.26300 amd64, Qt 6.12.0, MSVC 19.52: exe unico de release guiado so por UI Automation: BITBYT 36086 -> PNTNO 5798, dica do `?` com as excecoes, temas Claro e Escuro no tamanho padrao e maximizada, `Ajuda > Guia NMR5` aberto sem bloquear a janela principal (conversao feita com o guia aberto). Debian 13 (WSL): build, testes e conferencia do pacote (`LICENSE` e `copyright`); nao aberto em tela. Instalador nao executado (so extraido e conferido). |
 | 1.3.1 (2026-11-16) | Windows 11 Pro 10.0.26300 amd64, Qt 6.12.0, MSVC 19.52, tela 1920x1200: exe unico de release aberto de uma pasta com espaco e acento, sem administrador; janela a 100% igual a 1.3.0 e, com escala 140% (equivale a um notebook 1920x1080 a 125%), janela dentro da tela e calculadora com rolagem. Debian 13 (WSL): build, testes e conferencia do pacote; nao aberto em tela. |
 | 1.3.0 (2026-11-15) | Mesmo Windows: conversoes PTNO/BitByte nos limites das faixas, calculadora (modo `Medido` e mensagens de erro pela tela; `mA`, `INT16` e `HEX16` pelos testes automaticos), os 6 temas, Sobre, pesquisa, grupos de cabos, copia pelo menu `Editar`, janela de canais, duas aberturas ao mesmo tempo do exe unico. Instalador (2026-11-15): atualizacao a partir da 1.2.0 instalada, app aberto da pasta instalada, desinstalacao removeu pasta, registro e atalho. |
-| Runtime | O app leva Qt 6.12.0 e o runtime VC++ 14.52 (Windows) ou Qt 6.8.2 (Debian 13). |
+| Runtime | O app leva Qt 6.12.1 e o runtime VC++ 14.52 (Windows) ou Qt 6.8.2 (Debian 13). |
 
 O instalador da 1.3.1 e o mesmo script NSIS da 1.3.0 (so o app dentro mudou); o teste de instalacao com
 administrador foi feito na 1.3.0.
@@ -257,16 +227,17 @@ administrador foi feito na 1.3.0.
 - Executaveis sem assinatura digital (aviso do SmartScreen na primeira vez).
 - O instalador pede administrador; sem ele, use o exe unico ou o zip.
 - A data do build no `Sobre` e em UTC (um build feito a noite no Brasil aparece com a data do dia seguinte).
-- PNTNO -> BITBYT so responde onde a conta e unica: PNTNO de pseudo ponto (7000 a 8192) da sempre BITBYT 0 com
-  aviso, e PNTNO impar ou de bloco vazio da erro.
+- PNTNO -> BITBYTE so responde onde a conta e unica: PNTNO de pseudoponto (7000 a 8192) da sempre BITBYTE 0, e
+  PNTNO impar ou de bloco vazio da "Entrada invalida.".
 - O conversor nao sabe de qual UTR e o ponto: aplica a regra da Secao 21 do SDRM, que nao vale para todas as
   UTRs (ver o paragrafo "Regra da Secao 21 do SDRM" em Como usar). Os blocos 20000-20255 e 33000-33255 vem so
-  do SDRM: nenhum ponto do banco DB4 os usa.
-- Engenharia -> `INT16` trunca, entao ida e volta diferem ate 1 contagem. `BIAS`/`SCALE` -> faixa so com tipo
-  0-20 ou 4-20 (ou bipolar); com limites digitados (`Outro`) nao ha inverso.
-- Nao ha tema "do sistema": o tema e escolhido em `Configuracoes > Tema` (igual nos apps Java e Python).
-- CSV externo invalido e ignorado sem aviso (ver acima).
-- Debian: gerado e testado sem tela (offscreen) no WSL; macOS, Arch e arm64 nao fazem parte desta release.
+  do SDRM: nenhum ponto do banco os usa.
+- Engenharia -> `INT16` trunca, entao ida e volta diferem ate 1 contagem.
+- Nao ha tema "do sistema": o tema e escolhido em `Configuracoes > Tema` (igual nos outros apps).
+- Desinstalar nao apaga o arquivo do tema (`%APPDATA%\NMR5\`), o log de erro e a copia do guia
+  (`%LOCALAPPDATA%\NMR5\`) nem o cache do exe unico (`%LOCALAPPDATA%\NMR5_RTU_cache\`); podem ser apagados a mao.
+- 2.0.0: so o Windows 11 amd64 foi gerado e conferido; os scripts de Debian, Arch, macOS e arm64 mudaram para Qt
+  Widgets sem rodar.
 
 ## Gerar o build e limpar
 
@@ -301,25 +272,25 @@ build. Ultima validacao: 2026-11-15.
 
 | Ferramenta | Versao | Usado para | Onde esta fixado | Como atualizar |
 | --- | --- | --- | --- | --- |
-| Versao do app | 1.6.0 | CMake `PROJECT_VERSION`, tela Sobre, nomes dos pacotes | `scripts/VERSION` | Editar o arquivo e a linha "Versao atual" deste README. O teste `nmr5_version_check` falha se divergirem. |
+| Versao do app | 2.0.0 | CMake `PROJECT_VERSION`, tela Sobre, nomes dos pacotes | `scripts/VERSION` | Editar o arquivo e a linha "Versao atual" deste README. O teste `nmr5_version_check` falha se divergirem. |
 | Windows | 11 Pro 10.0.26300 amd64 | Build e pacote Windows | sistema | Windows Update. |
 | Visual Studio | 2026, versao principal 18 (validado com 18.12.0 Community), carga C++ | Compilador e linker MSVC | `tools/versions.env` chave `W11_VS_MAJOR`, conferido com `vswhere` | Visual Studio Installer. O atalho imprime a linha `winget` se faltar. |
 | MSVC | toolset minimo 14.51, o dos runners do GitHub (validado no PC com 14.52.37025, `cl` 19.52.37029) | Compilar app, testes e launcher | `tools/versions.env` chave `W11_MSVC_TOOLSET_MIN` | Visual Studio Installer. |
 | Windows SDK | 10.0.28000.0 | Cabecalhos e `rc.exe` | sistema (impresso no log do build) | Visual Studio Installer. |
 | Runtime VC++ no pacote | o redist mais novo do Visual Studio do build (hoje 14.52.37029) | DLLs ao lado do `nmr5-rtu-bitbyte-cpp.exe` | `scripts/package_w11.ps1` (pasta mais nova em `VC\Redist\MSVC`) | Acompanha o Visual Studio. |
-| Qt (Windows) | 6.12.0 `msvc2022_64` / `msvc2022_arm64` | Bibliotecas Qt, `windeployqt` | `tools/versions.env` chave `W11_QT_VERSION`, pasta em `$env:QT_ROOT` | Instalar o novo kit pelo Qt Online Installer (exige conta Qt, nao da para baixar sozinho) e trocar a versao no manifesto. |
+| Qt (Windows) | 6.12.1 `msvc2022_64` / `msvc2022_arm64` | Bibliotecas Qt, `windeployqt` | `tools/versions.env` chave `W11_QT_VERSION`, pasta em `$env:QT_ROOT` | Instalar o novo kit pelo Qt Online Installer (exige conta Qt, nao da para baixar sozinho) e trocar a versao no manifesto. |
 | CMake (Windows) | 4.5.0 | Configurar, build, instalar, `ctest` | `tools/versions.env` chave `W11_CMAKE_VERSION` mais URL e SHA-256 por arquitetura | Trocar versao, URL e SHA-256 (arquivo `cmake-<versao>-SHA-256.txt` da Kitware). |
 | Ninja (Windows) | 1.13.2 | Gerador de build | `tools/versions.env` chave `W11_NINJA_VERSION` mais URL e SHA-256 por arquitetura | Trocar versao, URL e SHA-256 (calculado do zip oficial, o projeto nao publica checksum). |
 | NSIS (Windows) | 3.12 | Gerar o instalador `-installer.exe` (`tools/installer/nmr5_rtu.nsi`) | `tools/versions.env` chave `W11_NSIS_VERSION` mais URL e SHA-256 (um zip x86 para as duas arquiteturas) | Trocar versao, URL e SHA-256 (calculado do zip oficial do SourceForge, o projeto nao publica SHA-256). |
 | PowerShell | Windows PowerShell 5.1 ou PowerShell 7 | Scripts `.ps1` | sistema | Windows Update / `winget upgrade Microsoft.PowerShell`. |
 | WSL | Debian 13 (trixie) amd64 | Build e pacote Debian a partir do Windows | sistema | `wsl --update`, `sudo apt full-upgrade`. |
 | g++ (Debian) | 14.2.0 | Compilar no Debian | `tools/versions.env` chave `DEBIAN_GXX_VERSION`, pacote apt | Mudar de versao do Debian e atualizar o manifesto. |
-| Qt (Debian) | 6.8.2 (`qt6-base-dev`, `qt6-declarative-dev`, `qt6-wayland`, `qml6-module-*`) | Bibliotecas, plugins e modulos QML, copiados para dentro do produto normal | `tools/versions.env` chave `DEBIAN_QT_VERSION` e lista `DEBIAN_BUILD_PACKAGES` | Mudar de versao do Debian e atualizar o manifesto. |
+| Qt (Debian) | 6.8.2 (`qt6-base-dev`, `qt6-wayland`) | Bibliotecas e plugins, copiados para dentro do produto normal | `tools/versions.env` chave `DEBIAN_QT_VERSION` e lista `DEBIAN_BUILD_PACKAGES` | Mudar de versao do Debian e atualizar o manifesto. |
 | CMake (Debian) | 3.31.6 | Build e CPack (`.deb`) | `tools/versions.env` chave `DEBIAN_CMAKE_VERSION`, pacote apt | Idem. |
 | Ninja (Debian) | 1.12.1 | Gerador de build | `tools/versions.env` chave `DEBIAN_NINJA_VERSION`, pacote apt | Idem. |
 | dpkg-dev | o do Debian 13 | `dpkg-shlibdeps` para o `Depends` do `.deb` | apt | `sudo apt upgrade`. |
 | Qt (macOS) | 6.12.0 (kit oficial universal arm64 + x86_64) | Bibliotecas Qt, `macdeployqt` | `tools/versions.env` chave `MACOS_QT_VERSION`, pasta em `$QT_ROOT`; alvo minimo macOS 26.0 em `CMakeLists.txt:4` | Trocar a versao no manifesto. No PC: Qt Online Installer (ou Homebrew, sem versao fixa). |
-| C++ | C++20 | Padrao da linguagem | `CMakeLists.txt` (`CMAKE_CXX_STANDARD`) | Editar o arquivo. |
+| C++ | C++23 | Padrao da linguagem | `CMakeLists.txt` (`CMAKE_CXX_STANDARD`) | Editar o arquivo. |
 | CI GitHub: runner | ubuntu-26.04 | Hospeda o container Debian do CI | `tools/versions.env` chave `CI_RUNNER_IMAGE` e `.github/workflows/ci.yml` | Editar os dois. |
 | CI GitHub e GitLab: container | debian:trixie@sha256:9c6e381421d0f48d1b8133e573f33c185ee16cbf505eda9c4a8a4791b25ea8a6 | Shellcheck, build Release e `ctest` (GitHub); atalho `build_debian_amd64.sh` completo (GitLab) | `tools/versions.env` chave `CI_CONTAINER_IMAGE`, `.github/workflows/ci.yml` e `.gitlab-ci.yml` | Trocar o digest nos tres arquivos. |
 | CI GitHub: `actions/checkout` | v7.0.1 `3d3c42e5aac5ba805825da76410c181273ba90b1` | Clonar o repositorio | `.github/workflows/ci.yml` | Trocar SHA e comentario da tag. |
@@ -408,7 +379,7 @@ Produtos:
   - `nmr5-rtu-bitbyte-cpp-<versao>-debian-<arch>.run`: produto normal, arquivo unico com o
     Qt dentro.
   - `nmr5-rtu-bitbyte-cpp-<versao>-debian-<arch>.zip`: a mesma pasta do `.run`, com o
-    launcher `nmr5-rtu-bitbyte-cpp` na raiz, `bin/`, `lib/`, `plugins/`, `qml/` e `share/`.
+    launcher `nmr5-rtu-bitbyte-cpp` na raiz, `bin/`, `lib/`, `plugins/` e `share/`.
   - `nmr5-rtu-bitbyte-cpp-<versao>-debian-<arch>-thin`: so o binario, usa o Qt do sistema
     (sem RUNPATH: nunca carrega bibliotecas da pasta atual).
   - `nmr5-rtu-bitbyte-cpp-<versao>-debian-<arch>.deb`: variante do gerenciador de pacotes,
@@ -422,9 +393,7 @@ Produtos:
 O produto normal do Debian e montado por `scripts/bundle_debian.sh`: binario,
 bibliotecas que o `ldd` aponta (Qt, ICU e dependencias), plugins Qt
 (plataformas xcb, wayland e offscreen, integracoes GL do xcb, metodos de
-entrada, formatos de imagem basicos), os modulos QML que o
-`qmlimportscanner` do Qt encontra nos arquivos `qml/` (estilos Basic e Fusion)
-e um `bin/qt.conf`. Nao ha `patchelf`: o launcher `nmr5-rtu-bitbyte-cpp` da raiz ajusta o
+entrada, formatos de imagem basicos) e um `bin/qt.conf`. Nao ha `patchelf`: o launcher `nmr5-rtu-bitbyte-cpp` da raiz ajusta o
 `LD_LIBRARY_PATH` so para o app. O script termina com duas conferencias: o
 `ldd` so pode resolver bibliotecas de dentro da pasta (ou da lista de base do
 sistema) e o app e iniciado em modo offscreen com ambiente limpo para conferir
@@ -432,7 +401,7 @@ em `/proc/<pid>/maps` que nenhum Qt do sistema foi carregado.
 
 Na raiz ficam so os atalhos `build_<os>_<arch>.*`, `build_debian_amd64_wsl.ps1` e `clean.*`. Variantes de
 desenvolvimento: `scripts/build_<os>.sh` / `scripts\build_w11.ps1` (mesmo build, sem conferir arquitetura nem
-arvore limpa; fora do atalho o Sobre mostra `build dev`) e `scripts/variants/build_run_<os>.sh` /
+arvore limpa; fora do atalho o Sobre mostra `dev`) e `scripts/variants/build_run_<os>.sh` /
 `scripts\variants\build_run_w11.ps1` (build e depois abre o app). Eles publicam em `dist/<os>/<arch>/` somente depois de build, testes e pacote
 concluidos.
 
@@ -478,9 +447,7 @@ a mao nos outros casos:
 - Debian, `-thin`: precisa dos pacotes Qt 6 do apt:
 
   ```bash
-  sudo apt install libqt6core6t64 libqt6gui6 libqt6qml6 libqt6quick6 libqt6quickcontrols2-6 \
-    qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts \
-    qml6-module-qtquick-templates qml6-module-qtquick-window qml6-module-qtqml-workerscript
+  sudo apt install libqt6core6t64 libqt6gui6 libqt6widgets6
   ```
 
 - Os arquivos Qt do Debian nao ficam em `runtimes/`: sao copiados dos pacotes
@@ -493,11 +460,11 @@ a mao nos outros casos:
 
 | Tabela | Fonte | Verificacao |
 |---|---|---|
-| Codigo e cores dos cabos de UTRs (`data/cable_rows.csv`, `src/TableData.cpp`) | Documento Itaipu `6006-DC-7199-E R1`, "Tabla de correspondencia para diagramas de interconexiones - cables para TADMIC y SCADA", copia em `docs/6006-DC-7199-E_R1.pdf` | Teste `cableTableMatchesSourceDocument` fixa as linhas agrupadas do documento; em 2026-11-13 o fio do grupo II Laranja foi corrigido de 61-99 para 61-69 |
-| Localizacao das UTRs (`data/rtu_rows.csv`, `src/TableData.cpp`) | Configuracao do SCADA NMR5 (UTRs e seus canais/enlaces de comunicacao); nao ha documento publicado | Logic = `RTUNUM` e Link = `PHYADD` conferidos com a base NMR5 de 2026-07-14 nas UTRs IEC 60870-5-101; UTR506 e UTR506-1 usam IEC 60870-5-104 e mantem o Link historico, com observacao abaixo da tabela; SEMD1 e SEMD3 tem so Logic e Link (da base), os demais campos ficam `-` |
-| Canais e protocolos das UTRs (`data/rtu_channel_rows.csv`, `src/TableData.cpp`) | Base SCADA NMR5 de 2026-07-14, `RANGER_SORTU` + `RANGER_SOPCP` (copia em `docs/nmr5_db4_2026-07-14/`); gerado por `uv run --no-project python tools/gen_rtu_channel_table.py` | Teste `channelTable` fixa 66 linhas e os valores de UTR501, UTR506, UTR506-1 e SEMD3 |
+| Codigo e cores dos cabos de UTRs (`data/cable_rows.csv`) | Documento Itaipu `6006-DC-7199-E R1`, "Tabla de correspondencia para diagramas de interconexiones - cables para TADMIC y SCADA", copia em `docs/6006-DC-7199-E_R1.pdf` | Teste `nmr5_data_tests` (`cableGroupsExpandToTheDocumentRows`) fixa as linhas agrupadas do documento; em 2026-11-13 o fio do grupo II Laranja foi corrigido de 61-99 para 61-69 |
+| Localizacao das UTRs (`data/rtu_rows.csv`) | Configuracao do SCADA NMR5 (UTRs e seus canais/enlaces de comunicacao); nao ha documento publicado | Logic = `RTUNUM` e Link = `PHYADD` conferidos pelo teste `logicAndLinkAreTheDatabaseRtunumAndPhyadd` com o banco (`docs/banco_scada/RANGER_SORTU.csv`) nas UTRs IEC 60870-5-101; UTR506 e UTR506-1 usam IEC 60870-5-104 e mantem o Link historico, com observacao abaixo da tabela; SEMD1 e SEMD3 tem so Logic e Link (da base), os demais campos ficam `-` |
+| Canais e protocolos das UTRs (`data/rtu_channel_rows.csv`) | Banco do SCADA NMR5, `RANGER_SORTU` + `RANGER_SOPCP` (copia em `docs/banco_scada/`); gerado por `uv run --no-project python tools/gen_rtu_channel_table.py` | Teste `channelTableIsTheDatabaseJoin` refaz a juncao do extrato do banco e compara as 66 linhas |
 
-O CSV e o `TableData.cpp` precisam mudar juntos (o teste `compiledTablesMatchCsv` falha se divergirem). Ao alterar uma tabela, cite a fonte aqui e atualize o teste.
+O CSV e a unica copia de cada tabela (embutido no exe). Ao alterar uma tabela, cite a fonte aqui e atualize o teste.
 
 ## Requisitos para compilar
 
@@ -506,7 +473,7 @@ O CSV e o `TableData.cpp` precisam mudar juntos (o teste `compiledTablesMatchCsv
 - Visual Studio 2026 (versao 18, `W11_VS_MAJOR` do manifesto; Community ou Build Tools) com a carga
   "Desenvolvimento para desktop com C++": MSVC, Windows 11 SDK. Para arm64,
   tambem as ferramentas MSVC ARM64.
-- Qt 6.12.0 pelo Qt Online Installer: kit `MSVC 2022 64-bit` (ou
+- Qt 6.12.1 pelo Qt Online Installer: kit `MSVC 2022 64-bit` (ou
   `MSVC 2022 ARM64`). CMake e Ninja podem vir do mesmo instalador
   (`C:\Qt\Tools`) ou do `winget`:
 
@@ -520,24 +487,20 @@ winget install -e --id Ninja-build.Ninja
 ```bash
 sudo apt update
 sudo apt install -y build-essential cmake ninja-build dpkg-dev file \
-  qt6-base-dev qt6-declarative-dev qt6-wayland \
-  qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts \
-  qml6-module-qtquick-templates qml6-module-qtquick-window qml6-module-qtquick-shapes \
-  qml6-module-qtqml-workerscript
+  qt6-base-dev qt6-wayland
 ```
 
 E a lista `DEBIAN_BUILD_PACKAGES` de `tools/versions.env`. O atalho
 `build_debian_<arch>.sh` imprime essa mesma linha se faltar algum pacote. Os
-pacotes `qt6-wayland` e `qml6-module-*` sao necessarios porque seus arquivos
-sao copiados para dentro do produto normal.
+pacote `qt6-wayland` e necessario porque seus plugins sao copiados para dentro do
+produto normal.
 
-O codigo usa `QQmlApplicationEngine::loadFromModule`, que exige Qt 6.5 ou mais
-novo; o Qt 6.4 do Debian 12 e do Ubuntu 24.04 nao serve.
+O codigo usa C++23 (`std::expected`): g++ 14 ou mais novo (Debian 13).
 
 ### Arch/Artix
 
 ```bash
-sudo pacman -Syu --needed base-devel cmake ninja qt6-base qt6-declarative
+sudo pacman -Syu --needed base-devel cmake ninja qt6-base
 ```
 
 ### macOS
@@ -548,8 +511,8 @@ brew install cmake ninja
 ```
 
 Qt 6.12.0 pelo Qt Online Installer (kit `macOS`), com a pasta do kit em
-`QT_ROOT` antes de rodar o atalho; o `macdeployqt` desse kit copia para dentro
-do app os modulos QML que o codigo importa:
+`QT_ROOT` antes de rodar o atalho; o `macdeployqt` desse kit copia o Qt para dentro
+do app:
 
 ```bash
 export QT_ROOT="$HOME/Qt/6.12.0/macos"
@@ -578,57 +541,57 @@ ctest --test-dir build --output-on-failure
 Windows, em um Developer PowerShell do Visual Studio:
 
 ```powershell
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=C:\Qt\6.12.0\msvc2022_64
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=C:\Qt\6.12.1\msvc2022_64
 cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-No Windows o `build\nmr5-rtu-bitbyte-cpp.exe` so abre com `C:\Qt\6.12.0\msvc2022_64\bin`
+No Windows o `build\nmr5-rtu-bitbyte-cpp.exe` so abre com `C:\Qt\6.12.1\msvc2022_64\bin`
 no `PATH`; para um app que abre sozinho use o atalho de build.
 
 ## Validacao local
 
-- `ctest --test-dir build --output-on-failure`: testes QtTest dos calculos e das tabelas
-  (`nmr5_calculator_tests`), da janela numa tela pequena (`nmr5_window_tests`, offscreen) e
+- `ctest --test-dir build --output-on-failure`: um executavel QtTest por modulo de `src/core` (`nmr5_analog_tests`,
+  `nmr5_app_tests`, `nmr5_bitbyte_tests`, `nmr5_data_tests`, `nmr5_display_tests`, `nmr5_layout_tests`,
+  `nmr5_search_tests`, `nmr5_theme_tests`), `nmr5_ui_smoke_tests` (janelas na plataforma offscreen) e
   `nmr5_version_check` (versao unica em `scripts/VERSION`).
-- `./scripts/variants/check_runtime_log_macos.sh`: procura erros comuns no log de inicializacao
-  QML (macOS).
-- `./scripts/variants/check_visual_smoke_macos.sh`: captura uma imagem da janela para revisao
-  visual antes de alterar layout (macOS).
-- `nmr5_version_check` tambem confere `tools/versions.env` contra a tabela
-  "Ferramentas e versoes" e contra os arquivos de CI.
-- CI: `.github/workflows/ci.yml` roda, em um container Debian 13, shellcheck,
-  build Release e `ctest`, sem gerar pacote. `.gitlab-ci.yml` (nao executado
-  hoje) roda o atalho `build_debian_amd64.sh` inteiro.
+- Referencias externas dos testes: vetores 6.2/6.3 da auditoria SOSTAT, planilha original (Plan1), banco do SCADA
+  (`docs/banco_scada/`: `RANGER_SORTU`, `RANGER_SOPCP`), documento 6006-DC-7199-E e os vetores dos apps Rust e Web.
+- `nmr5_version_check` tambem confere `tools/versions.env` contra a tabela "Ferramentas e versoes" e contra os
+  arquivos de CI.
+- CI: `.github/workflows/ci.yml` roda, em um container Debian 13, shellcheck, build Release e `ctest`, sem gerar
+  pacote. `.gitlab-ci.yml` (nao executado hoje) roda o atalho `build_debian_amd64.sh` inteiro.
 
 ## Temas (desenvolvimento)
 
-Os temas ficam em `qml/Theme.qml` (mesmos nomes e ordem nos apps Java, Python e C++). O escolhido fica gravado
-em QSettings `NMR5` / `NMR5 RTU`, chave `theme` (no Windows `HKEY_CURRENT_USER\Software\NMR5\NMR5 RTU`).
-Novos temas devem alterar somente tokens de cor em `qml/Theme.qml`. Nao use variavel de ambiente, flags de
-linha de comando ou ajustes de largura/altura para trocar tema.
+Os 7 temas ficam em `src/core/theme.h` (uma paleta por tema, com os papeis do app Rust: `bg`, `text`, `line`,
+`found`...). `resources/style.qss` usa os papeis (`$menu`, `$line`) e `theme::styleSheet()` preenche com o tema da
+tela; o que o Qt nao estiliza (graficos, quadradinhos, celulas encontradas, barra de menus) le `theme::palette()` ao
+desenhar. O escolhido fica em `%APPDATA%\NMR5\nmr5-rtu-bitbyte-cpp.ini`, chave `theme`. `--theme <chave>` mostra um
+tema so nesta execucao (capturas), sem gravar.
 
-O `Sobre` mostra `Versao <x.y.z> - build <N> (<AAAA-MM-DD>)`: N = `git rev-list --count HEAD` e a data UTC do
-build oficial, gravados no binario pelo CMake; fora dos atalhos de build aparece `build dev`.
+O `Sobre` mostra `Versao <x.y.z> - commit <hash> - <AAAA-MM-DD>`: o commit (`git rev-parse HEAD`) e a data UTC do
+build oficial, gravados no binario pelo CMake; fora dos atalhos de build aparece `dev`.
 
 ## Conteudo
 
-- `src/AppBackend.*`: facade C++ exposta ao QML para conversao BITBYT/PNTNO e calculo analogico.
-- `src/AnalogCalculator.*`: regras analogicas Raw Counts BIAS/SCALE.
-- `src/PointCalculator.*`: regras de conversao BITBYT/PNTNO (nomes internos antigos: ptno = BITBYT, bitbyte = PNTNO).
-- `src/TableData.*`: dados compilados das tabelas de UTRs, canais/protocolos e cabos.
-- `src/InputText.h`: regra de entrada dos campos numericos (espacos Unicode nas pontas, so caracteres ASCII).
-- `src/TableProvider.*`: filtro e exposicao das tabelas para QML.
-- `src/DisplayMode.*`: no Linux, X11 primeiro e Wayland como reserva, com o aviso "Modo de exibicao".
-- `qml/Main.qml`: interface QML com paineis de calculadora e tabelas; janela "Canais e protocolos das UTRs" aberta pelo menu `Tabelas`.
-- `tools/gen_rtu_channel_table.py`: gera `data/rtu_channel_rows.csv` a partir de `docs/nmr5_db4_2026-07-14/` e `data/rtu_rows.csv`.
-- `qml/DataPanel.qml`, `qml/CopyMenu.qml`: tabela (ordenacao, selecao, grupos) e menu de copia usado no clique direito e no menu `Editar`.
-- `qml/ScaleChart.qml`: janela `Grafico da escala` (reta do SCADA e tabela de 5 pontos).
-- `qml/Theme.qml`: tokens de cor e selecao interna dos temas da interface.
-- `data/*.csv`: tabelas de UTRs, canais/protocolos e cabos, embutidas no executavel; um CSV externo valido na pasta de dados do app tem prioridade (ver `src/TableProvider.cpp`).
-- `guia/`: Guia NMR5 (`guia.html` e figuras 1x/2x), conteudo gerado fora deste repo e igual nos cinco apps; copiar sem editar.
+- `src/core/`: logica sem tela (so Qt Core), um modulo por modulo do app Rust: `app` (nomes, versao, log de erro),
+  `analog` (calculadora BIAS/SCALE, mensagens num enum), `bitbyte` (conversor BITBYTE/PNTNO e textos da aba),
+  `data` (tabelas dos CSV embutidos, copia, ordenacao, grupos de cabos), `search` (busca), `theme` (paletas e
+  folha de estilo), `layout` (largura das colunas, rotulos dos eixos) e `display` (Linux: X11 primeiro).
+- `src/ui/`: janelas (Qt Widgets): `main_window` (menus, abas, tema), `tabs` (Pontos Analogicos, Pontos Digitais,
+  abas de tabela), `table` (tabelas, delegates, busca, copia), `chart` (graficos), `windows` (Sobre, Guia NMR5,
+  aviso do Linux), `ui` (medidas e pecas comuns, estilo da barra de menus) e `main.cpp`.
+- `resources/style.qss`: folha de estilo unica, preenchida pela paleta do tema.
+- `data/*.csv`: tabelas de UTRs, canais/protocolos e cabos, embutidas no executavel (a unica fonte).
+- `guia/`: Guia NMR5 (`guia.html` e figuras 1x/2x), conteudo gerado fora deste repo e igual nos cinco apps; copiar
+  sem editar.
+- `tools/gen_rtu_channel_table.py`: gera `data/rtu_channel_rows.csv` a partir de `docs/banco_scada/` e
+  `data/rtu_rows.csv`.
+- `docs/banco_scada/`: extrato do banco do SCADA NMR5 usado pelos testes.
+- `tests/`: um teste QtTest por modulo de `src/core`, `ui_smoke_tests.cpp` e `check_version.cmake`.
 - `LICENSE`: texto da GPL v2; `tools/linux/copyright`: arquivo de licenca do `.deb`.
-- `CMakeLists.txt`: projeto Qt 6 com QML module, testes e CPack.
+- `CMakeLists.txt`: projeto Qt 6 (Core, Gui, Widgets), testes e CPack.
 - `build_<os>_<arch>.*`: atalhos de build por sistema e arquitetura (os unicos na raiz, com `clean.*`).
 - `scripts/variants/`: variantes de desenvolvimento (`build_run_*`) e conferencias do macOS.
 - `scripts/VERSION`: versao unica do projeto.
@@ -638,15 +601,16 @@ build oficial, gravados no binario pelo CMake; fora dos atalhos de build aparece
 - `tools/versions.env`: manifesto unico de versoes, URLs e SHA-256 das ferramentas.
 - `tools/sfx/`: launcher do exe unico do Windows e arquivos do `.run` e do bundle do Debian.
 - `tools/installer/nmr5_rtu.nsi`: script NSIS do instalador do Windows.
-- `tools/windows/version.rc.in`: recurso de versao do exe do Windows (Propriedades > Detalhes), preenchido pelo CMake.
-- `tools/icon/`: icone da janela e da barra de tarefas em PNG de 16 a 256 px (`src/AppIcon.h`); o mesmo desenho esta em `tools/sfx/nmr5_rtu.ico` (exe e instalador) e em `tools/linux/nmr5-rtu-bitbyte-cpp.png` (menu do Linux).
+- `tools/windows/version.rc.in`: recurso de versao do exe do Windows (Propriedades > Detalhes), preenchido pelo
+  CMake.
+- `tools/icon/`: icone da janela e da barra de tarefas em PNG de 16 a 256 px (`src/ui/app_icon.h`); o mesmo
+  desenho esta em `tools/sfx/nmr5_rtu.ico` (exe e instalador) e em `tools/linux/nmr5-rtu-bitbyte-cpp.png` (menu do
+  Linux).
 - `.github/workflows/ci.yml`: verificacoes leves do GitHub (sem pacote).
-- `.github/workflows/publication_check.yml`: checagem de publicacao do GitHub (autoria, credito de IA, arquivos de segredo e caminhos de usuario).
+- `.github/workflows/publication_check.yml`: checagem de publicacao do GitHub (autoria, credito de IA, arquivos de
+  segredo e caminhos de usuario).
 - `runtimes/`: instaladores de runtime.
-- `tests/calculator_tests.cpp`: testes QtTest dos calculos principais.
-- `tests/window_tests.cpp`: teste QtTest da janela principal numa tela pequena (offscreen).
-- `tests/check_version.cmake`: teste de consistencia da versao.
-- `layout_baselines/`: snapshots de layouts QML aprovados.
+- `layout_baselines/`: capturas da interface QML ate a 1.6.0 (sem uso desde a 2.0.0).
 - `TECHNICAL_RISKS.md`, `VALIDATION_MATRIX.md`: riscos conhecidos e o que foi validado.
 
 ## Referencias
@@ -656,19 +620,19 @@ build oficial, gravados no binario pelo CMake; fora dos atalhos de build aparece
 - Qt macOS deployment: https://doc.qt.io/qt-6/macos-deployment.html
 - Apple Command Line Tools: https://developer.apple.com/documentation/xcode/installing-the-command-line-tools/
 - Homebrew Qt: https://formulae.brew.sh/formula/qt
-- Debian `qt6-declarative-dev`: https://packages.debian.org/stable/qt6-declarative-dev
+- Debian `qt6-base-dev`: https://packages.debian.org/stable/qt6-base-dev
 - Artix `qt6-base`: https://packages.artixlinux.org/packages/world/x86_64/qt6-base/
-- Artix `qt6-declarative`: https://packages.artixlinux.org/packages/world/x86_64/qt6-declarative/
 - Microsoft winget: https://learn.microsoft.com/windows/package-manager/winget/
 
 ## Notas de layout
 
-- O redimensionamento deve preservar a proporcao visual atual entre calculadoras e tabelas.
-- As tabelas devem ter sobra para conforto visual, mas colunas nao devem crescer sem necessidade.
-- A tabela de localizacao deve reservar espaco suficiente para `Cota [m]` e `Eixo` sem depender de esconder colunas.
-- A coluna `Localizacao` deve caber nomes como `Casa de Forca` com pequena reserva, sem consumir espaco excessivo.
-- A tabela de cabos inclui `Cor an.`; por isso `Anilha` deve ficar apenas com o conforto necessario para valores como `I`, `II` e `III`.
-- Ajustes de largura devem manter a soma total coerente e evitar aumentar a janela inicial como solucao primaria.
+- Medidas do app Rust 2.0.0: texto de 14 px em linhas de 23 px (notas de 12 px em 19 px), linhas de tabela de 32
+  px (30 px na tabela das faixas, 13 px), barra de menus de 28 px e a linha embaixo, menus em blocos de 80 px,
+  margem de 16 px e conteudo de no maximo 1240 px (`src/ui/ui.h`).
+- Colunas espacadas pelo centro: larguras iguais, e a coluna cujo texto precisa de mais fica com o que precisa
+  (`layout::fitWidths`); a largura que cada coluna precisa segue a regra do app Rust (caracteres x 8 + 28,
+  cabecalho x 1,1 + 1).
+- Toda mudanca de layout se confere por captura nativa do exe empacotado ao lado do app Rust.
 
 ## Licenca
 

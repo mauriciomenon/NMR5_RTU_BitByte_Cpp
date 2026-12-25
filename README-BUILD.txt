@@ -42,7 +42,7 @@ Versao: scripts/VERSION (fonte unica).
 
 Requisitos:
   Windows: Visual Studio 2026 (versao 18) com "Desenvolvimento para desktop com C++" (arm64: + MSVC ARM64)
-           e Qt 6.12.0 em C:\Qt\6.12.0\msvc2022_64 (arm64: msvc2022_arm64) ou na pasta de $env:QT_ROOT.
+           e Qt 6.12.1 em C:\Qt\6.12.1\msvc2022_64 (arm64: msvc2022_arm64) ou na pasta de $env:QT_ROOT.
            CMake, Ninja e NSIS sao baixados sozinhos para .tools\ (SHA-256 conferido).
   Debian:  pacotes apt de tools/versions.env (DEBIAN_BUILD_PACKAGES); se faltar algo o comando imprime
            a linha "sudo apt install ..." completa.
@@ -136,7 +136,7 @@ Debian / Arch / macOS:
   Na raiz ficam so os atalhos da secao 2 e clean.*; as variantes ficam em scripts\ e scripts\variants\:
   .\scripts\variants\build_run_w11.ps1, ./scripts/variants/build_run_<os>.sh   compila e abre o app
   .\scripts\build_w11.ps1, ./scripts/build_<os>.sh   so o build, sem conferir maquina nem arvore limpa
-                                              (o Sobre mostra "build dev")
+                                              (o Sobre mostra "dev")
   ./scripts/variants/check_runtime_log_macos.sh, check_visual_smoke_macos.sh   conferencias no macOS
   tools\sfx\build_launcher.ps1               recompila o launcher do exe unico (so quando
                                              tools\sfx\sfx_launcher.cpp mudar)
