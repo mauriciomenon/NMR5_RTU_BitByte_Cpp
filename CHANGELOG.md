@@ -2,7 +2,7 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `scripts/VERSION` (fonte unica).
 
-## 2.0.0 - nao publicada
+## 2.0.0 - 2026-12-25
 
 Interface nova, a mesma do app Rust 2.0.0, em Qt Widgets (era QML).
 
