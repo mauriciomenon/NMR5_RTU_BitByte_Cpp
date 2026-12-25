@@ -64,3 +64,6 @@ private:
 
 /// Value after `name` in `args`, or empty.
 [[nodiscard]] QString argument(const QStringList& args, const QString& name);
+
+/// First size of the window on a screen with `available` room: the size of the Rust app, or what fits.
+[[nodiscard]] QSize firstSize(QSize available);

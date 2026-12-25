@@ -44,6 +44,11 @@ Interface nova, a mesma do app Rust 2.0.0, em Qt Widgets (era QML).
 - Qt 6.12.1 no Windows; C++23.
 - Icone novo ("SCADA" sobre "NMR5"; em 16-24 px so "NMR5") no exe, no exe unico, no instalador, no menu do Linux e
   na janela (no Linux a janela nao tinha icone).
+- Removido: transdutor "Outro" (limites de corrente digitados); ficam 0-20 mA e 4-20 mA, como no app Rust.
+- Celula selecionada com a cor do tema tambem no Windows 11 (o estilo do sistema so desenhava um quadro).
+- Tela pequena (1366x768, ou 1920x1080 a 150%): a janela abre dentro da area util e as abas Pontos Analogicos e
+  Pontos Digitais rolam, como desde a 1.3.1.
+- Valor de ENG maximo com mais de 300 algarismos: a celula sem numero mostra "--" (mostrava "inf").
 
 ## 1.6.0 - 2026-11-18
 

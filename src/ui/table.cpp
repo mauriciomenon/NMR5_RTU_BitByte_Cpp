@@ -53,8 +53,7 @@ Background drawBackground(QPainter* painter, const QStyleOptionViewItem& option,
     if (style) {
         style->drawControl(QStyle::CE_ItemViewItem, &b.option, painter, widget);
     }
-    const bool selected = b.option.state & QStyle::State_Selected;
-    b.color = b.option.palette.color(selected ? QPalette::HighlightedText : QPalette::Text);
+    b.color = b.option.palette.color(QPalette::Text);
     return b;
 }
 
@@ -378,16 +377,28 @@ void CableTable::keyPressEvent(QKeyEvent* event)
     DataTable::keyPressEvent(event);
 }
 
+void CellDelegate::initStyleOption(QStyleOptionViewItem* option, const QModelIndex& index) const
+{
+    QStyledItemDelegate::initStyleOption(option, index);
+    if (option->state & QStyle::State_Selected) {
+        // The Windows 11 style only frames a selected cell: fill it with the theme's color, as the Rust app.
+        option->backgroundBrush = ui::color(theme::palette().selected);
+        option->palette.setColor(QPalette::Text, ui::color(theme::palette().selectedText));
+        option->state &= ~(QStyle::State_Selected | QStyle::State_HasFocus);
+    }
+}
+
 FoundDelegate::FoundDelegate(DataTable* table)
-    : QStyledItemDelegate(table)
+    : CellDelegate(table)
 {
 }
 
 void FoundDelegate::initStyleOption(QStyleOptionViewItem* option, const QModelIndex& index) const
 {
-    QStyledItemDelegate::initStyleOption(option, index);
+    const bool selected = option->state & QStyle::State_Selected;
+    CellDelegate::initStyleOption(option, index);
     const auto* table = static_cast<const DataTable*>(parent());
-    if (table->found().contains({index.row(), index.column()})) {
+    if (!selected && table->found().contains({index.row(), index.column()})) {
         option->palette.setColor(QPalette::Text, ui::color(theme::palette().found));
     }
 }

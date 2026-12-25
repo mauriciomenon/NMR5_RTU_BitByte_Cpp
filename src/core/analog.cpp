@@ -189,6 +189,10 @@ std::vector<TableRow> table(Transducer t, Polarity p, double min, double max)
 
 QString fmtG(double x, int precision)
 {
+    // A result past the double range (a range field of 300 digits) has no number to show.
+    if (!std::isfinite(x)) {
+        return bitbyte::noValue;
+    }
     // to_chars "general" is printf %g: exact rounding, trailing zeros removed, two exponent digits at least.
     const QString text = toChars(x, std::chars_format::general, precision);
     return text == u"-0" ? QStringLiteral("0") : text;

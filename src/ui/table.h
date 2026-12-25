@@ -123,8 +123,17 @@ private:
     std::vector<std::optional<qsizetype>> m_groups;
 };
 
+/// A selected cell filled with the theme's selected color, whatever the platform style draws.
+class CellDelegate : public QStyledItemDelegate {
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+
+protected:
+    void initStyleOption(QStyleOptionViewItem* option, const QModelIndex& index) const override;
+};
+
 /// Cells "Ir" found: their text in the theme's found color, no background.
-class FoundDelegate : public QStyledItemDelegate {
+class FoundDelegate : public CellDelegate {
 public:
     explicit FoundDelegate(DataTable* table);
 
@@ -134,11 +143,11 @@ protected:
 
 /// A cable color name after a small square of its (sober) color. Square and name form one block as wide as the
 /// longest color name of the column, left aligned inside and centered in the cell, so the squares line up.
-class SwatchDelegate : public QStyledItemDelegate {
+class SwatchDelegate : public CellDelegate {
 public:
     static constexpr int swatch = 10;
     static constexpr int gap = 8;
-    using QStyledItemDelegate::QStyledItemDelegate;
+    using CellDelegate::CellDelegate;
     /// Width of the square-and-name block (set by DataTable::fit, which knows the font and the names).
     double block = 0;
     void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
@@ -146,9 +155,9 @@ public:
 
 /// A rule of the ranges table typeset as an equation: every "=" of the column at the same place (the left sides
 /// right aligned in the width of the widest, 4 px on each side of "=") and the variable d in italics.
-class EquationDelegate : public QStyledItemDelegate {
+class EquationDelegate : public CellDelegate {
 public:
-    using QStyledItemDelegate::QStyledItemDelegate;
+    using CellDelegate::CellDelegate;
     void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
 };
 

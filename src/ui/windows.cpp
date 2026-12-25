@@ -103,7 +103,8 @@ GuideWindow::GuideWindow()
                                  "QPushButton:hover { background: %4; }"
                                  "QScrollBar:vertical, QScrollBar:horizontal { background: %5; width: 12px; height: 12px; }"
                                  "QScrollBar::handle { background: %6; border-radius: 4px; min-height: 24px; min-width: 24px; }"
-                                 "QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }")
+                                 "QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }"
+                                 "QScrollBar::add-page, QScrollBar::sub-page { background: none; }")
                       .arg(theme::hex(p.dialog), theme::hex(p.text), theme::hex(p.buttonBorder), theme::hex(p.hover),
                            theme::hex(p.bg), theme::hex(p.fieldBorder)));
     browser->setSource(QUrl(QStringLiteral("qrc:/guia/guia.html")));

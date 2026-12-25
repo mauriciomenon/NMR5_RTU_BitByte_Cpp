@@ -44,7 +44,7 @@ no topo; os arquivos estao em "Assets"). `<versao>` abaixo e a versao atual e `<
 | --- | --- | --- |
 | Uso normal, sem ser administrador do PC | `nmr5-rtu-bitbyte-cpp-<versao>-w11-amd64.exe` | Arquivo unico: salvar em qualquer pasta e dar duplo clique. Nao instala nada e nao pede administrador. |
 | Quer atalho no menu Iniciar e desinstalador | `nmr5-rtu-bitbyte-cpp-<versao>-w11-amd64-installer.exe` | Instalador: pede administrador, instala em `C:\Program Files\NMR5 RTU BitByte (C++)\`, cria o atalho `NMR5 RTU BitByte (C++)` no menu Iniciar. Atualiza uma versao anterior sozinho. Desinstalar em Configuracoes > Apps. |
-| Quer a pasta do app (pendrive, editar CSV) | `nmr5-rtu-bitbyte-cpp-<versao>-w11-amd64.zip` | Extrair tudo e abrir `bin\nmr5-rtu-bitbyte-cpp.exe`. Nao pede administrador. |
+| Quer a pasta do app (pendrive) | `nmr5-rtu-bitbyte-cpp-<versao>-w11-amd64.zip` | Extrair tudo e abrir `bin\nmr5-rtu-bitbyte-cpp.exe`. Nao pede administrador. |
 
 Os tres levam tudo o que o app precisa (Qt e runtime VC++); nao e preciso instalar mais nada.
 

@@ -15,6 +15,8 @@
 #include <QMenuBar>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QSettings>
 #include <QTabWidget>
 #include <QTemporaryDir>
@@ -233,6 +235,53 @@ private slots:
         m_window->resetAll();
         QCOMPARE(rtu->shown().size(), 66);
         QVERIFY(rtu->found().empty());
+    }
+
+    // 1.3.1: on a small screen the window fits, shrinks and the calculator scrolls (1920x1080 at 150%, 1366x768).
+    void windowFitsASmallScreen()
+    {
+        QCOMPARE(firstSize({1920, 1032}), QSize(1060, 760));
+        QCOMPARE(firstSize({1280, 672}), QSize(1060, 632));
+        QVERIFY(m_window->minimumSizeHint().height() < 632);
+        const QSize before = m_window->size();
+        m_window->tabWidget->setCurrentIndex(0);
+        m_window->resize(firstSize({1280, 672}));
+        auto* area = m_window->tabWidget->currentWidget();
+        QVERIFY(area->isAncestorOf(m_window->analogTab));
+        QTRY_VERIFY(qobject_cast<QScrollArea*>(area)->verticalScrollBar()->maximum() > 0);
+        m_window->resize(before);
+        QTRY_COMPARE(qobject_cast<QScrollArea*>(area)->verticalScrollBar()->maximum(), 0);
+    }
+
+    // The user's way in: typing in a field recalculates the others.
+    void typingInAFieldRecalculates()
+    {
+        QLineEdit* eng = nullptr;
+        QLineEdit* int16 = nullptr;
+        for (QLineEdit* edit : m_window->analogTab->findChildren<QLineEdit*>()) {
+            eng = edit->accessibleName() == u"Valor de ENG" ? edit : eng;
+            int16 = edit->accessibleName() == u"INT16" ? edit : int16;
+        }
+        QVERIFY(eng && int16);
+        eng->selectAll();
+        QTest::keyClicks(eng, u"50"_s);
+        QCOMPARE(int16->text(), u"19660"_s);
+        m_window->analogTab->reset();
+    }
+
+    // The theme's selected color fills the cell: the Windows 11 style alone only frames it.
+    void selectedCellIsFilled()
+    {
+        m_window->tabWidget->setCurrentIndex(2);
+        table::DataTable* rtu = m_window->rtuTable;
+        const QRect cell = rtu->visualRect(rtu->model()->index(1, 1));
+        const auto background = [&] {
+            return rtu->viewport()->grab().toImage().pixelColor(cell.left() + 4, cell.center().y());
+        };
+        QTest::mouseClick(rtu->viewport(), Qt::LeftButton, {}, cell.center());
+        QCOMPARE(background(), ui::color(theme::palette().selected));
+        rtu->clearSelection();
+        QVERIFY(background() != ui::color(theme::palette().selected));
     }
 
     void channelMarkAndTipStayOnScreen()

@@ -13,6 +13,8 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QPushButton>
+#include <QScreen>
+#include <QScrollArea>
 #include <QTabWidget>
 #include <QVBoxLayout>
 
@@ -30,6 +32,23 @@ QWidget* capped(QWidget* widget)
     return box;
 }
 
+/// `widget` in an area without a frame that scrolls when the window is smaller than it (small screens).
+QWidget* scrolled(QWidget* widget)
+{
+    auto* area = new QScrollArea;
+    area->setFrameShape(QFrame::NoFrame);
+    area->setWidgetResizable(true);
+    area->setWidget(widget);
+    // The page keeps the background of the window.
+    widget->setAutoFillBackground(false);
+    area->viewport()->setAutoFillBackground(false);
+    return area;
+}
+
+/// First size of the window, and the room its frame and title bar take of the screen.
+constexpr QSize windowSize{1060, 760};
+constexpr QSize windowFrame{16, 40};
+
 /// One entry of a menu: its label, its key and what it does; no label is a separator.
 struct Entry {
     QString label;
@@ -43,6 +62,11 @@ QString argument(const QStringList& args, const QString& name)
 {
     const qsizetype at = args.indexOf(name);
     return at >= 0 && at + 1 < args.size() ? args[at + 1] : QString();
+}
+
+QSize firstSize(QSize available)
+{
+    return windowSize.boundedTo(available - windowFrame);
 }
 
 MainWindow::MainWindow()
@@ -76,7 +100,7 @@ MainWindow::MainWindow()
     });
     m_tables = {analogTab->table, digitalTab->table, rtuTable, channelTable, cableTable};
     // Only the UTR table has a search.
-    const QList<QWidget*> pages{analogTab, capped(digitalTab), new tabs::TableTab(rtuTable, {}, {}, rtuSearch),
+    const QList<QWidget*> pages{scrolled(analogTab), scrolled(capped(digitalTab)), new tabs::TableTab(rtuTable, {}, {}, rtuSearch),
                                 new tabs::TableTab(channelTable, {}, data::channelNotes, nullptr),
                                 new tabs::TableTab(cableTable, data::cableTitle, {}, nullptr)};
     for (qsizetype i = 0; i < pages.size(); ++i) {
@@ -96,7 +120,7 @@ MainWindow::MainWindow()
     setCentralWidget(new ui::Centered(tabWidget));
     setupMenus();
     applyTheme(theme::current());
-    resize(1060, 760);
+    resize(firstSize(screen()->availableSize()));
 }
 
 void MainWindow::setupMenus()

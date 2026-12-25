@@ -304,6 +304,10 @@ private slots:
         c = calc(u4, uni, "0", "100");
         c.edit(Field::bias, QStringLiteral("-1") + QString(308, u'0'));
         QCOMPARE(c.status.text(), outOfNumbers);
+        // Finite BIAS and SCALE, but the SCADA value of a row overflows: the cell showed "inf".
+        const QStringList row = analog::analogRows(calc(u4, uni, "0", QString(305, u'9')))[2];
+        QCOMPARE(row[3], u"19660"_s);
+        QCOMPARE(row[5], u"--"_s);
         for (const char* max : {"0.000000000001", "-0.000000000001", "0.0000000000001", "0"}) {
             QCOMPARE(calc(u4, uni, "0", QString::fromLatin1(max)).status.text(), u"Mínimo igual ao máximo."_s);
         }
