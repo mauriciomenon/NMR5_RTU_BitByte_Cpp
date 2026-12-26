@@ -23,6 +23,11 @@ namespace analog {
 
 inline constexpr qint64 rawMin = -32768;
 inline constexpr qint64 rawMax = 32767;
+/// Largest range end, engineering value or current (either sign): far above any point of the database (100000), low
+/// enough for every result to be a finite number that the fields write in full.
+inline constexpr qint64 maxValue = 1'000'000'000;
+/// Significant digits of a field.
+inline constexpr int fieldDigits = 10;
 
 enum class Transducer { ma0To20, ma4To20 };
 enum class Polarity { unipolar, bipolar };
@@ -48,8 +53,11 @@ struct Scaling {
     /// fits16); nullopt past 64 bits (a cast would show a wrong count).
     [[nodiscard]] std::optional<qint64> int16FromMa(double ma) const;
     [[nodiscard]] double maFromInt16(qint64 raw) const;
-    /// Outside the transducer current range or outside the INT16 the RTU sends.
-    [[nodiscard]] bool outOfScale(double ma, qint64 raw) const;
+    /// Outside the transducer current range.
+    [[nodiscard]] bool maOutOfScale(double ma) const;
+    /// Outside the counts the RTU sends: from the count of the low current, cut to a whole one (6553 at 4 mA, which
+    /// goes back to 3.99976 mA), to rawMax.
+    [[nodiscard]] bool countOutOfScale(qint64 raw) const;
     /// Lowest INT16 the RTU sends for this transducer: -32768 bipolar, 0 unipolar.
     [[nodiscard]] qint64 rawLow() const;
 
@@ -77,13 +85,14 @@ struct TableRow {
 /// The 5 points of Plan1 rows 12-16: min, 25%, 50%, 75%, max.
 [[nodiscard]] std::vector<TableRow> table(Transducer t, Polarity p, double min, double max);
 
-/// Python "%.{precision}g", "-0" written "0" (the other versions show numbers this way).
-[[nodiscard]] QString fmtG(double x, int precision);
-/// Field and table text: Python "%.6g".
-[[nodiscard]] QString fmtNum(double x);
-/// Table and chart text of the Pontos Analógicos tab: fmtNum with at most 4 decimal places (scientific notation
-/// stays as fmtNum writes it).
+/// Field text: `digits` significant digits, never with an exponent (a field does not read one back) nor as "-0".
+[[nodiscard]] QString fmtNum(double x, int digits = fieldDigits);
+/// Table and chart text of the Pontos Analógicos tab: fmtNum with at most 4 decimal places; a value they would hide
+/// keeps 6 significant digits.
 [[nodiscard]] QString fmt4(double x);
+/// Chart axis text, short enough for the room left of the plot: a whole number from 100000 up, else at most 6
+/// significant digits and 4 decimal places.
+[[nodiscard]] QString fmtAxis(double x);
 
 /// Python str.strip(): Unicode whitespace plus the ASCII separators 0x1C-0x1F.
 [[nodiscard]] QStringView trimPy(QStringView s);
@@ -100,6 +109,8 @@ struct Status {
         inScale,
         outOfScale,
         invalid,
+        /// A number past maxValue.
+        pastLimit,
         int16Range,
         hex16Range,
         sameRange,
@@ -109,7 +120,7 @@ struct Status {
         invalidScale,
     };
     Kind kind = Kind::inScale;
-    /// The field of `invalid`.
+    /// The field of `invalid` and `pastLimit`.
     Field field = Field::eng;
     /// The range form of `outOfScale`.
     Transducer transducer = Transducer::ma4To20;
@@ -117,6 +128,7 @@ struct Status {
 
     [[nodiscard]] static Status of(Kind kind) { return {.kind = kind}; }
     [[nodiscard]] static Status invalid(Field f) { return {.kind = Kind::invalid, .field = f}; }
+    [[nodiscard]] static Status pastLimit(Field f) { return {.kind = Kind::pastLimit, .field = f}; }
     [[nodiscard]] static Status outOfScale(Transducer t, Polarity p)
     {
         return {.kind = Kind::outOfScale, .transducer = t, .polarity = p};
@@ -142,7 +154,15 @@ struct Range {
     double scale = 0;
 };
 
-/// Calculator state: any field recalculates the others, nothing typed is erased.
+/// The calculator value: engineering value, current and count (not limited to 16 bits).
+struct Point {
+    double eng = 0;
+    double ma = 0;
+    qint64 raw = 0;
+};
+
+/// Calculator state: any field recalculates the others, nothing typed is erased. The app never reads its own rounded
+/// text: the exact number behind each text it wrote is kept.
 class Calc {
 public:
     Calc();
@@ -160,24 +180,36 @@ public:
     void setPolarity(Polarity p);
     /// "4-20 mA Unipolar": the range form on screen.
     [[nodiscard]] QString faixa() const;
-    /// INT16 of the calculator, or nullopt while its field is invalid.
+    /// The calculator value, or nullopt while the value typed or the range is invalid.
+    [[nodiscard]] const std::optional<Point>& point() const { return m_point; }
+    /// INT16 of the calculator value, or nullopt without a value or past 16 bits.
     [[nodiscard]] std::optional<qint64> int16() const;
-    /// Value typed in a number field, or the status of its error.
+    /// Value of a decimal field, or the status of its error.
     [[nodiscard]] Result<double> number(Field f) const;
     /// The user typed `text` in `field`: keep it and recompute what depends on it.
     void edit(Field field, const QString& text);
-    [[nodiscard]] Result<Scaling> scaling() const;
+    /// The range in use, or its error, which stays until a range field makes the range valid again.
+    [[nodiscard]] const Result<Scaling>& scaling() const { return m_scaling; }
     [[nodiscard]] Result<Range> range() const;
     [[nodiscard]] std::optional<std::vector<TableRow>> table() const;
 
 private:
-    void put(Field f, const QString& s) { m_text[std::size_t(f)] = s; }
+    void put(Field f, const QString& s);
+    /// A result in its field, with the exact number.
+    void write(Field f, double value);
+    /// write, except in a field that already has this value: editing BIAS does not rewrite the max typed.
+    void writeRange(Field f, double value);
     void choose(Transducer t, Polarity p);
-    Result<void> rangeChanged();
-    Result<void> biasScaleChanged();
-    Result<void> recomputeValues();
+    /// (min, max) from BIAS and SCALE or as typed.
+    [[nodiscard]] Result<std::pair<double, double>> typedRange(bool fromBias) const;
+    void readRange(bool fromBias);
+    [[nodiscard]] Result<Point> typedPoint() const;
+    void recompute();
 
     std::array<QString, 8> m_text;
+    std::array<std::optional<double>, 8> m_exact;
+    Result<Scaling> m_scaling;
+    std::optional<Point> m_point;
 };
 
 /// Columns of the calculator table: the value fields between the point and what the SCADA shows.
@@ -187,8 +219,9 @@ inline const QString currentRow = QStringLiteral("Atual");
 /// The 5 points (0% to 100% of the range) and the value of the calculator (currentRow), in INT16 order. A current
 /// value on one of the points marks that row instead of repeating it.
 [[nodiscard]] data::Rows analogRows(const Calc& c);
-/// Line under the small chart: "BIAS: b   SCALE: s   (INT16, Valor de ENG)"; without the point when its INT16 is
-/// invalid; nullopt when the scale is invalid (the chart says so).
+/// Line under the small chart: "BIAS: b   SCALE: s   (INT16, Valor de ENG)", BIAS and SCALE in the number format of
+/// the fields, the value in the one of the table; without the point while the value is invalid; nullopt when the scale
+/// is invalid (the chart says so).
 [[nodiscard]] std::optional<QString> caption(const Calc& c);
 
 } // namespace analog

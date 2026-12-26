@@ -4,9 +4,6 @@
 #include <QHash>
 
 #include <algorithm>
-#include <charconv>
-#include <cmath>
-#include <string>
 
 namespace data {
 
@@ -34,21 +31,10 @@ std::optional<double> number(QStringView cell)
     if (!std::ranges::all_of(cell, [](QChar c) { return (c >= u'0' && c <= u'9') || QStringView(u"+-.e").contains(c); })) {
         return std::nullopt;
     }
-    // from_chars takes no leading "+": drop one, but not before another sign.
-    QStringView body = cell;
-    if (body.startsWith(u'+')) {
-        body = body.sliced(1);
-        if (body.startsWith(u'+') || body.startsWith(u'-')) {
-            return std::nullopt;
-        }
-    }
-    const std::string ascii = body.toLatin1().toStdString();
-    double value = 0;
-    const auto result = std::from_chars(ascii.data(), ascii.data() + ascii.size(), value);
-    if (result.ec != std::errc() || result.ptr != ascii.data() + ascii.size()) {
-        return std::nullopt;
-    }
-    return value;
+    // Qt's parser (always the C locale), as libc++ 19 has no std::from_chars of double.
+    bool ok = false;
+    const double value = cell.toDouble(&ok);
+    return ok ? std::optional(value) : std::nullopt;
 }
 
 } // namespace

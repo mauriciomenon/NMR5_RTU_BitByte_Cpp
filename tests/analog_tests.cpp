@@ -72,11 +72,111 @@ private slots:
     void fmt4KeepsAtMostFourDecimals()
     {
         const std::pair<double, const char*> cases[] = {
-            {-0.0015259255, "-0.0015"}, {24.996948, "24.9969"}, {-2760.0842, "-2760.08"}, {100.0, "100"},
-            {-0.00001, "-1e-05"},       {-0.00004, "-4e-05"},   {0.123456, "0.1235"},     {-0.000049, "-4.9e-05"},
+            {-0.0015259255, "-0.0015"}, {24.996948, "24.9969"}, {-2760.0842, "-2760.0842"}, {100.0, "100"},
+            {-0.00001, "-0.00001"},     {-0.00004, "-0.00004"}, {0.123456, "0.1235"},     {-0.000049, "-0.000049"},
+            {1234567.0, "1234567"},     {99999.99996, "100000"}, {0.0, "0"},
         };
         for (const auto& [x, want] : cases) {
             QCOMPARE(fmt4(x), QString::fromLatin1(want));
+        }
+    }
+
+    void axisTextFitsTheRoomLeftOfThePlot()
+    {
+        const std::pair<double, const char*> cases[] = {
+            {1000000000.0, "1000000000"}, {-123456.7, "-123457"}, {100000.0, "100000"}, {12345.678, "12345.7"},
+            {3.999755852, "3.9998"},      {0.00005, "0.00005"},   {-0.0, "0"},
+        };
+        for (const auto& [x, want] : cases) {
+            QCOMPARE(fmtAxis(x), QString::fromLatin1(want));
+        }
+    }
+
+    // A value on the end of the range or on a whole count never loses one count to float rounding.
+    void int16IsExactOnTheEndsAndOnWholeCounts()
+    {
+        Calc c = calc(u0, uni, "0", "0.94");
+        c.edit(Field::eng, "0.94");
+        QCOMPARE(c.text(Field::int16), u"32767"_s);
+        c = calc(u0, bi, "0", "42.28");
+        c.edit(Field::eng, "27.0");
+        QCOMPARE(c.text(Field::int16), u"9083"_s);
+    }
+
+    // The app reads back what it wrote: no exponent, no residue, nothing rounded.
+    void biasAndScaleOfTheAppAreAccepted()
+    {
+        Calc c = calc(u0, uni, "0", "0.11");
+        c.edit(Field::scale, "0.2");
+        QCOMPARE(c.status, Status{});
+        QCOMPARE(texts(c, {Field::min, Field::max, Field::bias}), u"0|0.2|0"_s);
+        c = Calc();
+        c.edit(Field::bias, "-1,2499");
+        c.edit(Field::scale, "5");
+        QCOMPARE(c.text(Field::min), u"0.00008"_s);
+        c.edit(Field::max, "5");
+        QCOMPARE(c.scaling().has_value(), true);
+        c = calc(u4, uni, "0", "123456.7");
+        c.edit(Field::bias, "-30000");
+        QCOMPARE(c.text(Field::max), u"123456.7"_s);
+        QCOMPARE(c.text(Field::scale), u"123456.7"_s);
+        c = calc(u4, uni, "0", "0.00005");
+        c.edit(Field::bias, "0");
+        QCOMPARE(c.text(Field::scale), u"0.00005"_s);
+        QVERIFY(c.scaling().has_value());
+        // The small end of a large range is a value, not a residue.
+        c = calc(u0, uni, "0.0001", "1000000000");
+        c.edit(Field::int16, "0");
+        QCOMPARE(texts(c, {Field::bias, Field::eng}), u"0.0001|0.0001"_s);
+    }
+
+    void valuesPastTheLimitAreRefusedByName()
+    {
+        const QString limit = u" fora de -1000000000 a 1000000000."_s;
+        Calc c = calc(u4, uni, "0", "1000000001");
+        QCOMPARE(c.status.text(), u"Valor de ENG máximo"_s + limit);
+        c = Calc();
+        c.edit(Field::ma, "-1000000001");
+        QCOMPARE(c.status.text(), u"Corrente (mA)"_s + limit);
+        c.edit(Field::scale, QStringLiteral("1") + QString(400, u'0'));
+        QCOMPARE(c.status.text(), u"SCALE"_s + limit);
+        // The BIAS of the widest 4-20 mA range is past the limit and still accepted, also when the app reads it back.
+        c = calc(u4, uni, "-1000000000", "1000000000");
+        QCOMPARE(c.text(Field::bias), u"-1500000000"_s);
+        c.edit(Field::scale, "1000000000");
+        QVERIFY(c.scaling().has_value());
+        QCOMPARE(texts(c, {Field::min, Field::max}), u"-1000000000|1000000000"_s);
+    }
+
+    // An invalid range field keeps its error, whatever is typed in the value fields, until the range is valid again.
+    void rangeErrorStaysUntilTheRangeIsValid()
+    {
+        Calc c;
+        c.edit(Field::scale, "x");
+        c.edit(Field::eng, "50");
+        QCOMPARE(c.status.text(), u"SCALE inválido."_s);
+        QVERIFY(!c.table() && !c.point() && !caption(c) && analogRows(c).isEmpty());
+        c.edit(Field::max, "200");
+        QCOMPARE(c.status, Status{});
+        QCOMPARE(c.text(Field::scale), u"200"_s);
+        // An invalid value leaves the range and its table, without a point.
+        c.edit(Field::eng, "abc");
+        QCOMPARE(c.status.text(), u"Valor de ENG inválido."_s);
+        QVERIFY(!c.point() && !c.int16());
+        QCOMPARE(caption(c), std::optional<QString>(QStringLiteral("BIAS: -50   SCALE: 200")));
+        QCOMPARE(analogRows(c).size(), 5);
+    }
+
+    // 4 mA is 6553.4 counts: the RTU sends 6553, which ENG 0 of 0..100 gives too.
+    void int16OfTheLowCurrentIsInScale()
+    {
+        const std::tuple<Transducer, Polarity, const char*, bool> cases[] = {
+            {u4, uni, "6553", false}, {u4, uni, "6552", true}, {u0, uni, "0", false},
+            {u0, uni, "-1", true},    {u4, uni, "32767", false}, {u0, bi, "-32768", false}};
+        for (const auto& [t, p, raw, out] : cases) {
+            Calc c = calc(t, p, "0", "100");
+            c.edit(Field::int16, QString::fromLatin1(raw));
+            QVERIFY2(isOutOfScale(c) == out, raw);
         }
     }
 
@@ -107,8 +207,8 @@ private slots:
     {
         QCOMPARE(biasScale(u4, uni, -1e16, 0.1).second, 0.1);
         QCOMPARE(biasScale(u0, bi, -1e16, 0.1).second, 0.1);
-        QCOMPARE(calc(u4, uni, "-10000000000000000", "0.1").text(Field::scale), u"0.1"_s);
-        QCOMPARE(calc(u0, bi, "-10000000000000000", "0.1").text(Field::scale), u"0.1"_s);
+        QCOMPARE(calc(u4, uni, "-1000000000", "0.1").text(Field::scale), u"0.1"_s);
+        QCOMPARE(calc(u0, bi, "-1000000000", "0.1").text(Field::scale), u"0.1"_s);
     }
 
     void bipolarTableMinus80To80()
@@ -124,7 +224,7 @@ private slots:
         QVERIFY(near(*table(u0, bi, -80., 80.)[0].scadaEng, 80. / 32767. * -32768., 1e-9));
         const Scaling s = Scaling::of(u0, bi, -80., 80.);
         for (const TableRow& r : table(u0, bi, -80., 80.)) {
-            QVERIFY(!s.outOfScale(r.ma, *r.int16));
+            QVERIFY(!s.maOutOfScale(r.ma) && !s.countOutOfScale(*r.int16));
         }
     }
 
@@ -189,7 +289,7 @@ private slots:
         QCOMPARE(texts(c, {Field::ma, Field::int16, Field::hex16}), u"12|19660|0x4ccc"_s);
         QCOMPARE(texts(c, {Field::bias, Field::scale}), u"-20|80"_s);
         c.edit(Field::int16, "6553");
-        QCOMPARE(texts(c, {Field::ma, Field::hex16, Field::int16}), u"3.99976|0x1999|6553"_s);
+        QCOMPARE(texts(c, {Field::ma, Field::hex16, Field::int16}), u"3.999755852|0x1999|6553"_s);
         c.edit(Field::max, "100");
         QCOMPARE(texts(c, {Field::int16, Field::bias, Field::scale}), u"6553|-25|100"_s);
         QCOMPARE(c.source, Field::int16);
@@ -245,8 +345,10 @@ private slots:
         c.edit(Field::max, "100");
         c.edit(Field::bias, "100");
         QCOMPARE(c.status.text(), u"BIAS igual a SCALE."_s);
-        // 50 of 0..100 is 12 mA: INT(12 / 20 * 32767) = INT(19660.2).
         c.edit(Field::eng, "50");
+        QCOMPARE(c.status.text(), u"BIAS igual a SCALE."_s);
+        // 50 of 0..100 is 12 mA: INT(12 / 20 * 32767) = INT(19660.2).
+        c.edit(Field::bias, "-25");
         QCOMPARE(c.status, Status{});
         QCOMPARE(c.text(Field::int16), u"19660"_s);
         c.setPolarity(bi);
@@ -284,30 +386,34 @@ private slots:
     void numericOverflowAndZeroSpan()
     {
         const QString outOfNumbers = QStringLiteral("Resultado fora da faixa numérica.");
+        // ENG 1e9 of 0..1e-11 is 2.6e24 counts, past 64 bits: no saturated count in the INT16 field.
         Calc c = calc(u4, uni, "0", "0.00000000001");
-        c.edit(Field::eng, QStringLiteral("1") + QString(308, u'0')); // 1e308 * 16 / 1e-11 overflows
-        QCOMPARE(c.status.text(), outOfNumbers);
-        // ENG 1e17 of 0..100 is 2.6e19 counts, past 64 bits: no saturated count in the INT16 field.
-        c = calc(u4, uni, "0", "100");
-        c.edit(Field::eng, "100000000000000000");
+        c.edit(Field::eng, "1000000000");
         QCOMPARE(c.status.text(), outOfNumbers);
         QCOMPARE(c.text(Field::int16), u"6553"_s);
-        // A range or a BIAS near the largest double gives the same message.
+        // A number near the largest double is past the limit of its field.
+        const QString limit = QStringLiteral(" fora de -1000000000 a 1000000000.");
+        c.edit(Field::eng, QStringLiteral("1") + QString(308, u'0'));
+        QCOMPARE(c.status.text(), u"Valor de ENG"_s + limit);
         c = calc(u4, uni, "0", "100");
         c.edit(Field::max, QStringLiteral("1") + QString(308, u'0'));
-        QCOMPARE(c.status.text(), outOfNumbers);
+        QCOMPARE(c.status.text(), u"Valor de ENG máximo"_s + limit);
         // The BIAS field keeps its value; a value typed next draws no table nor chart with an infinite BIAS.
         QCOMPARE(c.text(Field::bias), u"-25"_s);
         c.edit(Field::eng, "5");
-        QCOMPARE(c.status.text(), outOfNumbers);
+        QCOMPARE(c.status.text(), u"Valor de ENG máximo"_s + limit);
         QVERIFY(!c.table());
-        c = calc(u4, uni, "0", "100");
-        c.edit(Field::bias, QStringLiteral("-1") + QString(308, u'0'));
-        QCOMPARE(c.status.text(), outOfNumbers);
-        // Finite BIAS and SCALE, but the SCADA value of a row overflows: the cell showed "inf".
-        const QStringList row = analog::analogRows(calc(u4, uni, "0", QString(305, u'9')))[2];
+        // The range such a BIAS gives is infinite.
+        for (const QString& sign : {u"-"_s, QString()}) {
+            c = calc(u4, uni, "0", "100");
+            c.edit(Field::bias, sign + u'1' + QString(308, u'0'));
+            QCOMPARE(c.status.text(), u"Valor de ENG mínimo"_s + limit);
+            QVERIFY(!c.table());
+        }
+        // The widest range: every SCADA value of the table is a number.
+        const QStringList row = analog::analogRows(calc(u4, uni, "0", "1000000000"))[2];
         QCOMPARE(row[3], u"19660"_s);
-        QCOMPARE(row[5], u"--"_s);
+        QCOMPARE(row[5], u"499992370.4"_s);
         for (const char* max : {"0.000000000001", "-0.000000000001", "0.0000000000001", "0"}) {
             QCOMPARE(calc(u4, uni, "0", QString::fromLatin1(max)).status.text(), u"Mínimo igual ao máximo."_s);
         }
@@ -351,6 +457,9 @@ private slots:
         // Default calculator: 4-20 mA, 0..100, ENG 0 (INT16 6553).
         Calc c;
         QCOMPARE(caption(c), std::optional<QString>(QStringLiteral("BIAS: -25   SCALE: 100   (6553, 0)")));
+        // BIAS and SCALE as in the fields, the value as in the table.
+        c.edit(Field::int16, "16383");
+        QCOMPARE(caption(c), std::optional<QString>(QStringLiteral("BIAS: -25   SCALE: 100   (16383, 37.4981)")));
         c.edit(Field::int16, "abc");
         QCOMPARE(caption(c), std::optional<QString>(QStringLiteral("BIAS: -25   SCALE: 100")));
     }
@@ -395,18 +504,22 @@ private slots:
         }
     }
 
+    // Up to 2.0.1 Python "%.6g"; now 10 digits and never an exponent, which the fields do not read back.
     void numberTextIsPythonG6()
     {
         QCOMPARE(fmtNum(-25.0), u"-25"_s);
         QCOMPARE(fmtNum(37.5), u"37.5"_s);
-        QCOMPARE(fmtNum(3.999755851924192), u"3.99976"_s);
-        QCOMPARE(fmtNum(11.99987792596851), u"11.9999"_s);
+        QCOMPARE(fmtNum(3.999755851924192), u"3.999755852"_s);
+        QCOMPARE(fmtNum(11.99987792596851), u"11.99987793"_s);
         QCOMPARE(fmtNum(-0.0001526), u"-0.0001526"_s);
-        QCOMPARE(fmtNum(1234567.0), u"1.23457e+06"_s);
-        QCOMPARE(fmtNum(0.00001), u"1e-05"_s);
-        QCOMPARE(fmtNum(9.9999995), u"10"_s);
+        QCOMPARE(fmtNum(1234567.0), u"1234567"_s);
+        QCOMPARE(fmtNum(0.00001), u"0.00001"_s);
+        QCOMPARE(fmtNum(9.99999999995), u"10"_s);
         QCOMPARE(fmtNum(-0.0), u"0"_s);
-        QCOMPARE(fmtG(-36.0, 10), u"-36"_s);
+        QCOMPARE(fmtNum(-36.0, 10), u"-36"_s);
+        QCOMPARE(fmtNum(12345678901.0), u"12345678900"_s);
+        QCOMPARE(fmtNum(-1.5e12), u"-1500000000000"_s);
+        QCOMPARE(fmtNum(1.6e22, 6), u"16000000000000000000000"_s);
     }
 
     void numberGrammar()
@@ -442,9 +555,9 @@ private slots:
         }
         QVERIFY(!parseInt16(u"32768"));
         QVERIFY(!parseInt16(u"-32769"));
-        // A number too small for a double is 0, as the Rust and Python parsers read it; too large is invalid.
+        // A number too small for a double is 0, as the Rust and Python parsers read it; too large is past the limit.
         QCOMPARE(parseFiniteFloat(QStringLiteral("0.") + QString(400, u'0') + u'1', Field::eng), Result<double>(0.0));
-        QVERIFY(!parseFiniteFloat(QStringLiteral("1") + QString(400, u'0'), Field::eng));
+        QCOMPARE(parseFiniteFloat(QStringLiteral("1") + QString(400, u'0'), Field::eng).error(), Status::pastLimit(Field::eng));
     }
 };
 

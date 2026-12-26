@@ -15,8 +15,31 @@ namespace {
 
 // 2^63 as a double: the first count a qint64 cannot hold.
 constexpr double int64Limit = 9223372036854775808.0;
-// Range ends (or BIAS and SCALE) closer than this are the same value.
-constexpr double sameLimit = 1e-12;
+// Range ends (or BIAS and SCALE) closer than this are the same value; also the residue of a sum, per unit of its first
+// term.
+constexpr double nearZero = 1e-12;
+// A count this close to a whole one is that one: float noise, far below one digit of any field.
+constexpr double countNoise = 1e-8;
+// Below smallValue, 4 decimals would hide a table value: it keeps smallDigits significant digits.
+constexpr double smallValue = 0.0001;
+constexpr int smallDigits = 6;
+// Axis values from here up are written whole.
+constexpr double wholeAxis = 100000;
+
+/// a + b, and 0 for the float residue of a sum that should cancel (-1.4e-17 for -0.2 + 0.2). Against `a`, never against
+/// the range: a small end of a large range (0.0001 to 1000000000) is a real value.
+double add(double a, double b)
+{
+    const double total = a + b;
+    // "<", not "<=": an infinite sum (a BIAS of 309 digits) goes on to the limit message.
+    return std::abs(total) < nearZero * std::abs(a) ? 0.0 : total;
+}
+
+bool pastLimit(double value)
+{
+    // Written this way round, a NaN is past the limit too.
+    return !(std::abs(value) <= double(maxValue));
+}
 
 bool isAsciiDigit(QChar c)
 {
@@ -93,23 +116,26 @@ Scaling Scaling::of(Transducer t, Polarity p, double min, double max)
 
 std::pair<double, double> Scaling::biasScale() const
 {
-    const double slope = hi * (max - min) / (hi - lo);
-    return {max - slope, max};
+    // Each form directly: max minus the slope left a residue where BIAS is min or 0. SCALE is max itself.
+    return {bipolar ? add(min, max) / 2.0 : lo > 0.0 ? add(5.0 * min, -max) / 4.0 : min, max};
 }
 
 double Scaling::maFromEng(double eng) const
 {
-    return (eng - min) * (hi - lo) / (max - min) + lo;
+    // The fraction of the range first: exactly 1 at max (x * 20 / x is not always 20, and lost one count).
+    return add((eng - min) / (max - min) * (hi - lo), lo);
 }
 
 double Scaling::engFromMa(double ma) const
 {
-    return (ma - lo) * (max - min) / (hi - lo) + min;
+    return add((ma - lo) / (hi - lo) * (max - min), min);
 }
 
 std::optional<qint64> Scaling::int16FromMa(double ma) const
 {
-    const double x = std::trunc(ma / hi * factor(ma < 0.0));
+    const double count = ma / hi * factor(ma < 0.0);
+    const double nearest = std::round(count);
+    const double x = std::abs(count - nearest) <= countNoise ? nearest : std::trunc(count);
     if (!(x >= -int64Limit && x < int64Limit)) {
         return std::nullopt;
     }
@@ -126,10 +152,15 @@ double Scaling::factor(bool negative) const
     return bipolar && negative ? 32768.0 : double(rawMax);
 }
 
-bool Scaling::outOfScale(double ma, qint64 raw) const
+bool Scaling::maOutOfScale(double ma) const
 {
     const double tol = std::abs(hi - lo) * 1e-9;
-    return ma < lo - tol || ma > hi + tol || raw < rawLow() || raw > rawMax;
+    return ma < lo - tol || ma > hi + tol;
+}
+
+bool Scaling::countOutOfScale(qint64 raw) const
+{
+    return raw < int16FromMa(lo).value_or(0) || raw > rawMax;
 }
 
 qint64 Scaling::rawLow() const
@@ -140,17 +171,17 @@ qint64 Scaling::rawLow() const
 std::pair<double, double> rangeFromBiasScale(Transducer t, Polarity p, double bias, double scale)
 {
     if (p == Polarity::bipolar) {
-        return {2.0 * bias - scale, scale};
+        return {add(2.0 * bias, -scale), scale};
     }
     if (t == Transducer::ma4To20) {
-        return {(4.0 * bias + scale) / 5.0, scale};
+        return {add(4.0 * bias, scale) / 5.0, scale};
     }
     return {bias, scale};
 }
 
 double engFromInt16(double bias, double scale, qint64 raw)
 {
-    return bias + (scale - bias) * double(raw) / double(rawMax);
+    return add((scale - bias) * double(raw) / double(rawMax), bias);
 }
 
 bool fits16(qint64 raw)
@@ -172,7 +203,7 @@ std::vector<TableRow> table(Transducer t, Polarity p, double min, double max)
     const auto [bias, scale] = s.biasScale();
     std::vector<TableRow> rows;
     for (int k = 0; k < 5; ++k) {
-        const double eng = k == 4 ? max : min + (max - min) * k / 4.0;
+        const double eng = k == 4 ? max : add((max - min) * k / 4.0, min);
         const double ma = s.maFromEng(eng);
         auto int16 = s.int16FromMa(ma);
         if (int16 && !fits16(*int16)) {
@@ -187,30 +218,32 @@ std::vector<TableRow> table(Transducer t, Polarity p, double min, double max)
     return rows;
 }
 
-QString fmtG(double x, int precision)
+QString fmtNum(double x, int digits)
 {
-    // A result past the double range (a range field of 300 digits) has no number to show.
-    if (!std::isfinite(x)) {
-        return bitbyte::noValue;
+    // "-1.234500000e-05": the rounded digits and the exponent they are left with.
+    const QString scientific = toChars(x, std::chars_format::scientific, digits - 1);
+    const qsizetype e = scientific.indexOf(u'e');
+    const int exponent = scientific.sliced(e + 1).toInt();
+    if (exponent < digits) {
+        return trimFixed(toChars(x, std::chars_format::fixed, digits - 1 - exponent));
     }
-    // to_chars "general" is printf %g: exact rounding, trailing zeros removed, two exponent digits at least.
-    const QString text = toChars(x, std::chars_format::general, precision);
-    return text == u"-0" ? QStringLiteral("0") : text;
-}
-
-QString fmtNum(double x)
-{
-    return fmtG(x, 6);
+    // More whole digits than asked for: zeros after the rounded ones.
+    return scientific.first(e).remove(u'.') + QString(exponent - digits + 1, u'0');
 }
 
 QString fmt4(double x)
 {
+    if (std::abs(x) < smallValue) {
+        return fmtNum(x, smallDigits);
+    }
     const QString s = fmtNum(x);
     const qsizetype point = s.indexOf(u'.');
-    if (point >= 0 && s.size() - point - 1 > 4 && !s.contains(u'e')) {
-        return trimFixed(toChars(x, std::chars_format::fixed, 4));
-    }
-    return s;
+    return point >= 0 && s.size() - point - 1 > 4 ? trimFixed(toChars(x, std::chars_format::fixed, 4)) : s;
+}
+
+QString fmtAxis(double x)
+{
+    return std::abs(x) >= wholeAxis ? toChars(x, std::chars_format::fixed, 0) : fmt4(fmtNum(x, smallDigits).toDouble());
 }
 
 QStringView trimPy(QStringView s)
@@ -259,6 +292,8 @@ QString Status::text() const
         // "Corrente (mA)" is feminine.
         return QStringLiteral("%1 %2").arg(label(field),
                                            field == Field::ma ? QStringLiteral("inválida.") : QStringLiteral("inválido."));
+    case Kind::pastLimit:
+        return QStringLiteral("%1 fora de -%2 a %2.").arg(label(field)).arg(maxValue);
     case Kind::int16Range:
         return QStringLiteral("INT16 fora de %1 a %2.").arg(rawMin).arg(rawMax);
     case Kind::hex16Range:
@@ -277,26 +312,18 @@ QString Status::text() const
 
 Result<double> parseFiniteFloat(QStringView text, Field field)
 {
-    const auto invalid = std::unexpected(Status::invalid(field));
     const QString t = trimPy(text).toString().replace(u',', u'.');
     const auto [negative, body] = splitSign(t);
     const auto digits = std::ranges::count_if(body, isAsciiDigit);
     const auto dots = std::ranges::count_if(body, [](QChar c) { return c == u'.'; });
     if (digits == 0 || dots > 1 || digits + dots != body.size()) {
-        return invalid;
+        return std::unexpected(Status::invalid(field));
     }
-    const std::string ascii = body.toLatin1().toStdString();
-    double n = 0;
-    const auto result = std::from_chars(ascii.data(), ascii.data() + ascii.size(), n);
-    if (result.ec == std::errc::result_out_of_range) {
-        // Too large (a nonzero integer part) is invalid; too small is 0, as the Rust and Python parsers read it.
-        if (std::ranges::any_of(body.first(body.indexOf(u'.') < 0 ? body.size() : body.indexOf(u'.')),
-                                [](QChar c) { return c != u'0'; })) {
-            return invalid;
-        }
-        n = 0;
-    } else if (result.ec != std::errc() || !std::isfinite(n)) {
-        return invalid;
+    // Qt's parser (always the C locale), as libc++ 19 has no std::from_chars of double. The digits are checked above,
+    // so it only fails out of range: infinity when too large, 0 when too small, as the Python parser reads it.
+    const double n = body.toDouble();
+    if (!std::isfinite(n)) {
+        return std::unexpected(Status::pastLimit(field));
     }
     return negative ? -n : n;
 }
@@ -366,7 +393,8 @@ void Calc::choose(Transducer t, Polarity p)
 {
     transducer = t;
     polarity = p;
-    edit(Field::min, QString(text(Field::min)));
+    readRange(false);
+    recompute();
 }
 
 QString Calc::faixa() const
@@ -376,150 +404,167 @@ QString Calc::faixa() const
 
 std::optional<qint64> Calc::int16() const
 {
-    const auto raw = parseInt16(text(Field::int16));
-    return raw ? std::optional(*raw) : std::nullopt;
+    return m_point && fits16(m_point->raw) ? std::optional(m_point->raw) : std::nullopt;
 }
 
 Result<double> Calc::number(Field f) const
 {
-    return parseFiniteFloat(text(f), f);
+    if (const auto& exact = m_exact[std::size_t(f)]) {
+        return *exact;
+    }
+    const auto typed = parseFiniteFloat(text(f), f);
+    // BIAS and SCALE are checked by the range they give: BIAS alone goes past the limit in 4-20 mA.
+    if (typed && f != Field::bias && f != Field::scale && pastLimit(*typed)) {
+        return std::unexpected(Status::pastLimit(f));
+    }
+    return typed;
 }
 
 void Calc::edit(Field field, const QString& value)
 {
     put(field, value);
-    Result<void> result;
     switch (field) {
     case Field::min:
     case Field::max:
-        result = rangeChanged();
+        readRange(false);
         break;
     case Field::bias:
     case Field::scale:
-        result = biasScaleChanged();
+        readRange(true);
         break;
     default:
         source = field;
         break;
     }
-    if (result) {
-        result = recomputeValues();
-    }
-    if (!result) {
-        status = result.error();
-    }
-}
-
-Result<Scaling> Calc::scaling() const
-{
-    const auto min = number(Field::min);
-    if (!min) {
-        return std::unexpected(min.error());
-    }
-    const auto max = number(Field::max);
-    if (!max) {
-        return std::unexpected(max.error());
-    }
-    if (std::abs(*max - *min) <= sameLimit) {
-        return std::unexpected(Status::of(Status::Kind::sameRange));
-    }
-    const Scaling s = Scaling::of(transducer, polarity, *min, *max);
-    // A range near the largest double gives an infinite BIAS: the message of the value fields, no table nor chart.
-    const auto [bias, scale] = s.biasScale();
-    if (!std::isfinite(bias) || !std::isfinite(scale)) {
-        return std::unexpected(Status::of(Status::Kind::outOfNumbers));
-    }
-    return s;
+    recompute();
 }
 
 Result<Range> Calc::range() const
 {
-    return scaling().transform([](const Scaling& s) {
+    return m_scaling.transform([](const Scaling& s) {
         const auto [bias, scale] = s.biasScale();
         return Range{.min = s.min, .max = s.max, .bias = bias, .scale = scale};
     });
 }
 
-Result<void> Calc::rangeChanged()
+void Calc::put(Field f, const QString& s)
 {
+    m_text[std::size_t(f)] = s;
+    m_exact[std::size_t(f)].reset();
+}
+
+void Calc::write(Field f, double value)
+{
+    put(f, fmtNum(value));
+    m_exact[std::size_t(f)] = value;
+}
+
+void Calc::writeRange(Field f, double value)
+{
+    const auto shown = number(f);
+    if (!shown || *shown != value) {
+        write(f, value);
+    }
+}
+
+Result<std::pair<double, double>> Calc::typedRange(bool fromBias) const
+{
+    const auto first = number(fromBias ? Field::bias : Field::min);
+    if (!first) {
+        return std::unexpected(first.error());
+    }
+    const auto second = number(fromBias ? Field::scale : Field::max);
+    if (!second) {
+        return std::unexpected(second.error());
+    }
+    std::pair<double, double> ends{*first, *second};
+    if (fromBias) {
+        if (std::abs(*second - *first) <= nearZero) {
+            return std::unexpected(Status::of(Status::Kind::sameBiasScale));
+        }
+        ends = rangeFromBiasScale(transducer, polarity, *first, *second);
+        if (pastLimit(ends.second)) {
+            return std::unexpected(Status::pastLimit(Field::max));
+        }
+        if (pastLimit(ends.first)) {
+            return std::unexpected(Status::pastLimit(Field::min));
+        }
+    }
+    if (std::abs(ends.second - ends.first) <= nearZero) {
+        return std::unexpected(Status::of(Status::Kind::sameRange));
+    }
+    return ends;
+}
+
+void Calc::readRange(bool fromBias)
+{
+    m_scaling = typedRange(fromBias).transform(
+        [this](const auto& ends) { return Scaling::of(transducer, polarity, ends.first, ends.second); });
     const auto r = range();
     if (!r) {
-        return std::unexpected(r.error());
+        return;
     }
-    put(Field::bias, fmtNum(r->bias));
-    put(Field::scale, fmtNum(r->scale));
-    return {};
+    // The other two fields, written from the range.
+    if (fromBias) {
+        writeRange(Field::min, r->min);
+        writeRange(Field::max, r->max);
+    } else {
+        writeRange(Field::bias, r->bias);
+        writeRange(Field::scale, r->scale);
+    }
 }
 
-Result<void> Calc::biasScaleChanged()
+Result<Point> Calc::typedPoint() const
 {
-    const auto bias = number(Field::bias);
-    if (!bias) {
-        return std::unexpected(bias.error());
+    if (!m_scaling) {
+        return std::unexpected(m_scaling.error());
     }
-    const auto scale = number(Field::scale);
-    if (!scale) {
-        return std::unexpected(scale.error());
-    }
-    if (std::abs(*scale - *bias) <= sameLimit) {
-        return std::unexpected(Status::of(Status::Kind::sameBiasScale));
-    }
-    const auto [min, max] = rangeFromBiasScale(transducer, polarity, *bias, *scale);
-    if (!std::isfinite(min) || !std::isfinite(max)) {
-        return std::unexpected(Status::of(Status::Kind::outOfNumbers));
-    }
-    put(Field::min, fmtG(min, 10));
-    put(Field::max, fmtG(max, 10));
-    return {};
-}
-
-Result<void> Calc::recomputeValues()
-{
-    const auto s = scaling();
-    if (!s) {
-        return std::unexpected(s.error());
-    }
-    const auto outOfNumbers = std::unexpected(Status::of(Status::Kind::outOfNumbers));
-    double eng = 0;
-    double ma = 0;
-    qint64 raw = 0;
     if (source == Field::eng || source == Field::ma) {
         const auto typed = number(source);
         if (!typed) {
             return std::unexpected(typed.error());
         }
-        eng = source == Field::eng ? *typed : s->engFromMa(*typed);
-        ma = source == Field::ma ? *typed : s->maFromEng(*typed);
-        const auto count = s->int16FromMa(ma);
-        if (!count) {
-            return outOfNumbers;
+        const double eng = source == Field::eng ? *typed : m_scaling->engFromMa(*typed);
+        const double ma = source == Field::ma ? *typed : m_scaling->maFromEng(*typed);
+        const auto raw = m_scaling->int16FromMa(ma);
+        if (!raw) {
+            return std::unexpected(Status::of(Status::Kind::outOfNumbers));
         }
-        raw = *count;
-    } else {
-        const auto count = source == Field::int16 ? parseInt16(text(source)) : parseHex16(text(source));
-        if (!count) {
-            return std::unexpected(count.error());
-        }
-        raw = *count;
-        ma = s->maFromInt16(raw);
-        eng = s->engFromMa(ma);
+        return Point{.eng = eng, .ma = ma, .raw = *raw};
     }
-    if (!std::isfinite(eng) || !std::isfinite(ma)) {
-        return outOfNumbers;
+    // The typed count is the result; the float round trip can truncate to raw-1.
+    const auto raw = source == Field::int16 ? parseInt16(text(source)) : parseHex16(text(source));
+    if (!raw) {
+        return std::unexpected(raw.error());
     }
-    const std::array<std::pair<Field, QString>, 4> results{{
-        {Field::eng, fmtNum(eng)},
-        {Field::ma, fmtNum(ma)},
-        {Field::int16, QString::number(raw)},
-        {Field::hex16, hex16(raw)},
-    }};
-    for (const auto& [f, value] : results) {
-        if (f != source) {
-            put(f, value);
-        }
+    const double ma = m_scaling->maFromInt16(*raw);
+    return Point{.eng = m_scaling->engFromMa(ma), .ma = ma, .raw = *raw};
+}
+
+void Calc::recompute()
+{
+    const auto point = typedPoint();
+    m_point.reset();
+    if (!point) {
+        status = point.error();
+        return;
     }
-    status = s->outOfScale(ma, raw) ? Status::outOfScale(transducer, polarity) : Status{};
-    return {};
+    m_point = *point;
+    if (source != Field::eng) {
+        write(Field::eng, point->eng);
+    }
+    if (source != Field::ma) {
+        write(Field::ma, point->ma);
+    }
+    if (source != Field::int16) {
+        put(Field::int16, QString::number(point->raw));
+    }
+    if (source != Field::hex16) {
+        put(Field::hex16, hex16(point->raw));
+    }
+    const bool count = source == Field::int16 || source == Field::hex16;
+    const bool outside = count ? m_scaling->countOutOfScale(point->raw) : m_scaling->maOutOfScale(point->ma);
+    status = outside ? Status::outOfScale(transducer, polarity) : Status{};
 }
 
 std::optional<std::vector<TableRow>> Calc::table() const
@@ -561,15 +606,9 @@ data::Rows analogRows(const Calc& c)
             on->second[0] = QStringLiteral("%1 (%2)").arg(currentRow, on->second[0]);
         } else {
             const auto at = std::ranges::find_if_not(rows, [raw](const auto& row) { return row.first && *row.first < raw; });
-            // The typed or computed value, cut to 4 decimals like the rest of the table.
-            const auto value = [&c](Field f) {
-                const auto n = c.number(f);
-                return n ? fmt4(*n) : c.text(f);
-            };
             rows.insert(at, {raw,
-                             {currentRow, value(Field::eng), value(Field::ma),
-                              // From the count, not the typed text ("1999", "0XFFFF", "+100").
-                              QString::number(raw), hex16(raw), fmt4(engFromInt16(range->bias, range->scale, raw))}});
+                             {currentRow, fmt4(c.point()->eng), fmt4(c.point()->ma), QString::number(raw), hex16(raw),
+                              fmt4(engFromInt16(range->bias, range->scale, raw))}});
         }
     }
     data::Rows out;
@@ -587,10 +626,8 @@ std::optional<QString> caption(const Calc& c)
     }
     QString text = QStringLiteral("BIAS: %1   SCALE: %2").arg(fmtNum(range->bias), fmtNum(range->scale));
     // The pair is the calculator's own INT16 and Valor de ENG (0, not the SCADA -0.00152593).
-    const auto raw = c.int16();
-    const auto eng = c.number(Field::eng);
-    if (raw && eng) {
-        text += QStringLiteral("   (%1, %2)").arg(*raw).arg(fmtNum(*eng));
+    if (const auto raw = c.int16()) {
+        text += QStringLiteral("   (%1, %2)").arg(*raw).arg(fmt4(c.point()->eng));
     }
     return text;
 }
