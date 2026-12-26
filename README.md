@@ -5,7 +5,7 @@ INT16/HEX16) e mostra as tabelas de localizacao das UTRs, de canais e protocolos
 C++23 com Qt 6 Widgets. E um dos cinco apps NMR5 (Web, Python, Java, C++ e Rust): mesmo calculo, mesmos textos e
 mesmo Guia NMR5. A tela e a estrutura do codigo seguem o app Rust 2.0.0 (`NMR5_RTU_BitByte_Rust`).
 
-Versao atual: `2.0.1`
+Versao atual: `2.0.2`
 
 > Atencao: ate a 1.3.1 o `SCALE` mostrado estava errado sempre que `BIAS` diferente de 0 (ex.: todo ponto
 > 4-20 mA). `BIAS` e as conversoes estavam certos. Use a 1.3.2 ou mais nova e confira o `SCALE` dos pontos
@@ -97,7 +97,8 @@ a janela maximizada o conteudo para em 1240 px de largura e fica centralizado.
 4. Cada campo editado recalcula o resto enquanto se digita, sem apagar o que foi digitado e sem janelas de erro. A
    linha abaixo dos campos mostra "Dentro da escala", "Fora da escala (4-20 mA Unipolar)" ou o motivo de um numero
    invalido ("Valor de ENG invalido.", "Corrente (mA) invalida.", "INT16 fora de -32768 a 32767.", "HEX16 fora de
-   0x0000 a 0xffff.", "Minimo igual ao maximo.", "BIAS igual a SCALE.", "Resultado fora da faixa numerica.").
+   0x0000 a 0xffff.", "Minimo igual ao maximo.", "BIAS igual a SCALE.", "Valor de ENG maximo fora de
+   -1000000000 a 1000000000.", "Resultado fora da faixa numerica."). Com a escala invalida nao ha tabela nem grafico.
    Aceita virgula ou ponto decimal.
 5. Grafico pequeno, ao lado dos campos: a reta do SCADA com os 5 pontos da tabela e o valor calculado, sempre
    atualizado. Embaixo dele, "BIAS: -25   SCALE: 100   (6553, 0)" (INT16 e Valor de ENG calculados).
@@ -110,12 +111,13 @@ a janela maximizada o conteudo para em 1240 px de largura e fica centralizado.
 
 INT16 = parte inteira de (corrente / 20) x 32767 (sem arredondar, igual as outras versoes); em Bipolar o lado
 negativo usa x 32768 arredondado para zero, como a planilha original. Fora da escala: corrente fora da faixa do
-transdutor ou INT16 fora da faixa (negativo em Unipolar; fora de 16 bits o HEX16 mostra `--`).
+transdutor, ou INT16 digitado fora das contagens da faixa (6553 a 32767 em 4-20 mA, 0 a 32767 em 0-20 mA). Fora de 16
+bits o HEX16 mostra `--`.
 
 BIAS e SCALE sao os valores do SCADA NMR5 (tabela RANGER_SOANLG): `eng = BIAS + (SCALE - BIAS) x INT16 / 32767`.
 BIAS e o valor de engenharia em INT16 = 0 e SCALE o valor em INT16 = 32767 (fundo de escala, nao a inclinacao).
 Exemplo: 4-20 mA, 0..100 -> BIAS -25, SCALE 100. O SCALE e o proprio valor maximo, exato mesmo com faixas extremas
-(4-20 mA, -1e16..0.1 -> SCALE 0.1).
+(4-20 mA, -1000000000..0.1 -> SCALE 0.1).
 
 ### Pontos Digitais (conversor BITBYTE/PNTNO)
 
@@ -184,7 +186,7 @@ nao existem ("Entrada invalida."); PNTNO 0-2046 par e lido como 2WAY sem timesta
   janela do guia, abre o mesmo guia no navegador padrao (copia em `%LOCALAPPDATA%\NMR5\guia\`).
 - `Ajuda > Sobre`: nome, versao, commit e data do build ("dev" fora do build oficial), funcao, C++, compilador e
   Qt, autor, licenca e os links clicaveis do GitHub e do GitLab. O titulo da janela principal e curto
-  (`NMR5 RTU BitByte 2.0.1 - C++`); as outras terminam em `- NMR5 RTU BitByte` (`Sobre - NMR5 RTU BitByte`). O
+  (`NMR5 RTU BitByte 2.0.2 - C++`); as outras terminam em `- NMR5 RTU BitByte` (`Sobre - NMR5 RTU BitByte`). O
   nome do pacote e da pasta de instalacao continua `NMR5 RTU BitByte (C++)`.
 
 Erros e avisos que o exe (sem console) perderia vao para `%LOCALAPPDATA%\NMR5\nmr5-rtu-bitbyte-cpp-erro.log`
@@ -272,7 +274,7 @@ build. Ultima validacao: 2026-11-15.
 
 | Ferramenta | Versao | Usado para | Onde esta fixado | Como atualizar |
 | --- | --- | --- | --- | --- |
-| Versao do app | 2.0.1 | CMake `PROJECT_VERSION`, tela Sobre, nomes dos pacotes | `scripts/VERSION` | Editar o arquivo e a linha "Versao atual" deste README. O teste `nmr5_version_check` falha se divergirem. |
+| Versao do app | 2.0.2 | CMake `PROJECT_VERSION`, tela Sobre, nomes dos pacotes | `scripts/VERSION` | Editar o arquivo e a linha "Versao atual" deste README. O teste `nmr5_version_check` falha se divergirem. |
 | Windows | 11 Pro 10.0.26300 amd64 | Build e pacote Windows | sistema | Windows Update. |
 | Visual Studio | 2026, versao principal 18 (validado com 18.12.0 Community), carga C++ | Compilador e linker MSVC | `tools/versions.env` chave `W11_VS_MAJOR`, conferido com `vswhere` | Visual Studio Installer. O atalho imprime a linha `winget` se faltar. |
 | MSVC | toolset minimo 14.51, o dos runners do GitHub (validado no PC com 14.52.37025, `cl` 19.52.37029) | Compilar app, testes e launcher | `tools/versions.env` chave `W11_MSVC_TOOLSET_MIN` | Visual Studio Installer. |

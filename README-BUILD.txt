@@ -16,9 +16,10 @@ Versao: scripts/VERSION (fonte unica).
 - Windows, clone em pasta muito funda: o makensis (instalador) nao abre caminhos com mais de 260 caracteres.
   Mapeie a pasta numa letra curta e rode de la:  subst N: <pasta do clone>  ;  cd N:\  ;  .\build_w11_amd64.ps1
   ;  depois  subst N: /D. Os produtos ficam no mesmo dist\ (e a mesma pasta).
-- Testes (rodam dentro do build): nmr5_version_check (versao e nomes iguais em todo lugar),
-  nmr5_calculator_tests (calculos, tabelas, pesquisa, copia) e nmr5_window_tests (janela principal numa tela
-  pequena, plataforma offscreen: nao abre janela na tela).
+- Testes (10, rodam dentro do build): nmr5_version_check (versao e nomes iguais em todo lugar), um por modulo de
+  src/core (nmr5_analog_tests, nmr5_app_tests, nmr5_bitbyte_tests, nmr5_data_tests, nmr5_display_tests,
+  nmr5_layout_tests, nmr5_search_tests e nmr5_theme_tests) e nmr5_ui_smoke_tests (as janelas, na plataforma
+  offscreen: nao abre janela na tela).
 - Debian pelo WSL: SEMPRE num clone no disco do Linux (ex.: ~/src/NMR5_RTU_BitByte_Cpp). Na pasta do
   Windows (/mnt/c/..., ou ~/git, que e um link para ela) todos os scripts Linux recusam (codigo 2).
 - Arch: feito no proprio Arch, independente do Debian.
