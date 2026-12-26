@@ -5,6 +5,7 @@
 
 #include <QColor>
 #include <QProxyStyle>
+#include <QSize>
 #include <QString>
 #include <QStringList>
 #include <QWidget>
@@ -29,6 +30,8 @@ inline constexpr int line12 = 19;
 /// Pontos Digitais tab, which spreads its blocks over the height, stops growing.
 inline constexpr int maxW = 1240;
 inline constexpr int maxTabH = 680;
+/// Room the frame and title bar of a window take of the screen.
+inline constexpr QSize windowFrame{16, 40};
 /// One tab of a legend line.
 inline constexpr int tabW = 32;
 /// Calculator field: width, and the text line with 4 px above and below it and the border.
@@ -74,7 +77,7 @@ void relink();
 [[nodiscard]] QDialogButtonBox* okBox(QDialog* dialog);
 /// Show `window`, also when minimized, in front of the other windows.
 void bringToFront(QWidget* window);
-/// A new window centered on `parent`, moved left or up if it ends past the right or bottom edge of its screen.
+/// A new window centered on `parent`, no larger than the free area of its screen and moved to be all inside it.
 void place(QWidget* window, QWidget* parent);
 /// Text to the clipboard; nothing to copy keeps what the clipboard has.
 void copyText(const QString& text);

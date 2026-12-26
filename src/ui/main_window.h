@@ -36,10 +36,10 @@ public:
     void setTheme(std::size_t index);
     /// Table the Editar menu copies from: the one of the tab on screen.
     [[nodiscard]] table::DataTable* currentTable() const;
-    /// Editar > Copiar: the focused field's selection (or its whole text), else the selected cells of the tab's table
-    /// (the whole table after Selecionar tudo), else the cells "Ir" marked.
+    /// Editar > Copiar: the focused field's selection (or its whole text) or the text selected in the status line, else
+    /// the selected cells of the tab's table (the whole table after Selecionar tudo), else the cells "Ir" marked.
     void copySelection();
-    /// Editar > Selecionar tudo: the focused field's text, else the table of the tab.
+    /// Editar > Selecionar tudo: the text of the focused field or status line, else the table of the tab.
     void selectAll();
     /// Arquivo > Limpar filtros/cálculos: converter, calculator, search and selections back to the start.
     void resetAll();

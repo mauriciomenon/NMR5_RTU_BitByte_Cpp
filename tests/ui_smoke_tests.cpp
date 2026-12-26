@@ -8,13 +8,16 @@
 #include "ui.h"
 
 #include <QApplication>
+#include <QClipboard>
 #include <QFile>
+#include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
 #include <QMenuBar>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QScreen>
 #include <QScrollArea>
 #include <QScopeGuard>
 #include <QScrollBar>
@@ -313,7 +316,13 @@ private slots:
             const auto it = std::ranges::find_if(cables->shown(), [&](const QStringList& r) { return r[3] == wires; });
             return int(it - cables->shown().begin());
         };
-        cables->toggle(groupRow(u"51-59"_s));
+        const auto click = [cables, groupRow](const QString& wires) {
+            const QModelIndex cell = cables->model()->index(groupRow(wires), 0);
+            cables->scrollTo(cell);
+            QTest::mouseClick(cables->viewport(), Qt::LeftButton, {}, cables->visualRect(cell).center());
+        };
+        click(u"51-59"_s);
+        QCOMPARE(cables->rowCount(), 42 + 9);
         cables->setCurrentCell(groupRow(u"91-99"_s), 0);
         QTest::keyClick(cables, Qt::Key_Space);
         cables->setCurrentCell(groupRow(u"01-09"_s), 0);
@@ -324,8 +333,94 @@ private slots:
         QCOMPARE(cables->shown()[open + 1][3], u"51"_s);
         // The marks are on screen only.
         QVERIFY(!table::tableText(cables).contains(data::cableGroupOpen));
-        cables->toggle(open);
+        click(u"51-59"_s);
         QCOMPARE(cables->rowCount(), 42 + 18);
+        // Sorting moves the rows: Enter then opens or closes no other group than one chosen again.
+        cables->setCurrentCell(groupRow(u"01-09"_s), 0);
+        QHeaderView* header = cables->horizontalHeader();
+        for (int clicks = 0; clicks < 2; ++clicks) {
+            QTest::mouseClick(header->viewport(), Qt::LeftButton, {},
+                              QPoint(header->sectionViewportPosition(3) + header->sectionSize(3) / 2, header->height() / 2));
+            QCOMPARE(header->sortIndicatorSection(), 3);
+            QCOMPARE(cables->currentRow(), -1);
+            QTest::keyClick(cables, Qt::Key_Return);
+            QCOMPARE(cables->rowCount(), 42 + 18);
+        }
+        cables->setCurrentCell(groupRow(u"01-09"_s), 0);
+        QTest::keyClick(cables, Qt::Key_Return);
+        QCOMPARE(cables->rowCount(), 42 + 9);
+        header->setSortIndicator(-1, Qt::AscendingOrder);
+    }
+
+    // Ctrl+C with text of the status line selected copies it, not the table; an empty cell or field copies nothing.
+    void statusLineAndEmptyTextsCopy()
+    {
+        m_window->tabWidget->setCurrentIndex(0);
+        m_window->activateWindow();
+        tabs::AnalogTab* tab = m_window->analogTab;
+        QLabel* status = tab->status();
+        status->setFocus();
+        QTRY_COMPARE(QApplication::focusWidget(), status);
+        m_window->selectAll();
+        m_window->copySelection();
+        QCOMPARE(QApplication::clipboard()->text(), u"Dentro da escala"_s);
+        tab->field(analog::Field::eng)->clear();
+        tab->field(analog::Field::eng)->setFocus();
+        m_window->copySelection();
+        QCOMPARE(QApplication::clipboard()->text(), u"Dentro da escala"_s);
+        tab->reset();
+    }
+
+    // The "Atual" row coming or going moves the rows: the selection would point at another one.
+    void selectionEndsWhenTheCalculatorRowsChange()
+    {
+        tabs::AnalogTab* tab = m_window->analogTab;
+        tab->table->setCurrentCell(2, 1);
+        QCOMPARE(table::valueText(tab->table), u"50"_s);
+        tab->edit(analog::Field::eng, u"10"_s);
+        QCOMPARE(tab->table->rowCount(), 6);
+        QVERIFY(table::valueText(tab->table).isEmpty());
+        // An invalid scale: no table, no chart, and the chart window without its texts.
+        tab->edit(analog::Field::scale, u"x"_s);
+        QCOMPARE(tab->table->rowCount(), 0);
+        tab->edit(analog::Field::max, u"100"_s);
+        // An invalid value: no red point, and its message in the chart window.
+        tab->edit(analog::Field::eng, u"abc"_s);
+        tab->showChart();
+        chart::ChartWindow* window = tab->chartWindow();
+        QVERIFY(!redSquare(window->chart->grab().toImage(), ui::color(theme::palette().error)));
+        const auto labels = window->findChildren<QLabel*>();
+        QVERIFY(std::ranges::any_of(labels, [](const QLabel* l) { return l->text() == u"Valor de ENG inválido."; }));
+        window->close();
+        tab->reset();
+    }
+
+    // Wider fonts (Linux, FreeBSD) widen every field column by the same measure: no label is cut.
+    void fieldColumnsFitTheirLabels()
+    {
+        tabs::AnalogTab* tab = m_window->analogTab;
+        const auto labels = tab->findChildren<QLabel*>(u"fieldLabel"_s);
+        QCOMPARE(labels.size(), 8);
+        const auto check = [&] {
+            tab->fit();
+            QCoreApplication::processEvents();
+            for (const QLabel* label : labels) {
+                QVERIFY2(label->width() >= label->sizeHint().width(), qPrintable(label->text()));
+                QCOMPARE(label->width(), labels.first()->width());
+            }
+            for (const analog::Field f : analog::fields) {
+                QCOMPARE(tab->field(f)->width(), labels.first()->width());
+            }
+        };
+        check();
+        const int normal = labels.first()->width();
+        QVERIFY(normal >= ui::fieldW);
+        tab->setStyleSheet(u"QLabel#fieldLabel { font-size: 24px; }"_s);
+        check();
+        QVERIFY(labels.first()->width() > normal);
+        tab->setStyleSheet({});
+        check();
+        QCOMPARE(labels.first()->width(), normal);
     }
 
     void aboutClosesWithEnterAndEsc()
@@ -352,6 +447,8 @@ private slots:
             }
         }
         QVERIFY(guide && QTest::qWaitForWindowExposed(guide));
+        // 840x760 on a larger screen; never past the free area of this one.
+        QVERIFY(guide->screen()->availableGeometry().contains(guide->geometry()));
         QCOMPARE(guide->windowTitle(), u"Guia NMR5 - NMR5 RTU BitByte"_s);
         QVERIFY(guide->browser->toPlainText().contains(u"Guia NMR5"_s));
         // No Qt warning (a missing figure, a style sheet that does not parse) while it loads; the offscreen platform

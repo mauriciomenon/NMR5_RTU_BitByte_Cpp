@@ -117,6 +117,10 @@ DataTable::DataTable(const QStringList& headers, bool scroll, int rowHeight, boo
 
 void DataTable::setRows(const data::Rows& rows, Alignment alignment, std::optional<qsizetype> boldRow)
 {
+    // Rows come and go (the "Atual" row): a selected row index would now point elsewhere.
+    if (rows != m_rows) {
+        clearSelection();
+    }
     m_rows = rows;
     m_boldRow = boldRow;
     const auto cols = layout::columnWidths(headers(), rows);
@@ -192,9 +196,10 @@ void DataTable::refill()
 
 void DataTable::sortBy(int column, Qt::SortOrder order)
 {
-    // Rows move: a selected row index would now point elsewhere. No column: the data order.
+    // Rows move: the selected row index would now point elsewhere, and so would the current one, which Enter opens in
+    // the cable table. No column: the data order.
     m_sort = column >= 0 ? std::optional(data::Sort{column, order == Qt::DescendingOrder}) : std::nullopt;
-    clearSelection();
+    selectionModel()->clear();
     refill();
 }
 
