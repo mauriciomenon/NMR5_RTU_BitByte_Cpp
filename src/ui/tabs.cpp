@@ -21,11 +21,15 @@ const QStringList analogNote{QStringLiteral("Legenda: Valor de ENG → Valor de 
 /// Converter line: width of its label and of each of its two fields.
 constexpr int labelW = 150;
 constexpr int resultW = 170;
+/// Calculator fields: how many in each row and the room between them.
+constexpr int fieldColumns = 4;
+constexpr int fieldGap = 12;
 
 } // namespace
 
 AnalogTab::AnalogTab()
     : table(new table::DataTable(analog::analogHeaders(), false))
+    , m_left(new QWidget)
     , m_status(new QLabel)
     , m_chart(new chart::ChartWidget(m_calc, false))
 {
@@ -66,14 +70,12 @@ AnalogTab::AnalogTab()
     top->addWidget(chartButton);
     layout->addLayout(top);
 
-    auto* left = new QWidget;
-    left->setFixedWidth(4 * ui::fieldW + 3 * 12);
-    auto* leftLayout = new QVBoxLayout(left);
+    auto* leftLayout = new QVBoxLayout(m_left);
     leftLayout->setContentsMargins(0, 0, 0, 0);
     leftLayout->setSpacing(8);
     const auto fieldRow = [this](std::initializer_list<analog::Field> fields) {
         auto* row = new QHBoxLayout;
-        row->setSpacing(12);
+        row->setSpacing(fieldGap);
         for (const analog::Field f : fields) {
             auto* label = new QLabel(analog::label(f));
             label->setObjectName(QStringLiteral("fieldLabel"));
@@ -82,7 +84,7 @@ AnalogTab::AnalogTab()
             auto* edit = m_fields[std::size_t(f)] = new QLineEdit(m_calc.text(f));
             edit->setAccessibleName(analog::label(f));
             ui::installField(edit);
-            edit->setFixedSize(ui::fieldW, ui::fieldH);
+            edit->setFixedHeight(ui::fieldH);
             // BIAS and SCALE are the result of the scale (what goes to the database): result box.
             if (f == analog::Field::bias || f == analog::Field::scale) {
                 edit->setObjectName(QStringLiteral("resultField"));
@@ -110,7 +112,7 @@ AnalogTab::AnalogTab()
     leftLayout->addStretch(1);
     auto* middle = new QHBoxLayout;
     middle->setSpacing(24);
-    middle->addWidget(left);
+    middle->addWidget(m_left);
     middle->addStretch(1);
     middle->addWidget(m_chart, 1000, Qt::AlignTop);
     layout->addLayout(middle);
@@ -123,7 +125,20 @@ AnalogTab::AnalogTab()
     block->addLayout(ui::legend(analogNote, 2));
     layout->addLayout(block);
     layout->addStretch(1);
+    fit();
     sync();
+}
+
+void AnalogTab::fit()
+{
+    int width = ui::fieldW;
+    for (const QLabel* label : m_left->findChildren<QLabel*>(QStringLiteral("fieldLabel"))) {
+        width = std::max(width, label->sizeHint().width());
+    }
+    for (QLineEdit* edit : m_fields) {
+        edit->setFixedWidth(width);
+    }
+    m_left->setFixedWidth(fieldColumns * width + (fieldColumns - 1) * fieldGap);
 }
 
 void AnalogTab::edit(analog::Field field, const QString& text)

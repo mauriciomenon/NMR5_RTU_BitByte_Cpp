@@ -42,6 +42,8 @@ public:
     void reset();
     /// The chart window, opened once and brought to the front after.
     void showChart();
+    /// The columns of the fields, all equal, as wide as the widest label in the font on screen (ui::fieldW at least).
+    void fit();
     [[nodiscard]] chart::ChartWindow* chartWindow() const;
     [[nodiscard]] QLineEdit* field(analog::Field f) const { return m_fields[std::size_t(f)]; }
     [[nodiscard]] QLabel* status() const { return m_status; }
@@ -50,6 +52,8 @@ private:
     void sync();
 
     analog::Calc m_calc;
+    /// Holds the two rows of fields.
+    QWidget* m_left;
     std::array<QLineEdit*, 8> m_fields{};
     std::map<analog::Transducer, QPushButton*> m_transducers;
     std::map<analog::Polarity, QPushButton*> m_polarities;

@@ -164,18 +164,17 @@ void bringToFront(QWidget* window)
 
 void place(QWidget* window, QWidget* parent)
 {
-    window->move(parent->frameGeometry().center() - window->rect().center());
-    const QScreen* screen = window->screen();
+    const QScreen* screen = parent->screen();
     if (!screen) {
         return;
     }
+    // The window has no frame before it is shown: windowFrame stands for it.
     const QRect available = screen->availableGeometry();
-    const int right = window->frameGeometry().right() - available.right();
-    const int bottom = window->frameGeometry().bottom() - available.bottom();
-    if (right > 0 || bottom > 0) {
-        window->move(std::max(available.left(), window->x() - std::max(right, 0)),
-                     std::max(available.top(), window->y() - std::max(bottom, 0)));
-    }
+    window->resize(window->size().boundedTo(available.size() - windowFrame));
+    const QSize room = available.size() - windowFrame - window->size();
+    const QPoint at = parent->frameGeometry().center() - window->rect().center();
+    window->move(std::max(available.left(), std::min(at.x(), available.left() + room.width())),
+                 std::max(available.top(), std::min(at.y(), available.top() + room.height())));
 }
 
 void copyText(const QString& text)

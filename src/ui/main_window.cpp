@@ -9,6 +9,7 @@
 #include <QActionGroup>
 #include <QApplication>
 #include <QHBoxLayout>
+#include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
 #include <QMenuBar>
@@ -45,9 +46,8 @@ QWidget* scrolled(QWidget* widget)
     return area;
 }
 
-/// First size of the window, and the room its frame and title bar take of the screen.
+/// First size of the window.
 constexpr QSize windowSize{1060, 760};
-constexpr QSize windowFrame{16, 40};
 
 /// One entry of a menu: its label, its key and what it does; no label is a separator.
 struct Entry {
@@ -66,7 +66,7 @@ QString argument(const QStringList& args, const QString& name)
 
 QSize firstSize(QSize available)
 {
-    return windowSize.boundedTo(available - windowFrame);
+    return windowSize.boundedTo(available - ui::windowFrame);
 }
 
 MainWindow::MainWindow()
@@ -181,6 +181,9 @@ void MainWindow::copySelection()
 {
     if (auto* field = qobject_cast<QLineEdit*>(QApplication::focusWidget())) {
         ui::copyText(field->selectedText().isEmpty() ? field->text() : field->selectedText());
+    } else if (auto* label = qobject_cast<QLabel*>(QApplication::focusWidget()); label && label->hasSelectedText()) {
+        // The status line of the calculator: this shortcut comes before the label's own copy.
+        ui::copyText(label->selectedText());
     } else {
         table::copySelection(currentTable());
     }
@@ -190,6 +193,8 @@ void MainWindow::selectAll()
 {
     if (auto* field = qobject_cast<QLineEdit*>(QApplication::focusWidget())) {
         field->selectAll();
+    } else if (auto* label = qobject_cast<QLabel*>(QApplication::focusWidget())) {
+        label->setSelection(0, int(label->text().size()));
     } else {
         // The whole table replaces the "Ir" marks, as a click on a cell does.
         currentTable()->mark({});
@@ -211,6 +216,7 @@ void MainWindow::applyTheme(std::size_t index)
     for (table::DataTable* t : m_tables) {
         t->fit();
     }
+    analogTab->fit();
     if (analogTab->chartWindow()) {
         analogTab->chartWindow()->refresh();
     }

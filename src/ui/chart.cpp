@@ -233,7 +233,7 @@ void ChartWidget::paintEvent(QPaintEvent*)
     // "INT16" and "mA" end just left of the first tick label, so they never overlap a long first number (-32768).
     const QFontMetricsF metrics(font);
     const double first = std::max(metrics.horizontalAdvance(QString::number(qint64(labeled[0].raw))),
-                                  metrics.horizontalAdvance(analog::fmt4(labeled[0].ma)));
+                                  metrics.horizontalAdvance(analog::fmtAxis(labeled[0].ma)));
     const double namesRight = std::max(left - first / 2 - 12, 0.0);
     const double row = y1 + 6;
     painter.drawText(QRectF(0, row, namesRight, rowGap), Qt::AlignRight, QStringLiteral("INT16"));
@@ -247,12 +247,14 @@ void ChartWidget::paintEvent(QPaintEvent*)
                              QString::number(qint64(pt.raw)));
             painter.setPen(muted);
             painter.drawText(QRectF(g->x(pt.raw) - 50, row + rowGap, 100, rowGap), Qt::AlignHCenter,
-                             analog::fmt4(pt.ma));
+                             analog::fmtAxis(pt.ma));
         }
         if (keepY[i]) {
             painter.setPen(text);
-            painter.drawText(QRectF(0, g->y(pt.eng) - axisPx * 0.65, left - 8, rowGap), Qt::AlignRight,
-                             analog::fmt4(pt.tableEng));
+            const QString number = analog::fmtAxis(pt.tableEng);
+            // One wider than its room (-1000000000) takes the gap on the right: its sign is never cut.
+            const double room = std::max(left - 8, metrics.horizontalAdvance(number));
+            painter.drawText(QRectF(0, g->y(pt.eng) - axisPx * 0.65, room, rowGap), Qt::AlignRight, number);
         }
     }
     const auto caption = m_full ? std::nullopt : analog::caption(m_calc);
@@ -262,7 +264,11 @@ void ChartWidget::paintEvent(QPaintEvent*)
         font.setWeight(QFont::Bold);
         painter.setFont(font);
         painter.setPen(text);
-        painter.drawText(QRectF(left, g->h - 20, x1 - left, 18), Qt::AlignHCenter, *caption);
+        // A long one takes the whole width of the chart, cut with "..." only past it.
+        const QFontMetricsF captionMetrics(font);
+        const bool fits = captionMetrics.horizontalAdvance(*caption) <= x1 - left;
+        const QRectF line(fits ? left : 0, g->h - 20, fits ? x1 - left : g->w, 18);
+        painter.drawText(line, Qt::AlignHCenter, captionMetrics.elidedText(*caption, Qt::ElideRight, line.width()));
     }
 }
 
@@ -327,7 +333,7 @@ void ChartWindow::refresh()
             texts.append(pair(QStringLiteral("SCADA:"),
                               analog::fmt4(analog::engFromInt16(range->bias, range->scale, *raw)), red));
         } else {
-            texts += QStringList{QString(), analog::Status::invalid(analog::Field::int16).text(), QString()};
+            texts += QStringList{QString(), m_calc.status.text(), QString()};
         }
     } else {
         texts = QStringList(6);

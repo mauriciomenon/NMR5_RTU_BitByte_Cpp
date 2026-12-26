@@ -2,6 +2,29 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `scripts/VERSION` (fonte unica).
 
+## 2.0.2 - 2026-12-25
+
+Correcoes de calculo da calculadora de Pontos Analogicos, as mesmas nas cinco versoes (Java, Python, C++, Rust e Web).
+
+### Corrigido
+- INT16 saia 1 a menos em alguns valores (0-20 mA, maximo 0,94, ENG 0,94: 32766 em vez de 32767).
+- O app recusava numero que ele mesmo escrevia com expoente (`8e-05`, `1e+06`, `-1.38778e-17`): os campos saem com 10
+  algarismos, sem expoente, e a sobra de arredondamento vira 0.
+- "Dentro da escala" aparecia com BIAS ou SCALE invalido na tela: o erro fica, sem tabela nem grafico, ate a escala valer.
+- Editar o BIAS mudava o Valor de ENG maximo digitado (123456,7 virava 123457).
+- Valor invalido (ENG `abc`) deixava o ponto anterior no grafico e na legenda.
+- INT16 6553 em 4-20 mA (a contagem de ENG no minimo) dizia "Fora da escala".
+- A copia da tabela trazia `1.23457e+06`: a tabela e o grafico nao usam mais expoente.
+- A celula selecionada na tabela da calculadora apontava para outro ponto quando a linha `Atual` entrava ou saia.
+- Cabos: Enter depois de ordenar abria outro grupo.
+- `Ctrl+C` com texto da linha de estado selecionado copiava a tabela; agora copia o texto.
+- Guia NMR5 abria maior que a tela em 1920x1080 a 150%.
+- Linux e FreeBSD: os rotulos `Valor de ENG minimo` e `maximo` saiam cortados com fontes mais largas.
+- FreeBSD 15.1: o codigo nao compilava com a libc++ 19 (`std::from_chars` de double).
+
+### Alterado
+- Valores aceitos de -1000000000 a 1000000000; fora disso, "Valor de ENG maximo fora de -1000000000 a 1000000000."
+
 ## 2.0.1 - 2026-12-25
 
 - Celula selecionada com a cor do tema na janela real do Windows 11. Na 2.0.0 o estilo do sistema ignorava a cor e so
